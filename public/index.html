@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#16131f">
 <!-- iOS does not read the manifest's icons or its name. These four lines are
@@ -10,7 +10,11 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<!-- black-translucent, with viewport-fit=cover above and the safe-area
+     padding below, lets the page's own dark background run right up under
+     the clock. With a plain bar iOS hazes its own panel over the top of the
+     page and you get a pale smear above the gold count. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Conquest">
 <title>Conquest</title>
 <meta name="claude:search" content="A lane-battler card game prototype in HD-2D style: crisp pixel-art farmers, miners, knights and generals standing in a soft dusk 3D field. Three lanes a side, each a field slot that can be made into plains, a mine or barracks. Spend gold on creatures and gems on spells while wheat feeds your workers. After two minutes the wall drops and knights charge their own lane to bring the enemy castle from twenty health to zero.">
@@ -28,6 +32,10 @@
   *{box-sizing:border-box}
   /* overscroll-behavior stops the rubber-band bounce that iOS puts under a
      drag that starts near an edge, which drags the whole page instead. */
+  /* The background colour belongs on html as well as body: the strip behind
+     a translucent status bar is painted from html, and without it that strip
+     is white. */
+  html{background:#16131f}
   html,body{margin:0;min-height:100%;overscroll-behavior:none}
   body{background:linear-gradient(180deg,#16131f,#1f1a2b 60%,#141120);
     color:var(--cream);font-family:"Citadel",Georgia,serif;
@@ -403,8 +411,12 @@
        too short for two fifty-card lists -- the end of the enemy's deck ran
        off the bottom with no way to reach it. Here it takes the whole
        screen and scrolls. */
+    /* "safe" centring: the scroll sits in the middle of the screen, but if
+       two long deck lists ever make it taller than the screen it falls back
+       to the top rather than centring and putting its own head out of
+       reach above the scrollable area. */
     .over{position:fixed;z-index:60;overflow-y:auto;overscroll-behavior:contain;
-      place-items:start center;padding:16px 0 28px}
+      justify-items:center;align-content:safe center;padding:20px 0}
     .scroll{width:min(376px,92%)}
   }
   /* Portrait: rather than guess a shape for the board, give it whatever is
@@ -414,12 +426,16 @@
      at the edges -- that is wanted: the trees are scenery and the lanes are
      the game. min-height is the floor it may not crop past. */
   @media (max-width: 900px) and (min-height: 601px) {
-    body{padding:8px;align-items:flex-start}
+    /* Keep clear of the clock and the home indicator. Off an iPhone these
+       insets are zero and the padding is the plain 8px. */
+    body{align-items:flex-start;
+      padding:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right))
+              calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left))}
     /* height, not min-height: a flex container whose height is only a
        minimum stays indefinite, so a child with flex-grow has nothing to
        grow into and the board sat at its floor with 275px of empty page
        beneath it. */
-    .wrap{height:calc(100dvh - 16px);gap:6px}
+    .wrap{gap:6px;height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
     /* The board is not a child of .wrap -- it sits inside .screen, the
        rounded frame. Both have to grow, or the frame stays at its content
        height and the board grows inside a box that never moved. */
