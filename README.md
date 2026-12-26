@@ -25,6 +25,8 @@ Nothing is fetched from anyone else: three.js and the fonts are served from
     public/vendor/      three.js and the fonts, served from our own origin
     wrangler.jsonc      what Cloudflare deploys (only public/ is published)
     src/worker.js       the room two players talk through, and the file server
+    public/sw.js        offline play; BUMP ITS VERSION when a cached file changes
+    public/manifest.webmanifest   what the home screen reads
 
     tools/              build scripts
     tests/              the suites that keep it honest
@@ -83,3 +85,19 @@ the page and relays a room from one process, the same split the Worker makes,
 and puts two real browsers through it.
 
 Decks are saved in the browser, so they do not follow you to another device.
+
+
+## On a phone
+
+Open the site in Safari and use Share -> Add to Home Screen. It gets the
+knight-helm icon, launches fullscreen with no address bar, and plays offline
+against the AI. Multiplayer still needs signal, for obvious reasons.
+
+The manifest asks for portrait. Android honours that; iOS ignores it, so the
+landscape layout still has to work there, and it does.
+
+`public/sw.js` is remembered by the browser long after the tab is closed, so
+a careless change to it can serve a stale or broken game to someone who
+cannot clear it. The page is always fetched network-first, and the cache is
+named after `VERSION`: **bump `VERSION` whenever a cached file changes.**
+`tests/pwa.py` installs the worker, cuts the network and reloads.

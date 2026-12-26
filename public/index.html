@@ -3,6 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#16131f">
+<!-- iOS does not read the manifest's icons or its name. These four lines are
+     what give the home screen a proper icon and a fullscreen launch there. -->
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Conquest">
 <title>Conquest</title>
 <meta name="claude:search" content="A lane-battler card game prototype in HD-2D style: crisp pixel-art farmers, miners, knights and generals standing in a soft dusk 3D field. Three lanes a side, each a field slot that can be made into plains, a mine or barracks. Spend gold on creatures and gems on spells while wheat feeds your workers. After two minutes the wall drops and knights charge their own lane to bring the enemy castle from twenty health to zero.">
 <!-- fonts served from this origin, so the page needs no third party -->
@@ -4453,6 +4462,13 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
                    get G() { return G; },
                    myDecks, saveDeck, dropDeck, openDeckStore,
                    scene, camera, castleYou, castleFoe };
+// Offline play and the home-screen launch. Only over https, which is the
+// live site: the test harness serves plain http, and a worker installed
+// there would cache a half-built game between runs and answer with it.
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+
 window.__glints = () => glints.map(g => g.s.material.opacity);
 window.__cardCost = code => ({ pay: CARD[code].pay, cost: CARD[code].cost });
 window.__tacticState = () => ({
