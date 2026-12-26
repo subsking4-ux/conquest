@@ -33,7 +33,12 @@ LOOK = """() => {
     const last  = cards[cards.length - 1].getBoundingClientRect();
     const stage = document.querySelector('.stage').getBoundingClientRect();
     const s = getComputedStyle(cards[0]);
+    const deck = document.querySelector('.deckpile').getBoundingClientRect();
     return { n: cards.length,
+             deckInRow: Math.abs(deck.top - cards[0].getBoundingClientRect().top) < 8,
+             fov: +window.__inner.camera.fov.toFixed(1),
+             blankBelow: Math.round(innerHeight - document.querySelector('.hint')
+                            .getBoundingClientRect().bottom),
              rows: new Set(cards.map(c => Math.round(c.getBoundingClientRect().top))).size,
              handOnScreen: last.bottom <= innerHeight + 1 && last.right <= innerWidth + 1,
              touch: s.touchAction, select: s.webkitUserSelect || s.userSelect,
@@ -67,7 +72,16 @@ with sync_playwright() as pw:
         # columns beside the board, which is three rows of two.
         check(f"{tag}: the hand is not a column", s['rows'] <= (1 if tag == 'portrait' else 3), True)
         check(f"{tag}: every card is on screen", s['handOnScreen'], True)
-        check(f"{tag}: the board is worth looking at", s['boardArea'] >= 25, True)
+        # Portrait is the one that gets looked after; sideways only has to work.
+        check(f"{tag}: the board is worth looking at", s['boardArea'] >= (50 if tag == 'portrait' else 25), True)
+        # Portrait only: sideways the deck deliberately sits under the
+        # two-column grid that stands beside the board.
+        if tag == 'portrait':
+            check(f"{tag}: the deck sits in the row with the cards", s['deckInRow'], True)
+        # The camera opens up rather than slicing a lane off the edge.
+        check(f"{tag}: the camera did not crop past the lanes", s['fov'] >= 36, True)
+    print("\n-- no dead space under the page --")
+    check("portrait leaves little blank below", seen['portrait']['blankBelow'] < 90, True)
 
     b.close()
 
