@@ -1708,35 +1708,104 @@ function myDeckName() {
   const d = deckPick >= 0 && myDecks[deckPick];
   return d ? d.name : 'the standard muster';
 }
+// Decks live in this browser. They are three short lists of card counts, they
+// belong to whoever is sitting here, and nothing else needs to read them -- so
+// there is no account to make and no server to ask. The cost is that they do
+// not follow you to another device, which is the right trade for now.
+const DECK_KEY = 'conquest.decks.v1';
+function writeDecks() {
+  if (!deckStore) return 'kept for this visit only \u2014 this browser will not store it';
+  try { localStorage.setItem(DECK_KEY, JSON.stringify(myDecks)); return null; }
+  catch (e) { return 'could not save that \u2014 this browser\u2019s storage refused'; }
+}
 async function openDeckStore() {
   try {
-    const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
-    if (!db || !user) return;
-    deckWho = await user.id();
-    if (!deckWho) return;
-    deckStore = db.collection('data/users/' + deckWho);
-    const snap = await deckStore.get();
-    snap.docs.forEach(doc => {
-      const m = /^deck([123])$/.exec(doc.id);
-      if (!m) return;
-      const v = doc.data();
-      if (v && v.cards) myDecks[+m[1] - 1] = { name: String(v.name || 'untitled'), cards: v.cards };
-    });
-  } catch (e) { /* no store: the standard muster it is */ }
+    // Private windows hand back a storage object that throws on use, so the
+    // only honest test is to use it.
+    localStorage.setItem(DECK_KEY + '.probe', '1');
+    localStorage.removeItem(DECK_KEY + '.probe');
+    deckStore = true;
+    const raw = localStorage.getItem(DECK_KEY);
+    const saved = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(saved)) {
+      for (let i = 0; i < 3; i++) {
+        const v = saved[i];
+        if (v && v.cards) myDecks[i] = { name: String(v.name || 'untitled'), cards: v.cards };
+      }
+    }
+  } catch (e) { deckStore = null; }   // no store: the standard muster it is
   renderDeckList();
 }
 async function saveDeck(slot, name, cards) {
   myDecks[slot] = { name: name, cards: cards };
   renderDeckList();
-  if (!deckStore) return 'kept for this visit only \u2014 no store to save it in';
-  try { await deckStore.doc('deck' + (slot + 1)).set({ name: name, cards: cards }); return null; }
-  catch (e) { return 'could not save that'; }
+  return writeDecks();
 }
 async function dropDeck(slot) {
   myDecks[slot] = null;
   if (deckPick === slot) deckPick = -1;
   renderDeckList();
-  if (deckStore) { try { await deckStore.doc('deck' + (slot + 1)).delete(); } catch (e) {} }
+  writeDecks();
+}
+
+// A room of our own, held open by the server this page came from. One socket
+// per match; whatever one player sends, the other hears and nobody else does.
+// It reconnects on its own, because a phone that changes network drops the
+// socket without the match being over.
+function wsRoom(name) {
+  let sock = null, hear = null, waiting = [], shut = false, tries = 0;
+
+  const dial = () => {
+    if (shut) return;
+    const scheme = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    let s;
+    try { s = new WebSocket(scheme + location.host + '/room/' + encodeURIComponent(name)); }
+    catch (e) { return again(); }
+    sock = s;
+    s.onopen = () => {
+      tries = 0;
+      const held = waiting; waiting = [];
+      for (const line of held) { try { s.send(line); } catch (e) {} }
+    };
+    s.onmessage = ev => {
+      if (!hear) return;
+      try { hear(JSON.parse(ev.data)); } catch (e) { /* not ours */ }
+    };
+    s.onerror = () => { try { s.close(); } catch (e) {} };
+    s.onclose = () => { if (sock === s) { sock = null; again(); } };
+  };
+  // Backing off matters: a server that is down should not be hammered by
+  // every tab that has the page open.
+  const again = () => {
+    if (shut) return;
+    tries++;
+    setTimeout(dial, Math.min(8000, 400 * Math.pow(2, Math.min(tries, 5))));
+  };
+  dial();
+
+  return {
+    emit(kind, body) {
+      const line = JSON.stringify({ t: kind, d: body });
+      if (sock && sock.readyState === 1) { try { sock.send(line); } catch (e) {} }
+      // Only the handshake is worth holding while the socket comes up. The
+      // rest is board state that will be out of date by the time it lands.
+      else if (waiting.length < 8) waiting.push(line);
+    },
+    on(kind, fn) { hear = m => { if (m && m.t === kind) fn(m.d); }; },
+    presence() {},
+    leave() { shut = true; if (sock) { try { sock.close(1000, 'left'); } catch (e) {} } sock = null; }
+  };
+}
+
+// Inside a Claude artifact the platform supplies the room, and the tests put a
+// stand-in there to drive both sides by hand. Served from anywhere else, the
+// page brings its own.
+async function roomBase() {
+  if (typeof claude !== 'undefined' && claude && typeof claude.use === 'function') {
+    try { const given = await claude.use('room'); if (given) return given; } catch (e) {}
+  }
+  if (typeof WebSocket !== 'function') return null;
+  return { join: wsRoom };
 }
 
 const NET = {
@@ -1779,7 +1848,7 @@ const NET = {
   },
 
   async open(code, asHost) {
-    const base = await claude.use('room');
+    const base = await roomBase();
     if (!base) return 'no room here \u2014 this view cannot reach other players';
     // A room of its own per match if the platform will give one, so two games
     // never overhear each other. If it will not, everyone in the artifact
@@ -4300,6 +4369,13 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
                    NET, flipZ, mirrorSnap, MYTAG, squareTargets, renderHand,
                    AI_DECKS, STANDARD, deckTotal, deckWords, spread, myDeck, myDeckName,
                    useDeck: (name, cards) => { myDecks[0] = { name, cards }; deckPick = 0; renderDeckList(); },
+                   // A getter, not a value: newGame() REPLACES G rather than
+                   // emptying it, so a captured reference becomes a dead copy
+                   // of the state as it was when the page loaded. That cost an
+                   // hour once -- the host looked frozen and held while the
+                   // real match was running perfectly beside it.
+                   get G() { return G; },
+                   myDecks, saveDeck, dropDeck, openDeckStore,
                    scene, camera, castleYou, castleFoe };
 window.__glints = () => glints.map(g => g.s.material.opacity);
 window.__cardCost = code => ({ pay: CARD[code].pay, cost: CARD[code].cost });

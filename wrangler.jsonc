@@ -1,11 +1,25 @@
 {
   // Cloudflare builds this repository with `npx wrangler deploy`, which reads
-  // this file. Only ./public is served, so the tests, tools and notes that
-  // live alongside it are never published.
+  // this file. Only ./public is published, so the tests, tools and notes that
+  // live beside it stay in the repository and off the web.
   "name": "conquest",
+  "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
+
+  // A file that exists is served by Cloudflare without waking the Worker.
+  // Anything else -- which in practice means /room/<code> -- falls through to
+  // src/worker.js. There is deliberately no single-page-application fallback:
+  // this game is one page with no router, so a mistyped asset path should
+  // answer 404 rather than quietly hand back index.html dressed as a script.
   "assets": {
     "directory": "./public",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS"
+  },
+
+  "durable_objects": {
+    "bindings": [{ "name": "ROOM", "class_name": "Room" }]
+  },
+
+  // SQLite-backed, which is what the free plan offers.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
 }

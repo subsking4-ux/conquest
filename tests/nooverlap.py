@@ -40,19 +40,19 @@ with sync_playwright() as pw:
         for (let i=0;i<600;i++) __pump(1);
         return G.knights.filter(k=>k.isTank)
                  .map(k=>({id:k.id,st:k.station,col:k.col,x:+k.x.toFixed(2),z:+k.z.toFixed(2)})); }"""
-    print("\n-- many Tanks in ONE lane, all at rest --")
-    for n in (3, 6, 9, 12, 15):
+    print("\n-- Tanks in ONE lane, all at rest (three is the cap) --")
+    for n in (1, 2, 3):
         us = pg.evaluate(LAY, n)
         d, pr = worst(us)
         stations = len(set(u["st"] for u in us))
         zs = sorted(set(u["z"] for u in us))
         print(f"  {n:2} tanks  ->  {stations:2} distinct stations, closest pair {d:5}  "
               f"z lines {zs}")
-        if n <= 15:
+        if True:
             check(f"  {n} tanks, no two on the same spot", d > 0.9, True)
 
     print("\n-- the square still contains them --")
-    us = pg.evaluate(LAY, 15)
+    us = pg.evaluate(LAY, 3)
     zs = [u["z"] for u in us]
     check("front edge respected (>= 2.3)", min(zs) >= 2.25, True)
     check("gate line respected (<= 9.4)", max(zs) <= 9.45, True)
@@ -71,7 +71,7 @@ with sync_playwright() as pw:
     print("\n-- after a fight they go home to their OWN station --")
     back = pg.evaluate("""() => { const G=__game(), I=window.__inner;
         G.knights.length=0; G.t=0;
-        for (let i=0;i<6;i++) I.launchKnight('you',1,false,false,true);
+        for (let i=0;i<3;i++) I.launchKnight('you',1,false,false,true);
         for (let i=0;i<200;i++) __pump(1);
         const home = G.knights.filter(k=>k.isTank).map(k=>+k.z.toFixed(2));
         for (const z of [9.4, 8.6]) { const k=I.launchKnight('foe',1,false,false); k.z=z; }

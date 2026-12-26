@@ -24,6 +24,7 @@ Nothing is fetched from anyone else: three.js and the fonts are served from
     public/index.html   the whole game, one file
     public/vendor/      three.js and the fonts, served from our own origin
     wrangler.jsonc      what Cloudflare deploys (only public/ is published)
+    src/worker.js       the room two players talk through, and the file server
 
     tools/              build scripts
     tests/              the suites that keep it honest
@@ -65,3 +66,20 @@ A few are worth knowing about:
 See `docs/new-card.md`. A card is about twenty edits across rules, art,
 combat, economy, AI, deck and network code, and missing one leaves it looking
 finished but broken in a way that only shows up in a real match.
+
+
+## Multiplayer
+
+Static files are served by Cloudflare and never wake the Worker. Only
+`/room/<code>` reaches `src/worker.js`, which upgrades it to a WebSocket held
+by a Durable Object -- one per room code, anywhere in the world, so both
+players reach the same one by naming it. The object relays what each player
+says to the other and reads none of it.
+
+The page prefers a room handed to it by `window.claude` when one exists, which
+is how the nine PvP suites drive both sides by hand, and otherwise opens its
+own socket. `tests/wsroom.py` is the only suite that uses a real one: it serves
+the page and relays a room from one process, the same split the Worker makes,
+and puts two real browsers through it.
+
+Decks are saved in the browser, so they do not follow you to another device.
