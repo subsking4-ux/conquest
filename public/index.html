@@ -17,7 +17,9 @@
     --ember:#e07a4a;
   }
   *{box-sizing:border-box}
-  html,body{margin:0;min-height:100%}
+  /* overscroll-behavior stops the rubber-band bounce that iOS puts under a
+     drag that starts near an edge, which drags the whole page instead. */
+  html,body{margin:0;min-height:100%;overscroll-behavior:none}
   body{background:linear-gradient(180deg,#16131f,#1f1a2b 60%,#141120);
     color:var(--cream);font-family:"Citadel",Georgia,serif;
     display:flex;align-items:center;justify-content:center;padding:14px;letter-spacing:.03em}
@@ -326,7 +328,16 @@
   .refresh:hover:not(:disabled){color:var(--cream);border-color:var(--slate)}
   .refresh:disabled{opacity:.35;cursor:not-allowed}
   .hand{display:flex;gap:9px;flex:1 1 auto;min-width:0;flex-wrap:wrap;min-height:132px}
-  .card{position:relative;width:88px;border-radius:9px;cursor:grab;user-select:none;padding:7px 7px 8px;
+  /* touch-action:none is what makes a card draggable with a finger. Without
+     it Safari reads the first millimetre of the drag as a page scroll, takes
+     the pointer away and fires pointercancel, so the card dies before it
+     lifts -- the board had this and the cards did not, which is why the game
+     was unplayable on a phone. The two -webkit- lines stop iOS putting a
+     text-selection callout under the finger on a long press, which cancels
+     the drag the same way. The hand wraps rather than scrolling sideways, so
+     nothing is lost by claiming the gesture. */
+  .card{position:relative;width:88px;border-radius:9px;cursor:grab;user-select:none;
+    touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none;padding:7px 7px 8px;
     background:linear-gradient(180deg,#fffdf4,#e9e0cc);color:#241f33;
     box-shadow:inset 0 0 0 1.6px #d9b038,inset 0 0 0 3.4px var(--ring,transparent),
       0 0 0 1px rgba(0,0,0,.35),0 0 16px -3px var(--glow,#6f8fd0),0 8px 18px -9px #000;
@@ -350,6 +361,71 @@
   .side .row{display:flex;justify-content:space-between;gap:8px}
   .side em{font-style:normal;color:var(--cream)}
   .hint{font-size:9.5px;color:#7d7496;line-height:1.9;margin-top:7px}
+
+  /* ---- phones -------------------------------------------------------
+     The desktop layout stands the hand beside a 228px panel and lets it
+     wrap when it runs out of room. On a phone that meant one card per
+     row -- five rows of hand stacked through the field panel, with the
+     board squeezed into a letterbox strip above and the cards pushed off
+     the bottom of the screen. Here the board takes the space, the hand
+     is a single row that always fits, and the panel goes underneath.
+     Both orientations are caught: an iPhone held sideways is 844 wide,
+     which is why the width alone is not enough to notice a phone. */
+  @media (max-width: 900px), (max-height: 600px) {
+    .wrap{gap:7px}
+    .topbar{gap:6px 10px;font-size:10.5px}
+    .res{gap:12px;width:100%;justify-content:space-between}
+    .clock{order:-1;width:100%;text-align:left}
+    .right{width:100%;gap:6px;flex-wrap:wrap}
+    .restart{flex:1 1 auto;padding:8px 6px;font-size:9.5px;text-align:center}
+    .tray{flex-wrap:wrap;gap:7px;align-items:stretch}
+    /* the hand first and whole-width, so it can never be elbowed into a
+       column by the things that used to sit beside it */
+    .hand{order:1;flex:1 1 100%;flex-wrap:nowrap;gap:4px;min-height:0;justify-content:center}
+    .card{flex:1 1 0;width:auto;min-width:0;max-width:72px;padding:4px 4px 5px;border-radius:7px}
+    .card .name{font-size:8px;letter-spacing:.02em}
+    .deckpile{order:2;flex-direction:row;align-items:center;gap:9px}
+    .back{width:44px;border-radius:7px}
+    .refresh{width:auto;flex:1 1 auto;padding:9px 12px;font-size:9px}
+    .side{order:3;width:100%;font-size:10.5px}
+  }
+  /* Portrait: a 16:9 board on a 390px screen is a 219px strip. Squarer
+     gives the lanes room without pushing the hand off the bottom. */
+  @media (max-width: 900px) and (min-height: 601px) {
+    .stage{aspect-ratio:4/3}
+  }
+  /* Sideways there is no height to spare, so the board is sized from the
+     height that exists and the width follows it. */
+  @media (max-height: 600px) {
+    .stage{width:auto;height:56vh;height:56dvh;aspect-ratio:16/9;margin-inline:auto}
+    /* Sideways there is width to spare and no height at all, so the
+       header goes back to one line. Stacked, it cost three rows and put
+       the hand below the bottom of the screen. */
+    .res{width:auto;gap:10px}
+    .right{width:auto;flex-wrap:nowrap}
+    .clock{order:0;width:auto;text-align:right}
+    .restart{flex:0 0 auto;padding:6px 8px}
+    .tray{gap:6px}
+  }
+  /* Sideways, stacking the hand under the board leaves the board a small
+     island in the middle of a wide screen -- the height all goes to the
+     hand and the width goes to waste. So the hand stands beside it in two
+     short columns and the board takes everything else. */
+  @media (max-height: 600px) and (orientation: landscape) {
+    .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;
+          grid-template-rows:auto minmax(0,1fr);column-gap:10px;row-gap:6px;align-items:start}
+    .topbar{grid-column:1 / -1}
+    .stage{grid-column:1;grid-row:2;width:100%;height:calc(100dvh - 62px);
+           aspect-ratio:auto;margin:0}
+    .tray{grid-column:2;grid-row:2;flex-direction:column;align-items:stretch;width:auto;gap:6px}
+    .hand{order:1;display:grid;grid-template-columns:repeat(2,62px);gap:5px;flex:0 0 auto}
+    .card{max-width:none;width:auto}
+    .deckpile{order:2;flex-direction:row;justify-content:space-between}
+    .back{width:40px}
+    /* the lane readout does not fit beside a full-height board; the board
+       itself shows the same thing */
+    .side{display:none}
+  }
 </style>
   <div class="tray">
     <div class="deckpile">
