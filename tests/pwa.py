@@ -30,6 +30,24 @@ def check(n, got, want):
     print(f"  {'PASS' if good else 'FAIL'}  {n}: {got}" + ("" if good else f"   expected {want}"))
     ok, fail = ok + good, fail + (not good)
 
+print("-- the version cannot be forgotten, because nobody chooses it --")
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import stamp_sw
+have, want, stale = stamp_sw.stamp(write=False)
+if stale:
+    print(f"  FAIL  sw.js says {have} but its cached files hash to {want}")
+    print( "        a cached file changed without the version following it.")
+    print( "        run:  python3 tools/stamp_sw.py")
+else:
+    print(f"  PASS  the cache version matches the files it caches: {have}")
+ok, fail = ok + (not stale), fail + stale
+
+hdr = os.path.join(SITE, '_headers')
+rule = os.path.exists(hdr) and 'no-cache' in open(hdr).read().split('/sw.js')[-1][:120]
+check("the worker itself is never served from an HTTP cache", rule, True)
+check("and the page asks the browser not to either",
+      "updateViaCache: 'none'" in open(os.path.join(SITE, 'index.html')).read(), True)
+
 with sync_playwright() as pw:
     b = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader',
                                  '--enable-unsafe-swiftshader'])

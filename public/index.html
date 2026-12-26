@@ -4466,7 +4466,12 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
 // live site: the test harness serves plain http, and a worker installed
 // there would cache a half-built game between runs and answer with it.
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  // updateViaCache:'none' makes the browser check /sw.js against the network
+  // every visit instead of trusting an HTTP cache. It is the escape hatch: a
+  // bad worker can always be replaced, because the replacement is always
+  // looked for.
+  addEventListener('load', () => navigator.serviceWorker
+    .register('/sw.js', { updateViaCache: 'none' }).catch(() => {}));
 }
 
 window.__glints = () => glints.map(g => g.s.material.opacity);

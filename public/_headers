@@ -1,0 +1,14 @@
+# Cloudflare reads this when it serves the files in this folder.
+#
+# The service worker is the one file that must never be answered from an HTTP
+# cache. It is what lets us replace a bad worker: the browser re-checks
+# /sw.js against the network on every visit, sees different bytes, and
+# installs the new one. If a cached copy of the old sw.js could be handed
+# back instead, a broken worker would have no way out and the player could
+# not clear it.
+/sw.js
+  Cache-Control: no-cache
+
+# Same reasoning, less urgently: these decide what the installed app is.
+/manifest.webmanifest
+  Cache-Control: no-cache

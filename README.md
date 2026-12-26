@@ -98,6 +98,14 @@ landscape layout still has to work there, and it does.
 
 `public/sw.js` is remembered by the browser long after the tab is closed, so
 a careless change to it can serve a stale or broken game to someone who
-cannot clear it. The page is always fetched network-first, and the cache is
-named after `VERSION`: **bump `VERSION` whenever a cached file changes.**
-`tests/pwa.py` installs the worker, cuts the network and reloads.
+cannot clear it. Three things stop that, none of which need remembering:
+
+- The page is always fetched network-first, so a deploy lands as soon as
+  there is signal; the stored copy is only a fallback.
+- Nobody chooses the cache version. It is a hash of the files being cached.
+  `python3 tools/stamp_sw.py` recomputes it, and `tests/pwa.py` fails if it
+  was not run, naming the command.
+- `public/_headers` and `updateViaCache:'none'` keep /sw.js itself out of
+  every HTTP cache, so a bad worker can always be replaced by the next one.
+
+`tests/pwa.py` also installs the worker, cuts the network and reloads.
