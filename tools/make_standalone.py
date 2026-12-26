@@ -7,15 +7,15 @@ copied byte for byte, so the download can never drift from the site.
 import base64, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-page = (ROOT / 'index.html').read_text()
+page = (ROOT / 'public' / 'index.html').read_text()
 
-three = (ROOT / 'vendor' / 'three.min.js').read_text()
+three = (ROOT / 'public' / 'vendor' / 'three.min.js').read_text()
 tag = '<script src="vendor/three.min.js"></script>'
 assert tag in page, 'three.js tag not found'
 page = page.replace(tag, '<script>\n' + three + '\n</script>')
 
 for wt in (400, 500):
-    b64 = base64.b64encode((ROOT / 'vendor' / 'fonts' / f'dm-mono-{wt}.woff2').read_bytes()).decode()
+    b64 = base64.b64encode((ROOT / 'public' / 'vendor' / 'fonts' / f'dm-mono-{wt}.woff2').read_bytes()).decode()
     page = page.replace(f'url(vendor/fonts/dm-mono-{wt}.woff2)',
                         f'url(data:font/woff2;base64,{b64})')
 

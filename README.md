@@ -9,9 +9,9 @@ Plays against an AI, or against another person over a shared room code.
 
 ## Running it
 
-It is a static site. Open `index.html` through any web server:
+It is a static site. Serve the `public` folder with any web server:
 
-    python3 -m http.server 8000
+    python3 -m http.server 8000 --directory public
 
 then visit `http://localhost:8000`. Opening the file directly with `file://`
 will not work, because the browser blocks the module and texture loads.
@@ -21,8 +21,10 @@ Nothing is fetched from anyone else: three.js and the fonts are served from
 
 ## Layout
 
-    index.html          the whole game, one file
-    vendor/             three.js and the fonts, served from our own origin
+    public/index.html   the whole game, one file
+    public/vendor/      three.js and the fonts, served from our own origin
+    wrangler.jsonc      what Cloudflare deploys (only public/ is published)
+
     tools/              build scripts
     tests/              the suites that keep it honest
     art/                sprite sheets, generated from index.html

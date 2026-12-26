@@ -1,9 +1,10 @@
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+SITE = os.path.join(ROOT, 'public')
 import threading, http.server, functools, socketserver
 from playwright.sync_api import sync_playwright
-H = functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT)
+H = functools.partial(http.server.SimpleHTTPRequestHandler, directory=SITE)
 socketserver.TCPServer.allow_reuse_address = True
 srv = socketserver.TCPServer(("127.0.0.1", 9011), H)
 threading.Thread(target=srv.serve_forever, daemon=True).start()

@@ -1,11 +1,12 @@
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+SITE = os.path.join(ROOT, 'public')
 import threading, http.server, functools, socketserver, base64, io, re, pathlib, shutil
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-src = pathlib.Path(os.path.join(ROOT, 'index.html')).read_text()
+src = pathlib.Path(os.path.join(SITE, 'index.html')).read_text()
 base = Image.open('/mnt/user-data/uploads/dff3830f-image.png').convert('RGBA')   # 44x36 front idle
 def b64(im):
     b=io.BytesIO(); im.save(b,'PNG'); return 'data:image/png;base64,'+base64.b64encode(b.getvalue()).decode()
@@ -19,7 +20,7 @@ VARIANTS = {
   'padded 80x80':         (lambda: (lambda c: (c.paste(base,(4,2),base), c)[1])(Image.new('RGBA',(80,80),(0,0,0,0))))(),
 }
 pathlib.Path('/tmp/swap').mkdir(exist_ok=True)
-shutil.copytree(os.path.join(ROOT,'vendor'), '/tmp/swap/vendor', dirs_exist_ok=True)
+shutil.copytree(os.path.join(SITE,'vendor'), '/tmp/swap/vendor', dirs_exist_ok=True)
 H = functools.partial(http.server.SimpleHTTPRequestHandler, directory="/tmp/swap")
 socketserver.TCPServer.allow_reuse_address = True
 srv = socketserver.TCPServer(("127.0.0.1", 9008), H)

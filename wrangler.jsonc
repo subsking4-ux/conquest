@@ -1,0 +1,11 @@
+{
+  // Cloudflare builds this repository with `npx wrangler deploy`, which reads
+  // this file. Only ./public is served, so the tests, tools and notes that
+  // live alongside it are never published.
+  "name": "conquest",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "single-page-application"
+  }
+}

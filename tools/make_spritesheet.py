@@ -1,6 +1,6 @@
 import re, base64, io
 from PIL import Image, ImageDraw, ImageFont
-src = open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__))),'index.html')).read()
+src = open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__))),'public','index.html')).read()
 FAMS = [('farmer','Farmer'), ('miner','Miner'), ('knight','Knight'),
         ('general','General'), ('igris','Igris, the Blood Knight'),
         ('tank','Tank'), ('boar','Boar')]
