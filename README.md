@@ -1,1 +1,65 @@
-# conquest
+# Conquest
+
+A lane-battler card game in HD-2D: pixel-art farmers, miners and knights
+standing in a soft dusk 3D field. Three lanes a side, each a square you can
+turn into plains, a mine or a barracks. Gold buys bodies, gems buy spells, and
+wheat feeds everyone. After two minutes the wall drops and the knights charge.
+
+Plays against an AI, or against another person over a shared room code.
+
+## Running it
+
+It is a static site. Open `index.html` through any web server:
+
+    python3 -m http.server 8000
+
+then visit `http://localhost:8000`. Opening the file directly with `file://`
+will not work, because the browser blocks the module and texture loads.
+
+Nothing is fetched from anyone else: three.js and the fonts are served from
+`vendor/`, so the page works offline and makes no third-party request.
+
+## Layout
+
+    index.html          the whole game, one file
+    vendor/             three.js and the fonts, served from our own origin
+    tools/              build scripts
+    tests/              the suites that keep it honest
+    art/                sprite sheets, generated from index.html
+    docs/               notes on how the thing is put together
+
+## Building a single-file copy
+
+    python3 tools/make_standalone.py
+
+Writes `dist/Conquest.html`: the same game with three.js and the fonts folded
+in, so it runs from a bare file with no server and no network.
+
+## Tests
+
+The suites drive a real browser against a real copy of the page, with a fake
+clock so a match can be played out in a fraction of a second.
+
+    pip install playwright && playwright install chromium
+    python3 tests/reg.py        # the broad regression
+    python3 tests/replay2.py    # determinism: a match must replay identically
+    python3 tests/pvptank.py    # one of the two-browser suites
+
+Every suite is standalone and prints its own pass count. The ones beginning
+`pvp` open two browsers and pass messages between them by hand, so a match can
+be played out without a server.
+
+A few are worth knowing about:
+
+- `reg.py` — the broad sweep. Must end `"errors": []`.
+- `replay2.py` — a hand-played match and its replay must agree, 70/70.
+- `texcheck.py` — every sprite texture has ink. Catches a sprite that silently
+  failed to load, which no logic test can see.
+- `clocks.py` — the starvation readouts against what actually happens.
+- `rooms.py` — the whole room lifecycle, including leaving and re-hosting.
+
+## Adding a card
+
+See `docs/new-card.md`. A card is about twenty edits across rules, art,
+combat, economy, AI, deck and network code, and missing one leaves it looking
+finished but broken in a way that only shows up in a real match.
