@@ -13,7 +13,10 @@
   // answer 404 rather than quietly hand back index.html dressed as a script.
   "assets": {
     "directory": "./public",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    // Everything else is served without waking the Worker. /sw.js is the one
+    // exception, so the Worker can put its own no-cache header on it.
+    "run_worker_first": ["/sw.js"]
   },
 
   "durable_objects": {

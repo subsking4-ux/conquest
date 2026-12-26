@@ -53,6 +53,20 @@ const ROOM_PATH = /^\/room\/([A-Za-z0-9_-]{1,40})$/;
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
+
+    // The service worker must never be answered from a cache. It is the only
+    // way out of a bad one: the browser escapes it by fetching a different
+    // /sw.js and seeing different bytes. public/_headers asks for this too,
+    // but there are reports of those rules being skipped over on Workers, and
+    // this is not a thing to find out about afterwards -- a header set here
+    // is set, because the response is built here.
+    if (path === '/sw.js') {
+      const file = await env.ASSETS.fetch(request);
+      const headers = new Headers(file.headers);
+      headers.set('Cache-Control', 'no-cache, max-age=0, must-revalidate');
+      return new Response(file.body, { status: file.status, headers });
+    }
+
     const match = ROOM_PATH.exec(path);
     if (!match) return env.ASSETS.fetch(request);
 
