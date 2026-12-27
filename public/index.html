@@ -149,9 +149,6 @@
   .gemmark::after{content:'';position:absolute;inset:1.1px;
     background:linear-gradient(176deg, #d6eeff 0%, #8ec6ef 48%, #5793c6 100%);
     clip-path:polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)}
-  .tick em.gemmark{width:11px;height:11px}
-  /* Beside the keep the marks stand alone, with no figure to sit against. */
-  .tick em.purse{margin-left:0}
   .res i{font-style:normal;opacity:.6;font-size:10px;letter-spacing:0}
   /* Gold arrives at a tenth a second and gems at a thirtieth, so a whole
      number alone sits still for ten seconds and then jumps. The sliver is
@@ -237,8 +234,12 @@
   .tick em{font-style:normal;font-size:8px;width:9px;text-align:center;letter-spacing:0;
     text-shadow:0 1px 4px #000,0 0 6px #000}
   /* .tick em sets a width of its own: without a height to match it, the
-     coin came out an oval beside the keep. */
-  .tick em.purse{width:9px;height:9px}
+     coin came out an oval beside the keep. The marks stand alone here, with
+     no figure to sit against, so they drop the gap. Both rules live in this
+     block: split across two, they had equal specificity and source order
+     quietly decided, which left the gem at the coin's width. */
+  .tick em.purse{width:9px;height:9px;margin-left:0}
+  .tick em.gemmark{width:11.3px;height:11.3px}
   .tick .tube{width:54px;height:7px;border-radius:4px;background:rgba(12,9,18,.8);
     box-shadow:0 0 0 1px rgba(255,255,255,.18) inset;overflow:hidden}
   /* No transition. The width is rewritten every frame, so there is nothing
