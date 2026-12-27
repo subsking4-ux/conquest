@@ -119,6 +119,59 @@ def main():
               page.evaluate("() => getComputedStyle("
                             "document.getElementById('view-guide')).overflowY"), 'auto')
 
+        # ---- a thumb has to be able to reach it ----
+        # A div is not a control: iOS does not reliably fire click on one,
+        # the panel floated below the fold for an entry near the foot of the
+        # list, and the page gave no sign it could be tapped at all. All
+        # three read, from the chair, as nothing happening.
+        phone = page.context.browser.new_context(
+            viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
+        tp = phone.new_page()
+        tp.goto(BASE + '/')
+        tp.wait_for_function('() => window.__inner', timeout=30000)
+        tp.wait_for_timeout(400)
+        tp.tap('#home-guide')
+        tp.wait_for_timeout(1200)
+
+        check('the page says it can be tapped',
+              tp.evaluate("() => document.querySelector('.catalog .entry .more').textContent"),
+              'tap for the numbers')
+        check('and the entry is a control, not a div',
+              tp.evaluate("() => document.querySelector('.catalog .entry')"
+                          ".getAttribute('role')"), 'button')
+
+        # the last entry is the one that used to open below the fold
+        tp.evaluate("() => { const e = document.querySelectorAll('.catalog .entry');"
+                    " e[e.length - 1].scrollIntoView({ block: 'end' }); }")
+        tp.wait_for_timeout(350)
+        tp.tap('.catalog .entry:last-child')
+        tp.wait_for_timeout(400)
+        low = tp.evaluate(
+            "() => { const e = document.querySelector('.catalog .entry:last-child');"
+            " const t = e.querySelector('.tip'); const r = t.getBoundingClientRect();"
+            " return { open: e.classList.contains('open'),"
+            " inFlow: getComputedStyle(t).position === 'static',"
+            " onScreen: r.top < innerHeight && r.bottom > 0 && r.height > 0 }; }")
+        check('tapping the last entry opens it', low['open'], True)
+        check('the panel sits in the flow on a phone', low['inFlow'], True)
+        check('so it cannot open below the fold', low['onScreen'], True)
+
+        tp.tap('.catalog .entry:last-child')
+        tp.wait_for_timeout(300)
+        check('and tapping again closes it', tp.evaluate(
+            "() => document.querySelectorAll('.catalog .entry.open').length"), 0)
+
+        # a scroll that begins on an entry is a scroll, not a tap
+        box = tp.locator('.catalog .entry').nth(1).bounding_box()
+        tp.mouse.move(box['x'] + 40, box['y'] + 20)
+        tp.mouse.down()
+        tp.mouse.move(box['x'] + 40, box['y'] - 90, steps=6)
+        tp.mouse.up()
+        tp.wait_for_timeout(300)
+        check('dragging the list does not open anything', tp.evaluate(
+            "() => document.querySelectorAll('.catalog .entry.open').length"), 0)
+        phone.close()
+
         check('no errors', broke, [])
         b.close()
 
