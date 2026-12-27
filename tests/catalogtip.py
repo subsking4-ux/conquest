@@ -105,12 +105,19 @@ def main():
             " const r = e.getBoundingClientRect();"
             " return r.width > 0 && Math.abs(r.width - r.height) < 0.5; })"), True)
 
-        # the guide is tall, so its scrollbar belongs at the window's edge
-        check('the window scrolls the guide, not a box inside it',
-              page.evaluate("""() => { const v = document.getElementById('view-guide');
-                  const g = document.querySelector('.guide');
-                  return v.scrollHeight > v.clientHeight + 1
-                         && !(g.scrollHeight > g.clientHeight + 1); }"""), True)
+        # Whatever scrolling the guide needs belongs to the window, not to a
+        # box partway across it. Asserting that it scrolls at all was wrong:
+        # moving the numbers behind the hover made the page short enough to
+        # fit, and the test failed for the page getting better.
+        # By the property, not by the geometry: a box with overflow visible
+        # has a scrollHeight past its clientHeight and no scrollbar at all,
+        # so comparing the two says nothing about who owns one.
+        check('the inner box never takes the scrollbar',
+              page.evaluate("() => getComputedStyle("
+                            "document.querySelector('.guide')).overflowY"), 'visible')
+        check('the window is what scrolls when there is more than fits',
+              page.evaluate("() => getComputedStyle("
+                            "document.getElementById('view-guide')).overflowY"), 'auto')
 
         check('no errors', broke, [])
         b.close()

@@ -38,7 +38,10 @@ with sync_playwright() as pw:
     seen = p.evaluate("""() => [...document.querySelectorAll('.entry')].map(e => ({
         name: e.querySelector('.nm').textContent,
         price: e.querySelector('.pr').textContent,
-        nums: e.querySelector('.nums').textContent,
+        // the numbers moved behind the hover, and the tap on a phone: the
+        // page itself now carries only the written description
+        nums: e.querySelector('.tip').textContent,
+        onPage: e.querySelector('.what').textContent,
         inked: (() => { try { return e.querySelector('canvas').getContext('2d')
             .getImageData(0,0,32,32).data.some(v => v > 8); } catch (x) { return false; } })()
     }))""")
@@ -57,6 +60,8 @@ with sync_playwright() as pw:
     check("every card shows its face", [e['name'] for e in seen if not e['inked']], [])
     check("every card says something about itself",
           [e['name'] for e in seen if len(e['nums']) < 4], [])
+    check("and the page itself keeps the numbers out of the way",
+          [e['name'] for e in seen if 'health' in e['onPage'] or '/min' in e['onPage']], [])
 
     # a couple of numbers that must come from the rules, not from prose
     nums = {e['name']: e['nums'] for e in seen}
