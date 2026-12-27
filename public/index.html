@@ -137,13 +137,16 @@
     box-shadow:inset 0 .5px 0 rgba(255,247,214,.85),
                inset 0 -.5px 0 rgba(88,58,12,.55),
                inset 0 0 0 .5px rgba(120,82,20,.45)}
-  /* A diamond fills about half the box a disc of the same width does, so at
-     matching widths it reads as the smaller mark. It gets a wider box to
-     come out level. The rim is a second diamond laid inside the first: a
-     clip-path cuts an inset shadow off at the silhouette, so the coin's
-     trick does not carry over -- the darker shape beneath shows through as
-     the edge instead. */
-  .gemmark{position:relative;width:.82em;height:.82em;
+  /* A diamond fills about half the box a disc of the same width does, so
+     the two cannot match on width and on weight at once: level by weight
+     wants 1.25x and the gem then visibly outruns the coin, level by width
+     leaves it two thirds the ink and reading as the lesser mark. 1.12x is
+     the middle, picked by looking at all three side by side rather than by
+     arithmetic -- neither mark announces itself.
+     The rim is a second diamond laid inside the first: a clip-path cuts an
+     inset shadow off at the silhouette, so the coin's trick does not carry
+     over -- the darker shape beneath shows through as the edge instead. */
+  .gemmark{position:relative;width:.74em;height:.74em;
     background:linear-gradient(176deg, #8fc8f2 0%, #4f8fc6 46%, #2d6392 100%);
     clip-path:polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)}
   .gemmark::after{content:'';position:absolute;inset:1.1px;
@@ -239,7 +242,7 @@
      block: split across two, they had equal specificity and source order
      quietly decided, which left the gem at the coin's width. */
   .tick em.purse{width:9px;height:9px;margin-left:0}
-  .tick em.gemmark{width:11.3px;height:11.3px}
+  .tick em.gemmark{width:10.1px;height:10.1px}
   .tick .tube{width:54px;height:7px;border-radius:4px;background:rgba(12,9,18,.8);
     box-shadow:0 0 0 1px rgba(255,255,255,.18) inset;overflow:hidden}
   /* No transition. The width is rewritten every frame, so there is nothing
