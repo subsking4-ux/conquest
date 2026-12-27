@@ -65,6 +65,33 @@ def main():
             along = float(over['tick'].rstrip('%'))
             check('with the sliver three quarters along', 75 <= along <= 79, True)
 
+            # --- the tubes beside the keep ---
+            # These sat empty for a whole match on a real iPhone while the
+            # same figures animated in Chrome: the width is rewritten every
+            # frame, and a 100ms transition restarted that often never leaves
+            # its start value on WebKit. Nothing to smooth, so no transition.
+            check('the tube has no transition to restart',
+                  page.evaluate("() => getComputedStyle("
+                                "document.getElementById('tick-gold')).transitionDuration"),
+                  '0s')
+            tube = page.evaluate("""() => {
+                __inner.G.you.gold = 3.6; __inner.G.you.gems = 2.4;
+                return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => {
+                    const f = document.getElementById('tick-gold');
+                    const t = f.parentElement.getBoundingClientRect();
+                    const ti = document.querySelector('.ticks').getBoundingClientRect();
+                    const cb = document.getElementById('cbar-you').getBoundingClientRect();
+                    r({ fill: Math.round(100 * f.getBoundingClientRect().width / t.width),
+                        onScreen: ti.right <= innerWidth && ti.left >= 0,
+                        below: Math.round(ti.top) >= Math.round(cb.bottom) - 1 });
+                })));
+            }""")
+            check('the gold tube fills to the part earned', 58 <= tube['fill'] <= 68, True)
+            check('and both tubes are on the screen', tube['onScreen'], True)
+            # on a phone they go under the bar; beside it they landed on the
+            # village and ran at the screen edge
+            check('placed for the shape of the screen', tube['below'], tag == 'phone')
+
             check('the row does not spill off the side', page.evaluate(
                 "() => { const r = document.querySelector('.res');"
                 " return r.scrollWidth > r.clientWidth + 1; }"), False)

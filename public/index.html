@@ -201,7 +201,11 @@
     text-shadow:0 1px 4px #000,0 0 6px #000}
   .tick .tube{width:54px;height:7px;border-radius:4px;background:rgba(12,9,18,.8);
     box-shadow:0 0 0 1px rgba(255,255,255,.18) inset;overflow:hidden}
-  .tick .tfill{height:100%;width:0;transition:width .1s linear}
+  /* No transition. The width is rewritten every frame, so there is nothing
+     to smooth -- and on iOS a transition restarted every frame never leaves
+     its start value, which left both tubes sitting empty on a phone for the
+     whole match while the same figures animated fine in Chrome. */
+  .tick .tfill{height:100%;width:0}
   .tick.gold em{color:var(--gold)} .tick.gem em{color:var(--gem)}
   .tick.gold .tfill{background:linear-gradient(90deg,#f3c45c,#ffdc85)}
   .tick.gem  .tfill{background:linear-gradient(90deg,#79b8e8,#a6d8ff)}
@@ -487,6 +491,12 @@
   @media (max-width: 900px), (max-height: 600px) {
     .wrap{gap:7px}
     .topbar{gap:6px 10px;font-size:10.5px}
+    /* Beside the keep there is no room on a phone: at left:100% they landed
+       on the houses and ran at the screen edge. Under the bar instead. */
+    .castlewrap{flex-direction:column}
+    .ticks{position:static;transform:none;margin:5px 0 0;
+      flex-direction:row;justify-content:center;gap:14px}
+    .tick .tube{width:44px}
     .res{gap:12px;width:100%;justify-content:space-between}
     .clock{order:-1;width:100%;text-align:left}
     .right{width:100%;gap:6px;flex-wrap:wrap}
