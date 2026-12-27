@@ -36,7 +36,7 @@ with sync_playwright() as pw:
     guest = br.new_page(viewport={"width":880,"height":560}); guest.add_init_script(BOOT)
     for pg, t in ((host,'host'), (guest,'guest')):
         pg.on("pageerror", lambda e, t=t: errs.append(f"{t}: {str(e)[:170]}"))
-        pg.goto("http://127.0.0.1:8970/index.html?seed=31337")
+        pg.goto("http://127.0.0.1:8970/index.html?seed=31337&play=1")
         pg.wait_for_function("() => window.__game && window.__inner", timeout=60000)
     print("  flipZ is its own inverse:", host.evaluate(
       "() => [-13,-11.2,-5.6,0,5.6,11.8,14].every(z => Math.abs(window.__inner.flipZ(window.__inner.flipZ(z)) - z) < 1e-9)"))
@@ -44,7 +44,7 @@ with sync_playwright() as pw:
       "() => [__inner.flipZ(-11.2).toFixed(2), __inner.flipZ(5.6).toFixed(2), __inner.flipZ(11.8).toFixed(2)]"))
 
     for pg, btn in ((host,'lob-host'), (guest,'lob-join')):
-        pg.click("#versus"); pg.fill("#lob-code", "oak"); pg.click("#" + btn)
+        pg.evaluate("() => __inner.showLobby(true)"); pg.fill("#lob-code", "oak"); pg.click("#" + btn)
         pg.wait_for_timeout(500)
     for _ in range(4):
         flush(host, guest); flush(guest, host); host.evaluate("() => __pump(2)"); guest.evaluate("() => __pump(2)")

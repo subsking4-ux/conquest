@@ -22,7 +22,7 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
     pg=b.new_page(viewport={"width":1000,"height":860}); errs=[]
     pg.add_init_script(CLOCK); pg.on("pageerror", lambda e: errs.append(str(e)[:180]))
-    pg.goto("http://127.0.0.1:8995/index.html?seed=5"); pg.wait_for_timeout(1500)
+    pg.goto("http://127.0.0.1:8995/index.html?seed=5&play=1"); pg.wait_for_timeout(1500)
 
     print("\n-- a lone Tank stands in the middle of his slot --")
     one = pg.evaluate("""() => { const G=__game(), I=window.__inner;

@@ -33,9 +33,9 @@ with sync_playwright() as pw:
     guest=br.new_page(viewport={"width":900,"height":600}); guest.add_init_script(BOOT)
     for pg,t in ((host,'host'),(guest,'guest')):
         pg.on("pageerror", lambda e,t=t: errs.append(f"{t}: {str(e)[:150]}"))
-        pg.goto("http://127.0.0.1:9030/index.html?seed=5")
+        pg.goto("http://127.0.0.1:9030/index.html?seed=5&play=1")
         pg.wait_for_function("() => window.__game && window.__inner", timeout=60000)
-    host.click("#versus"); host.fill("#lob-code","oak"); host.click("#lob-host"); host.wait_for_timeout(300)
+    host.evaluate("() => __inner.showLobby(true)"); host.fill("#lob-code","oak"); host.click("#lob-host"); host.wait_for_timeout(300)
     for _ in range(6): host.evaluate("() => __pump(1)")
     h = box(host)
     print(f"        host alone: {h}")
@@ -43,7 +43,7 @@ with sync_playwright() as pw:
     check("  with an ellipsis", h["n"], "\u2026")
     check("  and a reason", h["say"], "waiting for the other player")
 
-    guest.click("#versus"); guest.fill("#lob-code","oak"); guest.click("#lob-join"); guest.wait_for_timeout(300)
+    guest.evaluate("() => __inner.showLobby(true)"); guest.fill("#lob-code","oak"); guest.click("#lob-join"); guest.wait_for_timeout(300)
     seenH, seenG = [], []
     for i in range(70):
         tick(host,guest,1)

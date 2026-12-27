@@ -30,11 +30,11 @@ with sync_playwright() as pw:
     guest=br.new_page(viewport={"width":900,"height":600}); guest.add_init_script(BOOT)
     for pg,t in ((host,'host'),(guest,'guest')):
         pg.on("pageerror", lambda e,t=t: errs.append(f"{t}: {str(e)[:150]}"))
-        pg.goto("http://127.0.0.1:9013/index.html?seed=64")
+        pg.goto("http://127.0.0.1:9013/index.html?seed=64&play=1")
         pg.wait_for_function("() => window.__game && window.__inner", timeout=60000)
     guest.evaluate("([n,c]) => __inner.useDeck(n,c)", ["wall", {"tank":46,"farmer":4}])
     for pg,bt in ((host,'lob-host'),(guest,'lob-join')):
-        pg.click("#versus"); pg.fill("#lob-code","ash"); pg.click("#"+bt); pg.wait_for_timeout(350)
+        pg.evaluate("() => __inner.showLobby(true)"); pg.fill("#lob-code","ash"); pg.click("#"+bt); pg.wait_for_timeout(350)
     tick(host,guest,14)
     host.evaluate("""() => { const G=__game(); G.phase='war';
         G.you.castle=99999; G.ai.castle=99999; G.you.wheat=9999; G.ai.wheat=9999;

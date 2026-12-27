@@ -35,7 +35,7 @@ def go(ms, per, samples, live):
         b = pw.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
         pg = b.new_page(viewport={"width":900,"height":560}); pg.add_init_script(clock(ms))
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)[:200]))
-        pg.goto(f"http://127.0.0.1:8964/index.html?seed={SEED}")
+        pg.goto(f"http://127.0.0.1:8964/index.html?seed={SEED}&play=1")
         pg.wait_for_function("() => window.__game && window.__inner", timeout=60000)
         if not live:                       # feed yesterday's match back in
             n = pg.evaluate("(m) => __loadMatch(m)", live_match)

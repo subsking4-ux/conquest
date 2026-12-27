@@ -27,10 +27,10 @@ with sync_playwright() as pw:
     guest=br.new_page(viewport={"width":900,"height":600}); guest.add_init_script(BOOT)
     for pg,t in ((host,'host'),(guest,'guest')):
         pg.on("pageerror", lambda e,t=t: errs.append(f"{t}: {str(e)[:150]}"))
-        pg.goto("http://127.0.0.1:9029/index.html?seed=88")
+        pg.goto("http://127.0.0.1:9029/index.html?seed=88&play=1")
         pg.wait_for_function("() => window.__game && window.__inner", timeout=60000)
     for pg,bt in ((host,'lob-host'),(guest,'lob-join')):
-        pg.click("#versus"); pg.fill("#lob-code","yew"); pg.click("#"+bt); pg.wait_for_timeout(350)
+        pg.evaluate("() => __inner.showLobby(true)"); pg.fill("#lob-code","yew"); pg.click("#"+bt); pg.wait_for_timeout(350)
     tick(host,guest,14)
     host.evaluate("""() => { const G=__game(), I=window.__inner;
         G.phase='war'; G.you.castle=99999; G.ai.castle=99999;

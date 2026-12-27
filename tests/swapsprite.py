@@ -45,7 +45,7 @@ with sync_playwright() as pw:
         pathlib.Path('/tmp/swap/index.html').write_text(html)
         pg=b.new_page(viewport={"width":700,"height":520}); errs=[]
         pg.on("pageerror", lambda e: errs.append(str(e)[:120]))
-        pg.goto("http://127.0.0.1:9008/index.html?seed=2"); pg.wait_for_timeout(1900)
+        pg.goto("http://127.0.0.1:9008/index.html?seed=2&play=1"); pg.wait_for_timeout(1900)
         r = pg.evaluate(MEASURE)
         fits   = r["lo"]>=0 and r["hi"]<=r["cell"][0]-1 and r["bot"]<=r["cell"][1]-1
         onfloor= r["bot"] >= r["cell"][1]-3

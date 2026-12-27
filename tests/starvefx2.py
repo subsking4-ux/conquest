@@ -50,7 +50,7 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
     pg=b.new_page(viewport={"width":900,"height":700}); errs=[]
     pg.add_init_script(CLOCK); pg.on("pageerror", lambda e: errs.append(str(e)[:180]))
-    pg.goto("http://127.0.0.1:9005/index.html?seed=7"); pg.wait_for_timeout(1700)
+    pg.goto("http://127.0.0.1:9005/index.html?seed=7&play=1"); pg.wait_for_timeout(1700)
     print(f"  {'character':10} {'sprite':>7}  {'texture':12} {'fell at':>8} {'folds seen':>11}")
     print("  " + "-"*54)
     for kind in ('farmer','miner','knight','general','igris','tank','boar'):

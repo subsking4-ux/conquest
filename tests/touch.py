@@ -37,7 +37,7 @@ LOOK = """() => {
     return { n: cards.length,
              deckInRow: Math.abs(deck.top - cards[0].getBoundingClientRect().top) < 8,
              fov: +window.__inner.camera.fov.toFixed(1),
-             blankBelow: Math.round(innerHeight - document.querySelector('.hint')
+             blankBelow: Math.round(innerHeight - document.querySelector('.tray')
                             .getBoundingClientRect().bottom),
              rows: new Set(cards.map(c => Math.round(c.getBoundingClientRect().top))).size,
              handOnScreen: last.bottom <= innerHeight + 1 && last.right <= innerWidth + 1,
@@ -53,7 +53,7 @@ with sync_playwright() as pw:
         ctx = b.new_context(viewport={'width': w, 'height': h}, has_touch=True,
                             is_mobile=True, device_scale_factor=2)
         p = ctx.new_page()
-        p.goto('http://127.0.0.1:8996/')
+        p.goto('http://127.0.0.1:8996/?play=1')
         p.wait_for_function("() => window.__inner && document.querySelectorAll('.card').length > 0",
                             timeout=30000)
         p.wait_for_timeout(2000)

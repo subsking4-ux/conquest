@@ -36,7 +36,7 @@ with sync_playwright() as pw:
     pg = b.new_page(viewport={"width":1000,"height":860})
     errs=[]; pg.add_init_script(CLOCK)
     pg.on("pageerror", lambda e: errs.append(str(e)[:200]))
-    pg.goto("http://127.0.0.1:8991/index.html?seed=5"); pg.wait_for_timeout(1500)
+    pg.goto("http://127.0.0.1:8991/index.html?seed=5&play=1"); pg.wait_for_timeout(1500)
 
     print("\n-- 1. he arrives as a 9 HP armoured body --")
     pg.evaluate(SETUP, {"foes": []})

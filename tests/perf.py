@@ -11,7 +11,7 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 with sync_playwright() as pw:
     b=pw.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
     pg=b.new_page(viewport={"width":1000,"height":700})
-    pg.goto("http://127.0.0.1:9020/index.html?seed=3"); pg.wait_for_timeout(2000)
+    pg.goto("http://127.0.0.1:9020/index.html?seed=3&play=1"); pg.wait_for_timeout(2000)
     r = pg.evaluate("""() => { const G=__game(), I=window.__inner;
         G.phase='war'; G.you.wheat=4; G.ai.wheat=4;
         G.knights.length=0;

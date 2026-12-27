@@ -109,3 +109,17 @@ cannot clear it. Three things stop that, none of which need remembering:
   every HTTP cache, so a bad worker can always be replaced by the next one.
 
 `tests/pwa.py` also installs the worker, cuts the network and reloads.
+
+
+## Screens
+
+The page opens on home: Play, Decks, How to play. Play goes to the hub, which
+asks who you are fighting and then which deck, and only then starts a match.
+Quit, in the match bar, hangs up on anyone you were playing and returns home.
+
+Each menu is an opaque sheet laid over the board rather than a swap of what is
+on the page, so the board keeps its real size underneath and the renderer is
+never handed a zero-sized box. The menus hold the simulation, which is why
+every suite opens the page with **`?play=1`** -- it skips the menus and drops
+straight into a running match. A held match never steps, and a test that
+pumps one would hang.

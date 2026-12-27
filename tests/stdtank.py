@@ -22,7 +22,7 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
     pg=b.new_page(viewport={"width":1000,"height":800}); errs=[]
     pg.add_init_script(CLOCK); pg.on("pageerror", lambda e: errs.append(str(e)[:180]))
-    pg.goto("http://127.0.0.1:8997/index.html?seed=9"); pg.wait_for_timeout(1600)
+    pg.goto("http://127.0.0.1:8997/index.html?seed=9&play=1"); pg.wait_for_timeout(1600)
 
     print("\n-- the standard muster --")
     d = pg.evaluate("""() => { const I=window.__inner;

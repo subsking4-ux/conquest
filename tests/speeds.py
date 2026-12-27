@@ -23,7 +23,7 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
     pg=b.new_page(viewport={"width":1000,"height":700}); errs=[]
     pg.add_init_script(CLOCK); pg.on("pageerror", lambda e: errs.append(str(e)[:150]))
-    pg.goto("http://127.0.0.1:9021/index.html?seed=3"); pg.wait_for_timeout(1700)
+    pg.goto("http://127.0.0.1:9021/index.html?seed=3&play=1"); pg.wait_for_timeout(1700)
     consts = pg.evaluate("""() => { const I=window.__inner;
         return { crossSec:I.R.crossSec, tacticsSpeed:I.R.tacticsSpeed,
                  base:+(Math.abs(I.YOU_Z-I.FOE_Z)/I.R.crossSec).toFixed(4),

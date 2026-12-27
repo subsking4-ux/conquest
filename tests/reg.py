@@ -21,7 +21,7 @@ with sync_playwright() as pw:
     pg.on("pageerror", lambda e: errs.append("PAGEERROR " + str(e)[:300]))
     pg.on("console", lambda m: m.type == "error"
           and "ERR_TUNNEL" not in m.text and errs.append("CONSOLE " + m.text[:300]))
-    pg.goto("http://127.0.0.1:8817/index.html"); pg.wait_for_timeout(1500)
+    pg.goto("http://127.0.0.1:8817/index.html?play=1"); pg.wait_for_timeout(1500)
     out = {}
     # 1. economy + build still works
     pg.evaluate("""() => { const g=__game(); g.you.gold=9999; g.you.gems=9999;

@@ -11,7 +11,7 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 with sync_playwright() as pw:
     b=pw.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
     pg=b.new_page(viewport={"width":900,"height":600})
-    pg.goto("http://127.0.0.1:9015/index.html?seed=1"); pg.wait_for_timeout(3000)
+    pg.goto("http://127.0.0.1:9015/index.html?seed=1&play=1"); pg.wait_for_timeout(3000)
     r = pg.evaluate("""() => { const I=window.__inner; const out={};
         for (const k of Object.keys(I.TEX)) {
           const c = I.TEX[k][0].image;

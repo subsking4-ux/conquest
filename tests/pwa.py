@@ -21,7 +21,7 @@ H = functools.partial(Quiet, directory=SITE)
 socketserver.TCPServer.allow_reuse_address = True
 srv = socketserver.TCPServer(("127.0.0.1", 8993), H)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-URL = 'http://127.0.0.1:8993/'
+URL = 'http://127.0.0.1:8993/?play=1'
 
 ok = fail = 0
 def check(n, got, want):

@@ -30,7 +30,7 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
     pg=b.new_page(viewport={"width":1100,"height":860}); errs=[]
     pg.add_init_script(CLOCK); pg.on("pageerror", lambda e: errs.append(str(e)[:180]))
-    pg.goto("http://127.0.0.1:8999/index.html?seed=4"); pg.wait_for_timeout(1600)
+    pg.goto("http://127.0.0.1:8999/index.html?seed=4&play=1"); pg.wait_for_timeout(1600)
 
     LAY = """(n) => { const G=__game(), I=window.__inner;
         G.phase='war'; G.t=0; G.you.gold=400; G.you.wheat=99999; G.ai.wheat=99999;

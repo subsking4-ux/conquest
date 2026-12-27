@@ -55,7 +55,7 @@ def serve():
 threading.Thread(target=serve, daemon=True).start()
 time.sleep(1.5)
 
-URL = f'http://127.0.0.1:{PORT}/'
+URL = f'http://127.0.0.1:{PORT}/?play=1'
 CODE = 'wstest'
 
 def settle(pages, seconds=3.0, step=0.25):

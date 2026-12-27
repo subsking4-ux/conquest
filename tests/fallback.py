@@ -35,12 +35,12 @@ with sync_playwright() as pw:
     for name in ('host', 'guest', 'stranger'):
         pg = br.new_page(viewport={"width":860,"height":540}); pg.add_init_script(BOOT)
         pg.on("pageerror", lambda e, n=name: errs.append(f"{n}: {str(e)[:150]}"))
-        pg.goto("http://127.0.0.1:8972/index.html?seed=77")
+        pg.goto("http://127.0.0.1:8972/index.html?seed=77&play=1")
         pg.wait_for_function("() => window.__game && window.__inner", timeout=60000)
         pages[name] = pg
     host, guest, stranger = pages['host'], pages['guest'], pages['stranger']
     for pg, code, btn in ((host,'elm','lob-host'), (guest,'elm','lob-join'), (stranger,'ash','lob-host')):
-        pg.click("#versus"); pg.fill("#lob-code", code); pg.click("#" + btn); pg.wait_for_timeout(400)
+        pg.evaluate("() => __inner.showLobby(true)"); pg.fill("#lob-code", code); pg.click("#" + btn); pg.wait_for_timeout(400)
     print("  host opened:", host.evaluate("() => __inner.NET.role"),
           " shared room:", host.evaluate("() => __inner.NET.shared"),
           " because:", repr(host.evaluate("() => __inner.NET.joinWhy")))

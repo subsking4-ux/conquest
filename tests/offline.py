@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     pg.add_init_script(CLOCK)
     pg.on("pageerror", lambda e: errs.append("PAGEERROR " + str(e)[:250]))
     pg.on("console", lambda m: m.type == "error" and errs.append("CONSOLE " + m.text[:250]))
-    pg.goto("file:///home/claude/Conquest.html"); pg.wait_for_timeout(2500)
+    pg.goto("file://" + os.path.join(ROOT, "dist", "Conquest.html")); pg.wait_for_timeout(2500)
     out = {}
     out['three loaded'] = pg.evaluate("() => typeof THREE !== 'undefined' && THREE.REVISION")
     out['sprites decoded'] = pg.evaluate(

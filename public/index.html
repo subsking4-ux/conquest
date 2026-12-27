@@ -94,7 +94,7 @@
   .deck-row button:hover{background:#353d2e}
   .deck-sum{margin:12px 0;font-size:12.5px;color:var(--slate)}
   .deck-sum.full{color:var(--you)} .deck-sum.over{color:var(--ember)}
-  .lobby{position:absolute;inset:0;display:grid;place-items:center;z-index:40;
+  .lobby{position:fixed;inset:0;display:grid;place-items:center;z-index:40;
     background:rgba(16,18,15,.82);backdrop-filter:blur(2px)}
   .lobby[hidden]{display:none}
   .lobby-in{background:var(--panel);border:1px solid var(--line);border-radius:12px;
@@ -147,8 +147,7 @@
     </div>
     <div class="right">
       <div class="clock"><span id="phase">wall holds</span> · <b id="timer">2:00</b></div>
-      <button class="restart" id="deckbtn">deck</button>
-      <button class="restart" id="versus">versus</button>
+      <button class="restart" id="quit">quit</button>
       <button class="restart" id="spytoggle">enemy</button>
       <button class="restart" id="pause">pause</button>
       <button class="restart" id="restart">restart</button>
@@ -272,37 +271,6 @@
       <div class="waitbar" id="waitbar" hidden>Waiting for the other player…</div>
       <div class="bigcount" id="bigcount" hidden><span id="bigcount-n"></span>
         <em id="bigcount-say"></em></div>
-      <div class="lobby" id="deckwrap" hidden><div class="deck-in">
-        <h3>Your decks</h3>
-        <p class="lob-say">Thirty-six cards, in whatever shape you like. Nothing is
-          barred — but an army eats, and spells want miners.</p>
-        <div class="deck-shelf" id="deck-shelf"></div>
-        <div class="deck-edit" id="deck-edit" hidden>
-          <input id="deck-name" maxlength="28" autocomplete="off" spellcheck="false"
-                 placeholder="name this deck">
-          <div class="deck-rows" id="deck-rows"></div>
-          <p class="deck-sum" id="deck-sum"></p>
-          <div class="lob-btns">
-            <button class="restart" id="deck-save">Save</button>
-            <button class="restart" id="deck-reset">Start from the standard</button>
-            <button class="restart" id="deck-cancel">Back</button>
-          </div>
-        </div>
-        <div class="lob-btns" id="deck-foot"><button class="restart" id="deck-close">Done</button></div>
-        <p class="lob-note" id="deck-note"></p>
-      </div></div>
-      <div class="lobby" id="lobby" hidden><div class="lobby-in">
-        <h3 id="lob-title">Play someone</h3>
-        <p class="lob-say" id="lob-say">Agree a word between you and both type it here.</p>
-        <input id="lob-code" maxlength="24" autocomplete="off" spellcheck="false"
-               placeholder="a word you both know">
-        <div class="lob-btns">
-          <button class="restart" id="lob-host">Host it</button>
-          <button class="restart" id="lob-join">Join it</button>
-          <button class="restart" id="lob-close">Back to the AI</button>
-        </div>
-        <p class="lob-note" id="lob-note"></p>
-      </div></div>
       <div class="over" id="over"><div class="scroll" id="scroll">
         <div class="roll"></div>
         <div class="sheet" id="sheet"><div class="sheet-in" id="sheet-in">
@@ -378,6 +346,41 @@
   .side .row{display:flex;justify-content:space-between;gap:8px}
   .side em{font-style:normal;color:var(--cream)}
   .hint{font-size:9.5px;color:#7d7496;line-height:1.9;margin-top:7px}
+
+  /* ---- the screens that are not a match ---- */
+  .view{position:fixed;inset:0;z-index:30;display:grid;place-items:center;
+    padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+    background:radial-gradient(74% 56% at 50% 32%, #262038, #17131f 72%, #110e18)}
+  .view[hidden]{display:none}
+  .view-in{width:min(420px,100%);text-align:center}
+  .guide{text-align:left;max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+  .guide .midtitle{text-align:center}
+  .guide h3{font-size:13px;letter-spacing:.07em;color:var(--cream);margin:20px 0 5px;font-weight:500}
+  .guide p{font-size:12.5px;line-height:1.85;color:var(--slate);margin:0}
+  .guide p b{color:var(--cream);font-weight:400}
+  .guide p b.g{color:var(--gold)} .guide p b.m{color:var(--gem)} .guide p b.w{color:var(--wheat)}
+  .guide .menu{margin-top:26px}
+  .bigtitle{font-size:50px;line-height:1;margin:0 0 10px;letter-spacing:.06em;
+    color:var(--cream);text-shadow:0 3px 0 rgba(0,0,0,.45)}
+  .midtitle{font-size:26px;line-height:1.2;margin:0 0 10px;color:var(--cream);letter-spacing:.04em}
+  .blurb{font-size:12px;color:var(--slate);line-height:1.8;margin:0 0 26px}
+  .menu{display:flex;flex-direction:column;gap:11px;margin:0 0 18px}
+  .big{font:inherit;font-size:19px;letter-spacing:.09em;cursor:pointer;padding:15px 20px;
+    border-radius:9px;color:var(--cream);background:rgba(255,255,255,.05);
+    border:1px solid var(--line);transition:background .15s,border-color .15s,transform .08s}
+  .big:hover{background:rgba(255,255,255,.1);border-color:#6a5f91}
+  .big:active{transform:translateY(1px)}
+  .quiet{opacity:.72}
+  /* One deck to a row, so a long name has somewhere to go and the whole row
+     is a target worth aiming a thumb at. */
+  .pickers{display:flex;flex-direction:column;gap:8px;margin:0 0 20px;text-align:left}
+  .picker{font:inherit;font-size:15px;cursor:pointer;padding:12px 14px;border-radius:8px;
+    color:var(--cream);background:rgba(255,255,255,.04);border:1px solid var(--line);
+    display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left}
+  .picker em{font-style:normal;font-size:10.5px;color:var(--slate);line-height:1.6}
+  .picker.on{border-color:var(--you);background:rgba(110,180,120,.12)}
+  .picker.short{opacity:.5}
+  .picker.short em{color:var(--ember)}
 
   /* ---- phones -------------------------------------------------------
      The desktop layout stands the hand beside a 228px panel and lets it
@@ -483,14 +486,122 @@
       <button class="refresh" id="refresh">refresh hand</button>
     </div>
     <div class="hand" id="hand"></div>
-    <div class="side">
-      <h4>your field</h4>
-      <div id="slotlist"></div>
-      <div class="hint" id="hint">Drag a card onto one of your three near slots. Fields are free and change what a slot does. Red spells reach anywhere; green spells only your side.</div>
-    </div>
   </div>
 </div>
 
+<!-- The screens that are not a match. Each is an opaque sheet laid over the
+     board: the board keeps its real size underneath, so the renderer never
+     wakes to a zero-sized box and there is nothing to re-measure on the way
+     back in. -->
+<div class="view" id="view-home" hidden><div class="view-in">
+  <h1 class="bigtitle">Conquest</h1>
+  <p class="blurb">Three lanes, two castles, and a wall that holds for two minutes.</p>
+  <div class="menu">
+    <button class="big" id="home-play">Play</button>
+    <button class="big" id="home-decks">Decks</button>
+    <button class="big" id="home-guide">How to play</button>
+  </div>
+</div></div>
+
+<div class="view" id="view-guide" hidden><div class="view-in guide">
+  <h1 class="midtitle">How to play</h1>
+
+  <h3>What you are trying to do</h3>
+  <p>Bring the enemy castle from 50 down to 0 before they do the same to yours.
+     A wall stands between you for the first <b>two minutes</b> — nobody crosses
+     until it falls. That time is for building.</p>
+
+  <h3>The board</h3>
+  <p>Three lanes, and a slot of your own in each. A slot holds <b>three</b>
+     fighters or workers; fields do not count against that. Drag a card onto one
+     of your three near slots to play it.</p>
+
+  <h3>The three purses</h3>
+  <p><b class="g">Gold</b> buys bodies and comes in on its own, 6 a minute.
+     <b class="m">Gems</b> buy spells: 2 a minute from your keep, more if you put
+     miners to work. <b class="w">Wheat</b> is not spent — it is eaten. Every
+     worker and fighter eats one a minute, and a Tank eats two.</p>
+
+  <h3>Feeding them</h3>
+  <p>A farmer on plains grows wheat; a miner on a mine cuts gems. Run out of
+     wheat and your men start to starve, one at a time, until the larder is
+     filled or there is nobody left to feed. The bar at the top tells you how
+     long you have.</p>
+
+  <h3>Fields</h3>
+  <p>Plains, mine and barracks are free and change what a slot does: plains
+     double a farmer's crop, a mine triples a miner's haul, barracks let
+     fighters stand there. Lay the field before the people.</p>
+
+  <h3>Fighting</h3>
+  <p>A knight deals 1 every 3 seconds, a general 2, a Tank 3 every 4 — but a
+     Tank will never leave his own square, so he is for holding ground, not
+     taking it. When the wall drops, everyone else marches straight up their
+     own lane.</p>
+
+  <h3>Spells</h3>
+  <p>Red spells reach anywhere on the field. Green spells only reach your own
+     side. Tactics is the odd one: it picks up your men and moves them one lane
+     across.</p>
+
+  <h3>Your hand</h3>
+  <p>Five cards, drawn from a deck of fifty. You may refresh the hand
+     <b>once</b> a match, so spend it when the draw is truly dead.</p>
+
+  <div class="menu"><button class="big" id="guide-back">Back</button></div>
+</div></div>
+
+<div class="view" id="view-hub" hidden><div class="view-in">
+  <div id="hub-foe">
+    <h1 class="midtitle">Who are you fighting?</h1>
+    <div class="menu">
+      <button class="big" id="hub-ai">The machine</button>
+      <button class="big" id="hub-friend">A friend</button>
+    </div>
+    <button class="restart quiet" id="hub-home">Back</button>
+  </div>
+  <div id="hub-deck" hidden>
+    <h1 class="midtitle">Which deck?</h1>
+    <p class="blurb" id="hub-why"></p>
+    <div class="pickers" id="hub-decks"></div>
+    <div class="menu">
+      <button class="big" id="hub-go">Fight</button>
+    </div>
+    <button class="restart quiet" id="hub-back">Back</button>
+  </div>
+</div></div>
+
+      <div class="lobby" id="deckwrap" hidden><div class="deck-in">
+        <h3>Your decks</h3>
+        <p class="lob-say">Thirty-six cards, in whatever shape you like. Nothing is
+          barred — but an army eats, and spells want miners.</p>
+        <div class="deck-shelf" id="deck-shelf"></div>
+        <div class="deck-edit" id="deck-edit" hidden>
+          <input id="deck-name" maxlength="28" autocomplete="off" spellcheck="false"
+                 placeholder="name this deck">
+          <div class="deck-rows" id="deck-rows"></div>
+          <p class="deck-sum" id="deck-sum"></p>
+          <div class="lob-btns">
+            <button class="restart" id="deck-save">Save</button>
+            <button class="restart" id="deck-reset">Start from the standard</button>
+            <button class="restart" id="deck-cancel">Back</button>
+          </div>
+        </div>
+        <div class="lob-btns" id="deck-foot"><button class="restart" id="deck-close">Done</button></div>
+        <p class="lob-note" id="deck-note"></p>
+      </div></div>
+      <div class="lobby" id="lobby" hidden><div class="lobby-in">
+        <h3 id="lob-title">Play someone</h3>
+        <p class="lob-say" id="lob-say">Agree a word between you and both type it here.</p>
+        <input id="lob-code" maxlength="24" autocomplete="off" spellcheck="false"
+               placeholder="a word you both know">
+        <div class="lob-btns">
+          <button class="restart" id="lob-host">Host it</button>
+          <button class="restart" id="lob-join">Join it</button>
+          <button class="restart" id="lob-close">Back to the AI</button>
+        </div>
+        <p class="lob-note" id="lob-note"></p>
+      </div></div>
 <div class="ghost" id="ghost" style="position:fixed;width:46px;pointer-events:none;z-index:40;transform:translate(-50%,-50%);display:none">
   <canvas width="32" height="42" style="width:100%;image-rendering:pixelated;filter:drop-shadow(0 5px 7px rgba(0,0,0,.55))"></canvas>
 </div>
@@ -3703,7 +3814,7 @@ function slotRows(side) {
       <em>${s.field}${warp} · ${s.units.length}/${R.capacity}</em></div>`;
   }).join('');
 }
-function renderSlots() { el('slotlist').innerHTML = slotRows('you'); }
+function renderSlots() { const l = el('slotlist'); if (l) l.innerHTML = slotRows('you'); }
 
 /* --- dragging --- */
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -4365,8 +4476,8 @@ async function enterMatch(asHost) {
     ? ' (one shared room \u2014 ' + NET.joinWhy + ')' : '';
   if (asHost) { newGame(); lobbySay('waiting for them to join\u2026' + aside); }
   else { G.mirror = true; lobbySay('waiting for the host\u2026' + aside); }
-  el('versus').textContent = asHost ? 'hosting' : 'joined';
   showLobby(false);
+  go('match');
 }
 // ---- the deck builder ----
 let editing = -1, draft = null;
@@ -4441,11 +4552,7 @@ function renderDraft() {
     : n + ' of ' + DECK_SIZE + ' \u2014 ' + (DECK_SIZE - n) + ' still to pick';
   el('deck-save').disabled = n !== DECK_SIZE;
 }
-el('deckbtn').addEventListener('click', () => {
-  const show = el('deckwrap').hidden;
-  el('deckwrap').hidden = !show;
-  if (show) { closeEdit(); renderDeckList(); }
-});
+function showDecks() { el('deckwrap').hidden = false; closeEdit(); renderDeckList(); }
 el('deck-close').addEventListener('click', () => { el('deckwrap').hidden = true; });
 el('deck-cancel').addEventListener('click', closeEdit);
 el('deck-reset').addEventListener('click', () => { draft = Object.assign({}, STANDARD); renderDraft(); });
@@ -4461,14 +4568,13 @@ el('deck-save').addEventListener('click', async () => {
 });
 openDeckStore();
 
-el('versus').addEventListener('click', () => showLobby(el('lobby').hidden));
 el('lob-host').addEventListener('click', () => enterMatch(true));
 el('lob-join').addEventListener('click', () => enterMatch(false));
 el('lob-code').addEventListener('keydown', e => { if (e.key === 'Enter') enterMatch(true); });
 el('lob-close').addEventListener('click', () => {
   if (NET.role !== 'solo') {
     NET.close(); G.mirror = false; G.away = false;
-    el('waitbar').hidden = true; el('versus').textContent = 'versus';
+    el('waitbar').hidden = true;
     newGame();
   }
   showLobby(false);
@@ -4490,6 +4596,97 @@ newGame();
 resize();
 boot.classList.add('gone');
 requestAnimationFrame(frame);
+
+/* ---------------------------------------------------------------------
+   Screens. Home, then the hub -- who you are fighting, then which deck --
+   and then the match. Each menu is an opaque sheet laid over the board
+   rather than a swap of what is on the page: the board keeps its true size
+   underneath, so the renderer is never handed a zero-sized box and there is
+   nothing to re-measure on the way back in. The cost is that a match would
+   tick away behind a menu, so the menus hold it.
+   ------------------------------------------------------------------- */
+let pending = 'ai';                     // who the hub last had you pick
+
+function go(name) {
+  el('view-home').hidden = name !== 'home';
+  el('view-hub').hidden  = name !== 'hub';
+  el('view-guide').hidden = name !== 'guide';
+  G.paused = name !== 'match';
+  if (name === 'match') resize();       // the window may have moved meanwhile
+}
+
+function hubStep(step) {
+  el('hub-foe').hidden  = step !== 'foe';
+  el('hub-deck').hidden = step !== 'deck';
+  if (step === 'deck') renderHubDecks();
+}
+
+// The decks you may take in, the standard among them. One that is not a full
+// fifty is still shown, greyed, with the count -- better to see why it is
+// barred than to wonder where it went.
+function renderHubDecks() {
+  const host = el('hub-decks'); host.textContent = '';
+  const add = (label, note, picked, ready, onPick) => {
+    const b = document.createElement('button');
+    b.className = 'picker' + (picked ? ' on' : '') + (ready ? '' : ' short');
+    const n = document.createElement('b'); n.textContent = label;
+    const e = document.createElement('em'); e.textContent = note;
+    b.append(n, e);
+    if (ready) b.addEventListener('click', onPick);
+    host.append(b);
+  };
+  add('the standard muster', deckWords(STANDARD), deckPick === -1, true,
+      () => { deckPick = -1; renderHubDecks(); });
+  for (let i = 0; i < DECK_SLOTS; i++) {
+    const d = myDecks[i];
+    if (!d) continue;
+    const ready = deckTotal(d.cards) === DECK_SIZE;
+    add(d.name,
+        ready ? deckWords(d.cards)
+              : deckTotal(d.cards) + ' of ' + DECK_SIZE + ' \u2014 not ready',
+        deckPick === i, ready, () => { deckPick = i; renderHubDecks(); });
+  }
+}
+
+el('home-play').addEventListener('click', () => { go('hub'); hubStep('foe'); });
+el('home-decks').addEventListener('click', showDecks);
+el('home-guide').addEventListener('click', () => go('guide'));
+el('guide-back').addEventListener('click', () => go('home'));
+el('hub-home').addEventListener('click', () => go('home'));
+el('hub-back').addEventListener('click', () => hubStep('foe'));
+
+el('hub-ai').addEventListener('click', () => {
+  pending = 'ai';
+  el('hub-why').textContent = 'Against the machine.';
+  hubStep('deck');
+});
+el('hub-friend').addEventListener('click', () => {
+  pending = 'pvp';
+  el('hub-why').textContent = 'Against a friend \u2014 you will agree a word between you next.';
+  hubStep('deck');
+});
+
+el('hub-go').addEventListener('click', () => {
+  if (pending === 'pvp') return showLobby(true);   // the lobby starts the match
+  if (NET.role !== 'solo') { NET.close(); G.mirror = false; G.away = false; }
+  newGame();
+  go('match');
+});
+
+// Leaving hangs up on whoever we were playing. Without it they are left
+// watching a board that has quietly stopped answering.
+el('quit').addEventListener('click', () => {
+  if (NET.role !== 'solo') { NET.close(); G.mirror = false; G.away = false; }
+  el('waitbar').hidden = true;
+  newGame();
+  hubStep('foe');
+  go('home');
+});
+
+// ?play=1 skips the menus and drops straight into a match. The suites use it
+// -- they drive the simulation by hand and a held match never steps -- and it
+// doubles as a link for anyone who only wants to play.
+go(new URLSearchParams(location.search).has('play') ? 'match' : 'home');
 
 // expose for headless playtesting
 window.__game = () => G;
@@ -4513,6 +4710,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
                    // real match was running perfectly beside it.
                    get G() { return G; },
                    myDecks, saveDeck, dropDeck, openDeckStore, endGame,
+                   go, hubStep, showLobby, showDecks, renderHubDecks,
                    scene, camera, castleYou, castleFoe };
 // Offline play and the home-screen launch. Only over https, which is the
 // live site: the test harness serves plain http, and a worker installed

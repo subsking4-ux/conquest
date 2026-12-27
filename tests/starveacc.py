@@ -37,7 +37,7 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
     pg=b.new_page(viewport={"width":1100,"height":820}); errs=[]
     pg.add_init_script(CLOCK); pg.on("pageerror", lambda e: errs.append(str(e)[:180]))
-    pg.goto("http://127.0.0.1:9018/index.html?seed=3"); pg.wait_for_timeout(1700)
+    pg.goto("http://127.0.0.1:9018/index.html?seed=3&play=1"); pg.wait_for_timeout(1700)
     CASES = [
       ("3 knights, fresh, no wheat",      {"knights":3,"wheat":0}),
       ("1 tank, fresh, no wheat",         {"tanks":1,"wheat":0}),

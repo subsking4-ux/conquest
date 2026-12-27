@@ -21,16 +21,16 @@ def tick(h,g,n=1):
     for _ in range(n):
         h.evaluate("() => __pump(1)"); flush(h,g); flush(g,h); g.evaluate("() => __pump(1)")
 def join(pg, code, host):
-    pg.click("#versus"); pg.fill("#lob-code", code)
+    pg.evaluate("() => __inner.showLobby(true)"); pg.fill("#lob-code", code)
     pg.click("#lob-host" if host else "#lob-join"); pg.wait_for_timeout(300)
 def leave(pg):
-    pg.click("#versus"); pg.wait_for_timeout(150); pg.click("#lob-close"); pg.wait_for_timeout(250)
+    pg.evaluate("() => __inner.showLobby(true)"); pg.wait_for_timeout(150); pg.click("#lob-close"); pg.wait_for_timeout(250)
 def state(pg):
     return pg.evaluate("""() => { const I=window.__inner, G=__game();
         return { role: I.NET.role, code: I.NET.code, partner: !!I.NET.partner,
                  handlers: Object.keys(I.NET.handlers).length,
                  theirDeck: !!I.NET.theirDeck, mirror: !!G.mirror,
-                 versus: document.getElementById('versus').textContent,
+                 versus: __inner.NET.role,
                  t: +G.t.toFixed(1) }; }""")
 with sync_playwright() as pw:
     br=pw.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
@@ -39,7 +39,7 @@ with sync_playwright() as pw:
     guest=br.new_page(viewport={"width":900,"height":600}); guest.add_init_script(BOOT)
     for pg,t in ((host,'host'),(guest,'guest')):
         pg.on("pageerror", lambda e,t=t: errs.append(f"{t}: {str(e)[:150]}"))
-        pg.goto("http://127.0.0.1:9031/index.html?seed=12")
+        pg.goto("http://127.0.0.1:9031/index.html?seed=12&play=1")
         pg.wait_for_function("() => window.__game && window.__inner", timeout=60000)
     base = state(host)["handlers"]
     print(f"\n-- an empty room, abandoned --")
@@ -54,7 +54,7 @@ with sync_playwright() as pw:
     check("the room word is let go", s2["code"], "")
     check("the opponent's deck is let go", s2["theirDeck"], False)
     check("the message wiring survives", s2["handlers"], base)
-    check("the label resets", s2["versus"], "versus")
+    check("the chair is given up", s2["versus"], "solo")
     for _ in range(20): host.evaluate("() => __pump(1)")
     check("and the AI game runs again", state(host)["t"] > 0, True)
 
@@ -81,7 +81,7 @@ with sync_playwright() as pw:
 
     print("\n-- an empty code is refused --")
     leave(host); leave(guest)
-    host.click("#versus"); host.fill("#lob-code",""); host.click("#lob-host"); host.wait_for_timeout(250)
+    host.evaluate("() => __inner.showLobby(true)"); host.fill("#lob-code",""); host.click("#lob-host"); host.wait_for_timeout(250)
     check("still solo", state(host)["role"], "solo")
     check("and told why", "type the word" in host.evaluate("() => document.getElementById('lob-note').textContent"), True)
     print("\n  page errors:", errs[:3] if errs else "none")
