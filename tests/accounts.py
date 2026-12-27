@@ -163,6 +163,64 @@ with sync_playwright() as pw:
         const r = await fetch('/api/admin/people', { headers: { 'X-Admin-Key': 'guess' } });
         return r.status; }""") in (403, 404, 429), True)
 
+    # ---- the keeper's screen ----
+    # The admin key cannot be curled from every machine, and a key in a URL
+    # ends up in history and logs, so the listing and the reset live on a
+    # screen at /?keeper instead.
+    KEY = os.environ.get('CONQUEST_ADMIN_KEY')
+    if not KEY:
+        try:
+            for line in open(os.path.join(ROOT, '.dev.vars')):
+                if line.startswith('ADMIN_KEY'):
+                    KEY = line.split('=', 1)[1].strip().strip('"')
+        except OSError:
+            pass
+    print("\n-- the keeper's screen --")
+    if not KEY:
+        print("  SKIP  no ADMIN_KEY to test with")
+    else:
+        k = ctx.new_page()
+        asked = []
+        k.on('request', lambda r: asked.append(r.url))
+        k.goto(BASE + '/?keeper')
+        k.wait_for_function("() => window.__inner", timeout=30000)
+        k.wait_for_timeout(1200)
+        check("the link opens it", k.evaluate("() => !document.getElementById('view-admin').hidden"), True)
+        check("it is on no menu",
+              k.evaluate("() => !!document.querySelector('#view-home [id*=admin], #view-home [id*=keeper]')"), False)
+
+        k.fill('#admin-key', 'not-the-key')
+        k.click('#admin-form button')
+        k.wait_for_timeout(1200)
+        check("a wrong key is turned away",
+              k.evaluate("() => document.getElementById('admin-note').textContent"), 'that is not the key')
+
+        k.fill('#admin-key', KEY)
+        k.click('#admin-form button')
+        k.wait_for_timeout(1500)
+        rows = k.evaluate("() => [...document.querySelectorAll('.ledger .one .nm')].map(e => e.textContent)")
+        check("the right key lists everyone", WHO in ' '.join(rows), True)
+        check("the key is never put in a URL", [u for u in asked if KEY in u], [])
+
+        # letting somebody back in
+        k.evaluate("() => document.getElementById('admin-reset').open = true")
+        k.fill('#reset-who', WHO)
+        k.fill('#reset-pass', 'a-brand-new-password')
+        k.click('#reset-form button')
+        k.wait_for_timeout(2500)
+        check("the reset is confirmed",
+              WHO in k.evaluate("() => document.getElementById('reset-note').textContent"), True)
+        check("the old password no longer works", k.evaluate("""async (who) => {
+            const r = await fetch('/api/login', { method:'POST',
+              headers:{'Content-Type':'application/json'},
+              body: JSON.stringify({ name: who, proof: await __inner.proofOf(who, '%s') }) });
+            return r.status; }""" % PASS, WHO), 401)
+        check("the new one does", k.evaluate("""async (who) => {
+            const r = await fetch('/api/login', { method:'POST',
+              headers:{'Content-Type':'application/json'},
+              body: JSON.stringify({ name: who, proof: await __inner.proofOf(who, 'a-brand-new-password') }) });
+            return r.status; }""", WHO), 200)
+
     # Left till last: it bars the door for fifteen minutes, so anything
     # after it would be measuring the lock rather than the thing it tests.
     print("\n-- the admin door cannot be hammered --")

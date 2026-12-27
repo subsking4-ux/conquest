@@ -417,6 +417,14 @@
   .board .who{color:var(--cream);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .board .wl{color:var(--slate);font-size:11.5px}
   .board .pc{color:var(--cream);font-size:12.5px;min-width:42px;text-align:right}
+  .ledger{display:flex;flex-direction:column;gap:6px;margin:14px 0 18px;text-align:left}
+  .ledger .one{padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.04);
+    border:1px solid var(--line)}
+  .ledger .one .nm{color:var(--cream);font-size:13.5px}
+  .ledger .one .bits{color:var(--slate);font-size:11px;line-height:1.7;margin-top:2px}
+  .ledger .one.shut{border-color:var(--ember)}
+  #admin-reset{margin:8px 0 18px;text-align:left}
+  #admin-reset summary{cursor:pointer;color:var(--slate);font-size:12.5px;padding:6px 0}
   .board .none{color:var(--slate);font-size:12.5px;line-height:1.8;text-align:center;padding:10px}
 
   /* ---- phones -------------------------------------------------------
@@ -567,6 +575,35 @@
     easy to farm and says nothing about who is any good.</p>
   <div class="board" id="board"></div>
   <button class="restart quiet" id="stand-home">Back</button>
+</div></div>
+
+<!-- Not on any menu. Reached only at /?keeper, and useless without the key. -->
+<div class="view" id="view-admin" hidden><div class="view-in">
+  <h1 class="midtitle">Keeper</h1>
+  <p class="blurb">Everyone with an account, and the way to let someone back in.
+    Needs the admin key. No player ever sees this.</p>
+  <form class="fields" id="admin-form" autocomplete="off">
+    <input id="admin-key" type="password" autocomplete="off" placeholder="admin key">
+    <div class="menu"><button class="big" type="submit">Show everyone</button></div>
+  </form>
+  <p class="lob-note" id="admin-note"></p>
+  <div class="ledger" id="roll"></div>
+
+  <details id="admin-reset">
+    <summary>Let someone back in</summary>
+    <p class="blurb small">They have forgotten their password. Type a new one
+      here and tell it to them; it is scrambled in this browser exactly as it
+      would be at sign-in, so the password itself never travels. Every session
+      of theirs is ended.</p>
+    <form class="fields" id="reset-form" autocomplete="off">
+      <input id="reset-who" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="their name">
+      <input id="reset-pass" type="password" autocomplete="new-password" placeholder="a new password for them">
+      <div class="menu"><button class="big" type="submit">Reset it</button></div>
+    </form>
+    <p class="lob-note" id="reset-note"></p>
+  </details>
+
+  <button class="restart quiet" id="admin-home">Back</button>
 </div></div>
 
 <div class="view" id="view-account" hidden><div class="view-in">
@@ -4764,6 +4801,7 @@ function go(name) {
   el('view-guide').hidden = name !== 'guide';
   el('view-account').hidden = name !== 'account';
   el('view-standings').hidden = name !== 'standings';
+  el('view-admin').hidden = name !== 'admin';
   if (name !== 'match') el('over').classList.remove('on');
   G.paused = name !== 'match';
   if (name === 'match') resize();       // the window may have moved meanwhile
@@ -4889,6 +4927,78 @@ el('home-decks').addEventListener('click', showDecks);
 el('home-guide').addEventListener('click', () => { renderCatalog(); go('guide'); });
 el('home-standings').addEventListener('click', () => { showStandings(); go('standings'); });
 el('stand-home').addEventListener('click', () => go('home'));
+
+/* ---- the keeper's view ------------------------------------------------
+   The admin key is a credential, so it is typed here and sent as a header,
+   never put in the address: a query string ends up in browser history, in
+   logs, and in anything that is ever pasted to somebody. It is held in a
+   variable for as long as the screen is open and nowhere else. */
+let keeperKey = '';
+
+async function asKeeper(path, method, body) {
+  try {
+    const r = await fetch('/api' + path, {
+      method: method || 'GET',
+      headers: Object.assign({ 'X-Admin-Key': keeperKey },
+                             body ? { 'Content-Type': 'application/json' } : {}),
+      body: body ? JSON.stringify(body) : undefined
+    });
+    const out = await r.json();
+    if (r.status === 429) return { bad: 'too many wrong keys \u2014 barred for a quarter of an hour' };
+    if (r.status === 403) return { bad: 'that is not the key' };
+    if (r.status === 404 && out.bad) return { bad: out.bad };
+    return out;
+  } catch (e) { return { bad: 'could not reach the keep' }; }
+}
+
+el('admin-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  keeperKey = el('admin-key').value;
+  const note = el('admin-note'), roll = el('roll');
+  roll.textContent = '';
+  say(note, 'asking\u2026', false);
+  const out = await asKeeper('/admin/people');
+  if (out.bad) return say(note, out.bad, true);
+  const people = out.people || [];
+  say(note, people.length + (people.length === 1 ? ' account' : ' accounts'), false);
+  for (const who of people) {
+    const d = document.createElement('div');
+    d.className = 'one' + (who.lockedOut ? ' shut' : '');
+    const nm = document.createElement('div'); nm.className = 'nm';
+    nm.textContent = who.name + (who.lockedOut ? '  \u00b7  locked out' : '');
+    const bits = document.createElement('div'); bits.className = 'bits';
+    const rate = r => r.rate === null ? 'none' : r.wins + '\u2013' + r.losses + ' (' + r.rate + '%)';
+    bits.textContent = 'joined ' + who.joined
+      + '  \u00b7  people ' + rate(who.people)
+      + '  \u00b7  machine ' + rate(who.ai)
+      + '  \u00b7  ' + who.decks + (who.decks === 1 ? ' deck' : ' decks');
+    d.append(nm, bits);
+    roll.append(d);
+  }
+});
+
+el('reset-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const note = el('reset-note');
+  const who = el('reset-who').value.trim(), pass = el('reset-pass').value;
+  if (!keeperKey) return say(note, 'show the list first, so the key is known', true);
+  if (!who) return say(note, 'whose password?', true);
+  if (pass.length < 8) return say(note, 'eight characters at least', true);
+  say(note, 'one moment\u2026', false);
+  // Scrambled here, exactly as the sign-in page would, so what travels is
+  // the same shape as always and never the password itself.
+  const out = await asKeeper('/admin/reset', 'POST', { name: who, proof: await proofOf(who, pass) });
+  el('reset-pass').value = '';
+  say(note, out.bad ? out.bad : out.reset + ' can sign in with it now', !!out.bad);
+});
+
+el('admin-home').addEventListener('click', () => {
+  keeperKey = '';                       // not kept a moment longer than needed
+  el('admin-key').value = '';
+  el('roll').textContent = '';
+  say(el('admin-note'), '', false);
+  go('home');
+});
 el('guide-back').addEventListener('click', () => go('home'));
 el('hub-home').addEventListener('click', () => go('home'));
 el('hub-back').addEventListener('click', () => hubStep('foe'));
@@ -5087,7 +5197,8 @@ if (wasHere()) {
 // ?play=1 skips the menus and drops straight into a match. The suites use it
 // -- they drive the simulation by hand and a held match never steps -- and it
 // doubles as a link for anyone who only wants to play.
-go(new URLSearchParams(location.search).has('play') ? 'match' : 'home');
+const asked = new URLSearchParams(location.search);
+go(asked.has('play') ? 'match' : asked.has('keeper') ? 'admin' : 'home');
 
 // expose for headless playtesting
 window.__game = () => G;

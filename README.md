@@ -170,19 +170,23 @@ hash or a salt.
 Locally, put `ADMIN_KEY="..."` in a `.dev.vars` file — it is gitignored and
 must stay that way.
 
-### Letting someone back in
+### The keeper's screen
 
-There is no self-service reset — that was a deliberate choice. To reset
-someone, set an `ADMIN_KEY` secret on the Worker (Cloudflare dashboard →
-the Worker → Settings → Variables and Secrets → add `ADMIN_KEY`), then:
+**`/?keeper`** — not on any menu, useless without the key. Type the admin key
+and it lists everyone: both records, join dates, deck counts, who is locked
+out. It also resets a forgotten password: type a new one for them and it is
+scrambled in the browser exactly as at sign-in, so the password itself never
+travels, and all their sessions end.
 
-    curl -X POST https://<your-worker>/api/admin/reset \
-      -H 'X-Admin-Key: <the secret>' -H 'Content-Type: application/json' \
-      -d '{"name":"them","proof":"<a proof the page produced>"}'
+The key goes in a header, never in the address — a query string ends up in
+history, in logs, and in anything anyone ever pastes. It is held in a
+variable while the screen is open and cleared on the way out.
 
-Without `ADMIN_KEY` set, that endpoint answers 404 and there is no other way
-in. Get the `proof` by having them open the site, type the new password, and
-read it from `await __inner.proofOf(name, pass)` in the console.
+Set `ADMIN_KEY` first (Cloudflare dashboard → the Worker → Settings →
+Variables and Secrets). Without it the endpoints answer 404 and there is no
+way in at all. The same thing by hand, if you prefer a terminal:
+
+    curl https://<your-worker>/api/admin/people -H 'X-Admin-Key: <the secret>'
 
 ### Running the server locally
 
