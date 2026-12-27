@@ -1931,7 +1931,12 @@ function placeVisual(u, x, z) {
   const topY = UNIT_H + .42;
   u.barBg.position.set(x, topY, z);
   u.barFg.position.set(x - .58 + .04, topY, z + .01);
-  const frac = u.type === 'knight' ? Math.min(1, u.swingT / R.swingSec) : Math.min(1, u.prog || 0);
+  // His own clock, as the sim uses. Reading R.swingSec straight meant a tank's
+  // bar filled in three seconds and then sat full for a fourth, and Igris never
+  // got his past halfway before he struck.
+  const frac = u.type === 'knight'
+    ? Math.min(1, u.swingT / swingSecOf(u))
+    : Math.min(1, u.prog || 0);
   u.barFg.scale.x = Math.max(.01, frac * 1.08);
 
   const hurt = u.hp < u.maxHp;
@@ -5510,6 +5515,7 @@ window.__slot = (side, lane) => slotOf(side, lane);
 window.__sprites = { UNIT_SRC, UNIT_IMG, SW, SH };
 // the pieces the test harness cannot reach from outside the script scope
 window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, orderTactic,
+  attachVisual, placeVisual, dropVisual,
   tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,
   larder, nextMeal, nextWheat, wheatLine, eachMouth, production, fallsIn, foresee,
