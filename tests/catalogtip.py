@@ -1,0 +1,101 @@
+"""The gallery spells a card out, and spells it out from the rules.
+
+The terse line under each name was always built from R. The hover panel is
+built from R too, in the same pass, so the two cannot drift apart or drift
+from the game -- which is the whole reason the catalog is generated rather
+than written down.
+"""
+import sys
+
+from playwright.sync_api import sync_playwright
+
+BASE = 'http://127.0.0.1:8787'
+passed = failed = 0
+
+
+def check(what, got, want):
+    global passed, failed
+    ok = got == want
+    passed, failed = passed + ok, failed + (not ok)
+    print(('  PASS  ' if ok else '  FAIL  ') + what + ': ' + repr(got)
+          + ('' if ok else ' (wanted ' + repr(want) + ')'))
+
+
+def main():
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader',
+                                     '--enable-unsafe-swiftshader'])
+        page = b.new_context(viewport={'width': 1440, 'height': 900}).new_page()
+        broke = []
+        page.on('pageerror', lambda e: broke.append(str(e)[:160]))
+        page.goto(BASE + '/')
+        page.wait_for_function('() => window.__inner', timeout=30000)
+        page.wait_for_timeout(400)
+        page.click('#home-guide')
+        page.wait_for_timeout(1300)
+
+        check('every card has an entry',
+              page.evaluate("() => document.querySelectorAll('.catalog .entry').length"),
+              page.evaluate('() => __inner.DECK_ORDER.length'))
+        check('and every entry has a panel',
+              page.evaluate("() => document.querySelectorAll('.catalog .entry .tip').length"),
+              page.evaluate('() => __inner.DECK_ORDER.length'))
+
+        # the panel is hidden until hovered, then it is not
+        check('the panel keeps out of the way',
+              page.evaluate("() => getComputedStyle("
+                            "document.querySelector('.catalog .entry .tip')).visibility"),
+              'hidden')
+        page.locator('.catalog .entry').first.hover()
+        page.wait_for_timeout(400)
+        check('and shows on hover',
+              page.evaluate("() => getComputedStyle("
+                            "document.querySelector('.catalog .entry .tip')).visibility"),
+              'visible')
+
+        # numbers come from the rules, so changing a rule changes the words
+        said = page.evaluate("() => __inner.plainly('knight').join(' ')")
+        rules = page.evaluate("() => ({ hp: __inner.R.unit.knight.hp,"
+                              " dmg: __inner.R.swingDmg, sec: __inner.R.swingSec,"
+                              " cost: __inner.R.unit.knight.cost })")
+        check('the knight states its health from the rules',
+              str(rules['hp']) + ' health.' in said, True)
+        check('its swing, with both numbers',
+              'Swings for ' + str(rules['dmg']) + ' damage every '
+              + str(rules['sec']) + ' seconds.' in said, True)
+        check('and its cost', 'Costs ' + str(rules['cost']) + ' gold.' in said, True)
+
+        # a tank's swing is its own, which is what the bar got wrong before
+        check('a tank quotes its own interval, not the knight\'s',
+              'every ' + str(page.evaluate('() => __inner.R.tankSwingSec')) + ' seconds.'
+              in page.evaluate("() => __inner.plainly('tank').join(' ')"), True)
+
+        # spell odds read as odds, reduced the way a person would say them
+        fire = page.evaluate("() => __inner.plainly('fireball').join(' ')")
+        check('fireball gives the knight his odds', '9 times in 10' in fire, True)
+        check('and never says 90 times in 100', '90 times in 100' in fire, False)
+        check('a worker simply dies to it', 'A worker dies.' in fire, True)
+        land = page.evaluate("() => __inner.plainly('landslide').join(' ')")
+        check('armour does not gamble with stone', 'A knight takes 1 damage.' in land, True)
+
+        # gold is a coin everywhere it is priced
+        check('costs in gold carry a coin',
+              page.evaluate("() => document.querySelectorAll('.catalog .pr .coin').length") > 0,
+              True)
+
+        # the guide is tall, so its scrollbar belongs at the window's edge
+        check('the window scrolls the guide, not a box inside it',
+              page.evaluate("""() => { const v = document.getElementById('view-guide');
+                  const g = document.querySelector('.guide');
+                  return v.scrollHeight > v.clientHeight + 1
+                         && !(g.scrollHeight > g.clientHeight + 1); }"""), True)
+
+        check('no errors', broke, [])
+        b.close()
+
+    print('\n' + str(passed) + ' passed, ' + str(failed) + ' failed')
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -119,6 +119,12 @@
   .res{display:flex;gap:16px;align-items:center}
   .res b{font-weight:500;font-size:14px}
   .g{color:var(--gold)} .m{color:var(--gem)} .w{color:var(--wheat)}
+  /* Gold is a coin, not the letter g. Drawn rather than drafted in, so it
+     scales with the text it sits beside. */
+  .coin{display:inline-block;width:.78em;height:.78em;border-radius:50%;
+    vertical-align:-.06em;
+    background:radial-gradient(circle at 34% 30%, #ffeab0, #f3c45c 52%, #c08f2c 100%);
+    box-shadow:0 0 0 1px rgba(74,50,10,.9) inset}
   .res i{font-style:normal;opacity:.6;font-size:10px;letter-spacing:0}
   /* Gold arrives at a tenth a second and gems at a thirtieth, so a whole
      number alone sits still for ten seconds and then jumps. The sliver is
@@ -278,7 +284,7 @@
             <div class="num" id="num-you">50 / 50</div>
           </div>
           <div class="ticks">
-            <div class="tick gold"><em>G</em><div class="tube"><div class="tfill" id="tick-gold"></div></div></div>
+            <div class="tick gold"><em class="coin"></em><div class="tube"><div class="tfill" id="tick-gold"></div></div></div>
             <div class="tick gem"><em>&#9670;</em><div class="tube"><div class="tfill" id="tick-gem"></div></div></div>
           </div>
         </div>
@@ -395,6 +401,16 @@
   .kpanel .blurb{margin:0 0 10px}
   .kpanel .fields{margin:0}
   .kfoot{display:flex;gap:10px;justify-content:center;align-items:center}
+  /* Hover an entry and the numbers are spelled out under it. */
+  .entry{position:relative}
+  .entry .tip{position:absolute;left:0;right:0;top:calc(100% - 4px);z-index:6;
+    opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none;
+    background:#221c31;border:1px solid var(--line);border-radius:11px;
+    padding:11px 13px;text-align:left;box-shadow:0 14px 34px rgba(0,0,0,.55)}
+  .entry .tip div{font-size:11.5px;line-height:1.75;color:var(--slate)}
+  .entry .tip div:first-child{color:var(--cream)}
+  .entry:hover .tip{opacity:1;visibility:visible}
+  @media (hover: none) { .entry .tip{display:none} }
   .ledger .one{display:flex;align-items:flex-start;gap:9px}
   .ledger .one .who{flex:1;min-width:0}
   .wipe{font:inherit;font-size:9px;letter-spacing:.04em;cursor:pointer;flex:none;
@@ -598,6 +614,10 @@
     .guide h3{margin-top:22px}
     .guide section:first-child h3{margin-top:6px}
     .catalog{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+    /* The guide is the one screen taller than any window, so its scrollbar
+       belongs at the edge of the window rather than partway across it. */
+    #view-guide{overflow-y:auto;align-items:start}
+    #view-guide .guide{max-height:none;overflow:visible}
     .pickers{max-width:560px;margin-inline:auto}
 
     /* The keeper holds more than any other screen: a roll that grows with
@@ -4189,7 +4209,10 @@ function renderHand() {
     art.append(cardArt(code));
     const cost = document.createElement('div');
     cost.className = 'cost ' + (c.pay === 'free' ? 'free' : c.pay === 'gold' ? 'gold' : 'gem');
-    cost.textContent = c.pay === 'free' ? 'free' : c.cost + (c.pay === 'gold' ? 'g' : '◆');
+    cost.textContent = '';
+    if (c.pay === 'free') cost.textContent = 'free';
+    else if (c.pay === 'gold') { cost.append(String(c.cost), coinMark()); }
+    else cost.textContent = c.cost + '◆';
     const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = c.name;
     card.append(art, cost, nm);
     wireDrag(card, code);
@@ -4942,7 +4965,9 @@ function renderDraft() {
     const r = document.createElement('div'); r.className = 'deck-row';
     const name = document.createElement('span'); name.textContent = c ? c.name : code;
     const pay = document.createElement('em');
-    pay.textContent = c ? (c.pay === 'free' ? 'free' : c.cost + (c.pay === 'gold' ? 'g' : '\u25c6')) : '';
+    pay.textContent = '';
+    if (c && c.pay === 'gold') pay.append(String(c.cost), coinMark());
+    else if (c) pay.textContent = c.pay === 'free' ? 'free' : c.cost + '\u25c6';
     const less = document.createElement('button'); less.textContent = '\u2212';
     const num = document.createElement('b'); num.textContent = String(draft[code] || 0);
     const more = document.createElement('button'); more.textContent = '+';
@@ -5087,6 +5112,96 @@ const CARD_SAY = {
   tactics:  'Picks up your men inside a circle and sends them one lane across, to defend your own square or to flank theirs.'
 };
 
+// ---- what a card actually does, in sentences ------------------------------
+// Hovering an entry spells the numbers out. Every figure is read from R at
+// the moment the panel is built, exactly as the terse line above it is, so
+// the two cannot disagree with each other or with the game.
+const chanceWords = p =>
+    p >= 1    ? 'always'
+  : p <= 0    ? 'never'
+  : p === 0.5 ? 'half the time'
+  : p === 0.25 ? 'a quarter of the time'
+  : p === 0.75 ? 'three times in four'
+  : reduced(Math.round(p * 100), 100);
+
+// 90 in 100 is 9 in 10, which is how a person would say it
+function reduced(a, b) {
+  const g = (x, y) => y ? g(y, x % y) : x;
+  const d = g(a, b);
+  return (a / d) + ' times in ' + (b / d);
+}
+
+function hurtWords(rank, row) {
+  const harm = n => n === 'kill' ? 'dies'
+                  : n === 0 ? 'walks away unhurt'
+                  : 'takes ' + n + (n === 1 ? ' damage' : ' damage');
+  if (row.odds >= 1) return rank + ' ' + harm(row.worse) + '.';
+  if (row.odds <= 0) return rank + ' ' + harm(row.better) + '.';
+  return rank + ' ' + harm(row.worse) + ' ' + chanceWords(row.odds)
+       + ', otherwise ' + harm(row.better) + '.';
+}
+
+function plainly(code) {
+  const c = CARD[code], out = [];
+  out.push(c.cost === 0 ? 'Costs nothing.'
+         : 'Costs ' + c.cost + (c.pay === 'gem' ? (c.cost === 1 ? ' gem.' : ' gems.') : ' gold.'));
+
+  if (c.kind === 'creature') {
+    const u = R.unit[code];
+    out.push(u.hp + ' health.');
+    const dmg = code === 'tank' ? R.tankDmg : code === 'knight' ? R.swingDmg : 0;
+    if (dmg) out.push('Swings for ' + dmg + ' damage every '
+                    + swingSecOf({ type: 'knight', isTank: code === 'tank' }) + ' seconds.');
+    if (code === 'farmer')
+      out.push('Grows ' + R.farmerWheatPerMin + ' wheat a minute, and '
+             + (R.farmerWheatPerMin * R.fieldMult.plains) + ' standing on plains.');
+    if (code === 'miner')
+      out.push('Cuts ' + R.minerGemsPerMin + ' gem a minute, and '
+             + (R.minerGemsPerMin * R.fieldMult.mine) + ' down a mine.');
+    out.push('Eats ' + (code === 'tank' ? 2 : R.eatPerMin) + ' wheat a minute.');
+    if (code === 'tank') out.push('Holds its square and never crosses the field.');
+    if (code === 'knight') {
+      out.push('Crosses when the wall falls, straight up its own lane.');
+      out.push('A knight who finishes training in barracks comes out a general: '
+             + R.unit.general.hp + ' health, ' + R.generalDmg + ' a swing.');
+    }
+    out.push('Three bodies to a square, no more.');
+  } else if (c.kind === 'field') {
+    out.push('Takes ' + R.buildSec[code] + ' seconds to raise.');
+    if (code === 'plains') out.push('A farmer standing here grows '
+                                  + R.fieldMult.plains + ' times as much.');
+    if (code === 'mine') out.push('A miner here cuts ' + R.fieldMult.mine + ' times as much.');
+    if (code === 'barracks') out.push('Knights trained here come out generals.');
+    out.push('Goes on one of your own squares.');
+  } else {
+    out.push(c.colour === 'red' ? 'Reaches any square, yours or theirs.'
+           : c.colour === 'green' ? 'Your side of the field only.' : 'Your own men only.');
+    if (code === 'heal') {
+      out.push('Gives ' + R.healAmount + ' health back to each of your men in the square.');
+      out.push('On your own keep it repairs ' + R.castleHeal + '.');
+      out.push('It never mends theirs, even cast on their square.');
+    }
+    if (code === 'timewarp')
+      out.push('The square produces ' + R.warpMult + ' times as much for '
+             + R.warpSec + ' seconds.');
+    if (code === 'tactics') out.push('Sends your men in the square one lane across.');
+    const table = R.saves[code];
+    if (table) {
+      out.push(hurtWords('A worker', table.worker));
+      out.push(hurtWords('A knight', table.knight));
+      out.push(hurtWords('A general or a tank', table.general));
+      if (code === 'fireball') out.push('Takes ' + R.fireballCastle + ' off a keep, and leaves the square barren.');
+      if (code === 'arrows') out.push('Takes ' + R.arrowsCastle + ' off a keep.');
+      if (code === 'landslide') out.push('Strips the square to bare ground and buries what was built on it.');
+    }
+  }
+  return out;
+}
+
+// A declaration, not a const: the hand is built during start-up, well before
+// this line is reached, and an arrow here is not yet initialised when it is.
+function coinMark() { const s = document.createElement('span'); s.className = 'coin'; return s; }
+
 function renderCatalog() {
   const host = el('catalog');
   if (!host || host.childElementCount) return;      // drawn once
@@ -5110,8 +5225,10 @@ function renderCatalog() {
     const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = c.name;
     const pr = document.createElement('span');
     pr.className = 'pr ' + (c.cost === 0 ? 'free' : c.pay === 'gem' ? 'gem' : 'gold');
-    pr.textContent = c.cost === 0 ? 'free'
-      : c.cost + ' ' + (c.pay === 'gem' ? (c.cost === 1 ? 'gem' : 'gems') : 'gold');
+    pr.textContent = '';
+    if (c.cost === 0) pr.textContent = 'free';
+    else if (c.pay === 'gem') pr.textContent = c.cost + ' \u25c6';
+    else pr.append(String(c.cost) + ' ', coinMark());
     top.append(nm, pr);
 
     // The numbers, straight from the rules.
@@ -5142,6 +5259,12 @@ function renderCatalog() {
 
     const say = document.createElement('div'); say.className = 'say';
     say.textContent = CARD_SAY[code] || '';
+
+    const tip = document.createElement('div'); tip.className = 'tip';
+    for (const line of plainly(code)) {
+      const l = document.createElement('div'); l.textContent = line; tip.append(l);
+    }
+    row.append(tip);
 
     what.append(top, nums, say);
     row.append(art, what);
@@ -5540,7 +5663,7 @@ window.__slot = (side, lane) => slotOf(side, lane);
 window.__sprites = { UNIT_SRC, UNIT_IMG, SW, SH };
 // the pieces the test harness cannot reach from outside the script scope
 window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, orderTactic,
-  attachVisual, placeVisual, dropVisual,
+  attachVisual, placeVisual, dropVisual, plainly, renderCatalog,
   tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,
   larder, nextMeal, nextWheat, wheatLine, eachMouth, production, fallsIn, foresee,

@@ -45,14 +45,16 @@ with sync_playwright() as pw:
     want = p.evaluate("""() => __inner.DECK_ORDER.map(c => {
         const k = __inner.CARD[c];
         return { name: k.name,
+                 // gold is a coin and gems a lozenge: the mark is an element,
+                 // so the text beside it is the figure alone
                  price: k.cost === 0 ? 'free'
-                   : k.cost + ' ' + (k.pay === 'gem' ? (k.cost === 1 ? 'gem' : 'gems') : 'gold') };
+                   : k.cost + ' ' + (k.pay === 'gem' ? '\u25c6' : '') };
     })""")
 
     check("every card is listed", len(seen), len(want))
     check("in the deck's own order", [e['name'] for e in seen], [w['name'] for w in want])
     check("each price is the one the game charges",
-          [e['price'] for e in seen], [w['price'] for w in want])
+          [e['price'].strip() for e in seen], [w['price'].strip() for w in want])
     check("every card shows its face", [e['name'] for e in seen if not e['inked']], [])
     check("every card says something about itself",
           [e['name'] for e in seen if len(e['nums']) < 4], [])
