@@ -463,17 +463,25 @@
      list down, rather than hanging over whatever is beneath it. Floating
      it meant an entry near the foot of the screen opened its numbers below
      the fold, which from the chair looks exactly like nothing happening. */
+  /* With no pointer the entry is a card to turn over rather than a panel to
+     open: the numbers take the description's place in the same column, the
+     art and the name stay put, and a second tap turns it back. Hung below
+     as a panel it was a second flex item beside the text, which squeezed it
+     into a strip a few words wide. */
   @media (hover: none) {
     .entry .tip{position:static;opacity:1;visibility:visible;display:none;
-      margin-top:9px;box-shadow:none}
-    .entry.open .tip{display:block}
+      margin:0;padding:0;background:none;border:0;box-shadow:none;border-radius:0}
+    .entry.open .say{display:none}
+    .entry.open .tip{display:block;animation:turn .16s ease-out}
+    .entry .tip div{color:var(--cream)}
+    .entry .tip div:first-child{color:var(--gold)}
   }
+  @keyframes turn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
   .entry .more{font-size:10px;color:var(--slate);opacity:.75;margin-top:5px;
     letter-spacing:.04em}
   @media (hover: hover) { .entry .more{display:none} }
   .entry.open .more{color:var(--gem);opacity:1}
-  .entry .tip .terse{margin-top:7px;padding-top:7px;border-top:1px solid var(--line);
-    font-size:10.5px;color:#8d85a8;line-height:1.6}
+
   #acc-tally .sub span{color:var(--slate);opacity:.72;font-size:11.5px}
   #acc-tally .sub b{opacity:.78;font-weight:400}
   .ledger .one{display:flex;align-items:flex-start;gap:9px}
@@ -5493,13 +5501,7 @@ function renderCatalog() {
     for (const line of plainly(code)) {
       const l = document.createElement('div'); l.textContent = line; tip.append(l);
     }
-    if (bits.length) {
-      const terse = document.createElement('div');
-      terse.className = 'terse';
-      terse.textContent = bits.join('  \u00b7  ');
-      tip.append(terse);
-    }
-    row.append(tip);
+    void bits;        // the panel says all of this in sentences already
 
     // A mouse hovers; a thumb cannot. Tapping an entry opens its numbers and
     // closes whichever was open, so the page never holds two at once.
@@ -5512,7 +5514,7 @@ function renderCatalog() {
       row.classList.toggle('open', !was);
       const m = row.querySelector('.more');
       if (m) m.textContent = row.classList.contains('open')
-        ? 'tap to close' : 'tap for the numbers';
+        ? 'tap to turn it back' : 'tap for the numbers';
     };
     // A scroll that begins on an entry must not count as a tap, so the
     // pointer has to come up near where it went down.
@@ -5533,7 +5535,8 @@ function renderCatalog() {
     const more = document.createElement('div');
     more.className = 'more';
     more.textContent = 'tap for the numbers';
-    what.append(top, say, more);
+    // front and back in one column, with the hint under whichever is showing
+    what.append(top, say, tip, more);
     row.append(art, what);
     host.append(row);
   }

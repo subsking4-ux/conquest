@@ -41,7 +41,9 @@ with sync_playwright() as pw:
         // the numbers moved behind the hover, and the tap on a phone: the
         // page itself now carries only the written description
         nums: e.querySelector('.tip').textContent,
-        onPage: e.querySelector('.what').textContent,
+        // the front of the card only: the panel lives in the same column
+        // now, so reading the whole column would read the back as well
+        onPage: e.querySelector('.say').textContent,
         inked: (() => { try { return e.querySelector('canvas').getContext('2d')
             .getImageData(0,0,32,32).data.some(v => v > 8); } catch (x) { return false; } })()
     }))""")
@@ -65,7 +67,7 @@ with sync_playwright() as pw:
 
     # a couple of numbers that must come from the rules, not from prose
     nums = {e['name']: e['nums'] for e in seen}
-    check("the tank's swing is the rule's", 'every 4s' in nums['tank'], True)
+    check("the tank's swing is the rule's", 'every 4 seconds' in nums['tank'], True)
     check("the knight's health is the rule's", '5 health' in nums['knight'], True)
     check("no errors drawing it", bad, [])
 
