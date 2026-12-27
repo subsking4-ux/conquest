@@ -362,6 +362,8 @@
   .guide p b{color:var(--cream);font-weight:400}
   .guide p b.g{color:var(--gold)} .guide p b.m{color:var(--gem)} .guide p b.w{color:var(--wheat)}
   .guide .menu{margin-top:26px}
+  .guide section{break-inside:avoid}
+
   .catalog{display:flex;flex-direction:column;gap:9px;margin-top:14px}
   .entry{display:flex;gap:11px;align-items:flex-start;padding:10px 11px;border-radius:9px;
     background:rgba(255,255,255,.035);border:1px solid var(--line)}
@@ -505,6 +507,24 @@
        itself shows the same thing */
     .side{display:none}
   }
+  /* ---- a laptop has room; use it ----
+     The menus were sized for a phone and kept that width on a 1440px screen,
+     which left the guide a 420px column holding 2400px of text behind its
+     own little scrollbar. Wide screens get a wider column, the prose in two,
+     and the catalog two cards abreast. */
+  @media (min-width: 900px) and (min-height: 600px) {
+    .view-in{width:min(560px,100%)}
+    .bigtitle{font-size:78px;margin-bottom:14px}
+    .blurb{font-size:13.5px}
+    .big{font-size:20px;padding:17px 20px}
+    .guide{width:min(1060px,100%)}
+    .guide .bits{display:grid;grid-template-columns:1fr 1fr;gap:0 48px;align-items:start}
+    .guide section{margin-bottom:4px}
+    .guide h3{margin-top:22px}
+    .guide section:first-child h3{margin-top:6px}
+    .catalog{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+    .pickers{max-width:560px;margin-inline:auto}
+  }
 </style>
   <div class="tray">
     <div class="deckpile">
@@ -564,47 +584,58 @@
 <div class="view" id="view-guide" hidden><div class="view-in guide">
   <h1 class="midtitle">How to play</h1>
 
-  <h3>What you are trying to do</h3>
-  <p>Bring the enemy castle from 50 down to 0 before they do the same to yours.
-     A wall stands between you for the first <b>two minutes</b> — nobody crosses
-     until it falls. That time is for building.</p>
-
-  <h3>The board</h3>
-  <p>Three lanes, and a slot of your own in each. A slot holds <b>three</b>
-     fighters or workers; fields do not count against that. Drag a card onto one
-     of your three near slots to play it.</p>
-
-  <h3>The three purses</h3>
-  <p><b class="g">Gold</b> buys bodies and comes in on its own, 6 a minute.
-     <b class="m">Gems</b> buy spells: 2 a minute from your keep, more if you put
-     miners to work. <b class="w">Wheat</b> is not spent — it is eaten. Every
-     worker and fighter eats one a minute, and a Tank eats two.</p>
-
-  <h3>Feeding them</h3>
-  <p>A farmer on plains grows wheat; a miner on a mine cuts gems. Run out of
-     wheat and your men start to starve, one at a time, until the larder is
-     filled or there is nobody left to feed. The bar at the top tells you how
-     long you have.</p>
-
-  <h3>Fields</h3>
-  <p>Plains, mine and barracks are free and change what a slot does: plains
-     double a farmer's crop, a mine triples a miner's haul, barracks let
-     fighters stand there. Lay the field before the people.</p>
-
-  <h3>Fighting</h3>
-  <p>A knight deals 1 every 3 seconds, a general 2, a Tank 3 every 4 — but a
-     Tank will never leave his own square, so he is for holding ground, not
-     taking it. When the wall drops, everyone else marches straight up their
-     own lane.</p>
-
-  <h3>Spells</h3>
-  <p>Red spells reach anywhere on the field. Green spells only reach your own
-     side. Tactics is the odd one: it picks up your men and moves them one lane
-     across.</p>
-
-  <h3>Your hand</h3>
-  <p>Five cards, drawn from a deck of fifty. You may refresh the hand
-     <b>once</b> a match, so spend it when the draw is truly dead.</p>
+  <div class="bits">
+    <section>
+    <h3>What you are trying to do</h3>
+    <p>Bring the enemy castle from 50 down to 0 before they do the same to yours.
+       A wall stands between you for the first <b>two minutes</b> — nobody crosses
+       until it falls. That time is for building.</p>
+    </section>
+    <section>
+    <h3>The board</h3>
+    <p>Three lanes, and a slot of your own in each. A slot holds <b>three</b>
+       fighters or workers; fields do not count against that. Drag a card onto one
+       of your three near slots to play it.</p>
+    </section>
+    <section>
+    <h3>The three purses</h3>
+    <p><b class="g">Gold</b> buys bodies and comes in on its own, 6 a minute.
+       <b class="m">Gems</b> buy spells: 2 a minute from your keep, more if you put
+       miners to work. <b class="w">Wheat</b> is not spent — it is eaten. Every
+       worker and fighter eats one a minute, and a Tank eats two.</p>
+    </section>
+    <section>
+    <h3>Feeding them</h3>
+    <p>A farmer on plains grows wheat; a miner on a mine cuts gems. Run out of
+       wheat and your men start to starve, one at a time, until the larder is
+       filled or there is nobody left to feed. The bar at the top tells you how
+       long you have.</p>
+    </section>
+    <section>
+    <h3>Fields</h3>
+    <p>Plains, mine and barracks are free and change what a slot does: plains
+       double a farmer's crop, a mine triples a miner's haul, barracks let
+       fighters stand there. Lay the field before the people.</p>
+    </section>
+    <section>
+    <h3>Fighting</h3>
+    <p>A knight deals 1 every 3 seconds, a general 2, a Tank 3 every 4 — but a
+       Tank will never leave his own square, so he is for holding ground, not
+       taking it. When the wall drops, everyone else marches straight up their
+       own lane.</p>
+    </section>
+    <section>
+    <h3>Spells</h3>
+    <p>Red spells reach anywhere on the field. Green spells only reach your own
+       side. Tactics is the odd one: it picks up your men and moves them one lane
+       across.</p>
+    </section>
+    <section>
+    <h3>Your hand</h3>
+    <p>Five cards, drawn from a deck of fifty. You may refresh the hand
+       <b>once</b> a match, so spend it when the draw is truly dead.</p>
+    </section>
+  </div>
 
   <h3>Every card</h3>
   <p>Costs and numbers below are read out of the rules as the game runs, so

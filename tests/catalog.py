@@ -62,6 +62,31 @@ with sync_playwright() as pw:
     check("the tank's swing is the rule's", 'every 4s' in nums['tank'], True)
     check("the knight's health is the rule's", '5 health' in nums['knight'], True)
     check("no errors drawing it", bad, [])
+
+    # A laptop is not a tall phone. The menus were built at phone width and
+    # kept it on a 1440px screen, which left the guide a narrow column with
+    # its own scrollbar in the middle of an empty page.
+    print("\n-- and on a laptop --")
+    wide = b.new_context(viewport={'width': 1440, 'height': 860}).new_page()
+    wide.goto('http://127.0.0.1:8989/')
+    wide.wait_for_function("() => window.__inner", timeout=30000)
+    wide.wait_for_timeout(1200)
+    wide.click('#home-guide')
+    wide.wait_for_timeout(2500)
+    look = wide.evaluate("""() => {
+        const g = document.querySelector('.guide').getBoundingClientRect();
+        const tops = [...document.querySelectorAll('.entry')]
+            .map(e => Math.round(e.getBoundingClientRect().top));
+        const rows = new Set(tops).size, n = tops.length;
+        const secs = [...document.querySelectorAll('.guide section')]
+            .map(s => Math.round(s.getBoundingClientRect().left));
+        return { width: Math.round(g.width), rows, n,
+                 proseColumns: new Set(secs).size,
+                 scroll: document.querySelector('.guide').scrollHeight }; }""")
+    check("the guide uses the width", look['width'] >= 900, True)
+    check("the prose is in two columns", look['proseColumns'], 2)
+    check("the cards are two abreast", look['rows'] <= (look['n'] + 1) // 2, True)
+    check("so there is far less to scroll", look['scroll'] < 1600, True)
     b.close()
 
 print(f"\n{ok} passed, {fail} failed")
