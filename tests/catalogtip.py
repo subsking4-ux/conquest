@@ -78,10 +78,27 @@ def main():
         land = page.evaluate("() => __inner.plainly('landslide').join(' ')")
         check('armour does not gamble with stone', 'A knight takes 1 damage.' in land, True)
 
-        # gold is a coin everywhere it is priced
+        # Both purses are drawn marks now, built from one base so they read
+        # as a pair. The coin was a circle sized in em while the row it sat
+        # in set a width in pixels, so beside the keep it came out an oval.
         check('costs in gold carry a coin',
               page.evaluate("() => document.querySelectorAll('.catalog .pr .coin').length") > 0,
               True)
+        check('and costs in gems carry a lozenge',
+              page.evaluate("() => document.querySelectorAll('.catalog .pr .gemmark').length") > 0,
+              True)
+        pair = page.evaluate(
+            "() => { const c = document.querySelector('.catalog .pr .coin')"
+            ".getBoundingClientRect();"
+            " const g = document.querySelector('.catalog .pr .gemmark')"
+            ".getBoundingClientRect();"
+            " return Math.abs(c.width - g.width) < 0.5"
+            " && Math.abs(c.height - g.height) < 0.5; }")
+        check('the two marks are the same size', pair, True)
+        check('and no mark anywhere is squashed out of shape', page.evaluate(
+            "() => [...document.querySelectorAll('.purse')].every(e => {"
+            " const r = e.getBoundingClientRect();"
+            " return r.width > 0 && Math.abs(r.width - r.height) < 0.5; })"), True)
 
         # the guide is tall, so its scrollbar belongs at the window's edge
         check('the window scrolls the guide, not a box inside it',

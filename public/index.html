@@ -121,10 +121,16 @@
   .g{color:var(--gold)} .m{color:var(--gem)} .w{color:var(--wheat)}
   /* Gold is a coin, not the letter g. Drawn rather than drafted in, so it
      scales with the text it sits beside. */
-  .coin{display:inline-block;width:.78em;height:.78em;border-radius:50%;
-    vertical-align:-.06em;
-    background:radial-gradient(circle at 34% 30%, #ffeab0, #f3c45c 52%, #c08f2c 100%);
-    box-shadow:0 0 0 1px rgba(74,50,10,.9) inset}
+  /* The two purses are built the same way so they read as a pair: one box,
+     one light source at the top left, one drop shadow. Only the silhouette
+     and the colour differ. The coin was a drawn circle while the gem was a
+     text lozenge, which is why they never sat right together. */
+  .purse{display:inline-block;flex:none;width:.82em;height:.82em;
+    vertical-align:-.1em;filter:drop-shadow(0 1px 1px rgba(0,0,0,.55))}
+  .coin{background:radial-gradient(circle at 34% 30%, #ffeab0 0%, #f0bf52 48%, #a8781a 100%);
+    border-radius:50%}
+  .gemmark{background:radial-gradient(circle at 34% 30%, #e6f3ff 0%, #79b8e8 48%, #336b9e 100%);
+    clip-path:polygon(50% 1%, 99% 50%, 50% 99%, 1% 50%)}
   .res i{font-style:normal;opacity:.6;font-size:10px;letter-spacing:0}
   /* Gold arrives at a tenth a second and gems at a thirtieth, so a whole
      number alone sits still for ten seconds and then jumps. The sliver is
@@ -209,6 +215,9 @@
   .tick{display:flex;align-items:center;gap:5px}
   .tick em{font-style:normal;font-size:8px;width:9px;text-align:center;letter-spacing:0;
     text-shadow:0 1px 4px #000,0 0 6px #000}
+  /* .tick em sets a width of its own: without a height to match it, the
+     coin came out an oval beside the keep. */
+  .tick em.purse{width:9px;height:9px}
   .tick .tube{width:54px;height:7px;border-radius:4px;background:rgba(12,9,18,.8);
     box-shadow:0 0 0 1px rgba(255,255,255,.18) inset;overflow:hidden}
   /* No transition. The width is rewritten every frame, so there is nothing
@@ -288,8 +297,8 @@
             <div class="num" id="num-you">50 / 50</div>
           </div>
           <div class="ticks">
-            <div class="tick gold"><em class="coin"></em><div class="tube"><div class="tfill" id="tick-gold"></div></div></div>
-            <div class="tick gem"><em>&#9670;</em><div class="tube"><div class="tfill" id="tick-gem"></div></div></div>
+            <div class="tick gold"><em class="purse coin"></em><div class="tube"><div class="tfill" id="tick-gold"></div></div></div>
+            <div class="tick gem"><em class="purse gemmark"></em><div class="tube"><div class="tfill" id="tick-gem"></div></div></div>
           </div>
         </div>
         <div class="toast" id="toast"></div>
@@ -415,6 +424,8 @@
   .entry .tip div:first-child{color:var(--cream)}
   .entry:hover .tip{opacity:1;visibility:visible}
   @media (hover: none) { .entry .tip{display:none} }
+  #acc-tally .sub span{color:var(--slate);opacity:.72;font-size:11.5px}
+  #acc-tally .sub b{opacity:.78;font-weight:400}
   .ledger .one{display:flex;align-items:flex-start;gap:9px}
   .ledger .one .who{flex:1;min-width:0}
   .wipe{font:inherit;font-size:9px;letter-spacing:.04em;cursor:pointer;flex:none;
@@ -4352,7 +4363,7 @@ function renderHand() {
     cost.textContent = '';
     if (c.pay === 'free') cost.textContent = 'free';
     else if (c.pay === 'gold') { cost.append(String(c.cost), coinMark()); }
-    else cost.textContent = c.cost + '◆';
+    else cost.append(String(c.cost), gemMark());
     const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = c.name;
     card.append(art, cost, nm);
     wireDrag(card, code);
@@ -4731,8 +4742,13 @@ function endGame(winner) {
   // Each side reports its own result, so both ends of a match count it. A
   // match quit part way through never reaches here and is not counted.
   if (me) {
-    api('/result', 'POST', { won: winner === 'you', pvp: NET.role !== 'solo' })
-      .then(out => { if (out && out.record) { me.record = out.record; showAccount(); } });
+    api('/result', 'POST', { won: winner === 'you', pvp: NET.role !== 'solo',
+                             foe: NET.role === 'solo' ? (G.foeName || '') : '' })
+      .then(out => { if (out && out.record) {
+        me.record = out.record;
+        if (out.musters) me.musters = out.musters;
+        showAccount();
+      } });
   }
   const card = el('scroll');
   card.classList.toggle('win', winner === 'you');
@@ -5125,7 +5141,8 @@ function renderDraft() {
     const pay = document.createElement('em');
     pay.textContent = '';
     if (c && c.pay === 'gold') pay.append(String(c.cost), coinMark());
-    else if (c) pay.textContent = c.pay === 'free' ? 'free' : c.cost + '\u25c6';
+    else if (c && c.pay === 'free') pay.textContent = 'free';
+    else if (c) pay.append(String(c.cost), gemMark());
     const less = document.createElement('button'); less.textContent = '\u2212';
     const num = document.createElement('b'); num.textContent = String(draft[code] || 0);
     const more = document.createElement('button'); more.textContent = '+';
@@ -5358,7 +5375,13 @@ function plainly(code) {
 
 // A declaration, not a const: the hand is built during start-up, well before
 // this line is reached, and an arrow here is not yet initialised when it is.
-function coinMark() { const s = document.createElement('span'); s.className = 'coin'; return s; }
+function purseMark(kind) {
+  const s = document.createElement('span');
+  s.className = 'purse ' + (kind === 'gem' ? 'gemmark' : 'coin');
+  return s;
+}
+function coinMark() { return purseMark('gold'); }
+function gemMark()  { return purseMark('gem'); }
 
 function renderCatalog() {
   const host = el('catalog');
@@ -5385,7 +5408,7 @@ function renderCatalog() {
     pr.className = 'pr ' + (c.cost === 0 ? 'free' : c.pay === 'gem' ? 'gem' : 'gold');
     pr.textContent = '';
     if (c.cost === 0) pr.textContent = 'free';
-    else if (c.pay === 'gem') pr.textContent = c.cost + ' \u25c6';
+    else if (c.pay === 'gem') pr.append(String(c.cost) + ' ', gemMark());
     else pr.append(String(c.cost) + ' ', coinMark());
     top.append(nm, pr);
 
@@ -5720,23 +5743,31 @@ async function showStandings(season) {
   });
 }
 
-function tally(r) {
-  const line = (what, w, l) => {
+function tally(r, musters) {
+  const line = (what, w, l, cls) => {
     const n = w + l;
     const d = document.createElement('div');
-    d.innerHTML = '<span>' + what + '</span><b>' + w + ' \u2013 ' + l +
-      (n ? '  \u00b7  ' + Math.round(w / n * 100) + '%' : '') + '</b>';
+    if (cls) d.className = cls;
+    const name = document.createElement('span'); name.textContent = what;
+    const num = document.createElement('b');
+    num.textContent = w + ' \u2013 ' + l + (n ? '  \u00b7  ' + Math.round(w / n * 100) + '%' : '');
+    d.append(name, num);
     return d;
   };
   const host = el('acc-tally'); host.textContent = '';
-  host.append(line('against the machine', r.wins, r.losses),
-              line('against people', r.pvpWins, r.pvpLosses));
+  host.append(line('against the machine', r.wins, r.losses));
+  // Broken down by muster, now that the machine brings three and they do
+  // not play alike: one record against all of them hides which one beats
+  // you. Only the ones actually met are listed.
+  for (const m of (musters || []))
+    host.append(line('\u00a0\u00a0' + m.name, m.wins, m.losses, 'sub'));
+  host.append(line('against people', r.pvpWins, r.pvpLosses));
 }
 
 function showAccount() {
   el('acc-out').hidden = !!me;
   el('acc-in-panel').hidden = !me;
-  if (me) { el('acc-who').textContent = me.name; tally(me.record); }
+  if (me) { el('acc-who').textContent = me.name; tally(me.record, me.musters); }
   el('home-account').textContent = me ? me.name : 'Sign in';
   const r = me && me.record;
   const all = r ? r.wins + r.losses + r.pvpWins + r.pvpLosses : 0;

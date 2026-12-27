@@ -45,10 +45,9 @@ with sync_playwright() as pw:
     want = p.evaluate("""() => __inner.DECK_ORDER.map(c => {
         const k = __inner.CARD[c];
         return { name: k.name,
-                 // gold is a coin and gems a lozenge: the mark is an element,
-                 // so the text beside it is the figure alone
-                 price: k.cost === 0 ? 'free'
-                   : k.cost + ' ' + (k.pay === 'gem' ? '\u25c6' : '') };
+                 // both purses are drawn marks now, not characters, so the
+                 // text beside them is the figure alone
+                 price: k.cost === 0 ? 'free' : String(k.cost) };
     })""")
 
     check("every card is listed", len(seen), len(want))

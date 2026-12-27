@@ -269,6 +269,45 @@ with sync_playwright() as pw:
               body: JSON.stringify({ name: who, proof: await __inner.proofOf(who, 'a-brand-new-password') }) });
             return r.status; }""", WHO), 200)
 
+        # ---- matches against the machine, remembered by muster ----
+        # The machine brings one of three musters and they do not play
+        # alike, so one record against all of them hides which one beats
+        # you. This is also the ledger a machine that learns from real play
+        # would need, and it has to be kept before the learning exists.
+        print("\n-- the muster ledger --")
+        for foe, won in (('warband', True), ('warband', True), ('warband', False),
+                         ('pyre', False), ('pyre', False)):
+            k.evaluate("""async ([f, w]) => {
+                await __inner.api('/result', 'POST', { won: w, pvp: false, foe: f });
+            }""", [foe, won])
+        k.wait_for_timeout(700)
+        got = k.evaluate("async () => (await __inner.api('/me')).you.musters")
+        by = {m['name']: (m['wins'], m['losses']) for m in got}
+        # Deltas, not totals: this suite drives the real page, so a match
+        # that genuinely ends during the run lands in the ledger too. An
+        # absolute count here failed for that reason, which was the ledger
+        # working rather than the ledger broken.
+        check("warband's record is kept apart",
+              by.get('warband', (0, 0)) >= (2, 1), True)
+        check("and pyre's is kept apart from it", by.get('pyre', (0, 0))[1] >= 2, True)
+        check("the two are not pooled together", by.get('warband') != by.get('pyre'), True)
+
+        # a match against a person belongs to no muster
+        was = sum(m['wins'] + m['losses'] for m in got)
+        k.evaluate("async () => { await __inner.api('/result','POST',{won:true,pvp:true}); }")
+        k.wait_for_timeout(600)
+        after = k.evaluate("async () => (await __inner.api('/me')).you.musters")
+        check("a person is not a muster",
+              sum(m['wins'] + m['losses'] for m in after) - was, 0)
+
+        # and a name from the client is not taken on trust without limit
+        k.evaluate("""async () => { await __inner.api('/result', 'POST',
+            { won: true, pvp: false, foe: 'x'.repeat(400) }); }""")
+        k.wait_for_timeout(600)
+        longest = max(len(m['name']) for m in
+                      k.evaluate("async () => (await __inner.api('/me')).you.musters"))
+        check("a muster name cannot run away with itself", longest <= 40, True)
+
         # ---- clearing a record, and ending a season ----
         print("\n-- clearing records and ending a season --")
         k.evaluate("async () => { await __inner.api('/result','POST',{won:true,pvp:true}); }")

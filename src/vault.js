@@ -93,6 +93,16 @@ export class Vault {
       wins INTEGER NOT NULL, losses INTEGER NOT NULL,
       pvpw INTEGER NOT NULL, pvpl INTEGER NOT NULL
     )`);
+    // One row per finished match against the machine, naming the muster it
+    // brought. Nothing reads this yet beyond the per-muster record below;
+    // it exists because a machine that learns from real play cannot learn
+    // from matches nobody wrote down, and the writing down has to start
+    // before the learning, not with it.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS matches (
+      at INTEGER NOT NULL, lower TEXT NOT NULL, foe TEXT NOT NULL,
+      won INTEGER NOT NULL, season INTEGER NOT NULL
+    )`);
+    this.sql.exec('CREATE INDEX IF NOT EXISTS matches_who ON matches (lower)');
     this.sql.exec(`CREATE TABLE IF NOT EXISTS settings (
       k TEXT PRIMARY KEY, v TEXT NOT NULL
     )`);
@@ -128,6 +138,14 @@ export class Vault {
   }
 
   rightly(what) { this.sql.exec('DELETE FROM guard WHERE what = ?', what); }
+
+  // How this person has fared against each muster, best first.
+  musters(lower) {
+    return this.sql.exec(
+      `SELECT foe, SUM(won) AS w, COUNT(*) - SUM(won) AS l FROM matches
+        WHERE lower = ? GROUP BY foe ORDER BY foe ASC`, lower
+    ).toArray().map(r => ({ name: r.foe, wins: r.w, losses: r.l }));
+  }
 
   season() {
     const r = this.sql.exec("SELECT v FROM settings WHERE k = 'season'").toArray()[0];
@@ -192,7 +210,8 @@ export class Vault {
     try { decks = JSON.parse(p.decks); } catch (e) { }
     return {
       name: p.name, decks,
-      record: { wins: p.wins, losses: p.losses, pvpWins: p.pvpw, pvpLosses: p.pvpl }
+      record: { wins: p.wins, losses: p.losses, pvpWins: p.pvpw, pvpLosses: p.pvpl },
+      musters: this.musters(p.lower)
     };
   }
 
@@ -279,7 +298,16 @@ export class Vault {
       if (!me) return reply({ bad: 'not signed in' }, 401);
       const col = body.pvp ? (body.won ? 'pvpw' : 'pvpl') : (body.won ? 'wins' : 'losses');
       this.sql.exec('UPDATE people SET ' + col + ' = ' + col + ' + 1 WHERE lower = ?', me.lower);
-      return reply({ record: this.seen(this.row(me.lower)).record });
+      // Against the machine, remember which muster it was. The name comes
+      // from the client and is only ever shown back to the person it came
+      // from, so it is held to a short plain string and nothing more.
+      const foe = typeof body.foe === 'string' ? body.foe.slice(0, 40) : '';
+      if (!body.pvp && foe) {
+        this.sql.exec('INSERT INTO matches (at, lower, foe, won, season) VALUES (?, ?, ?, ?, ?)',
+                      Date.now(), me.lower, foe, body.won ? 1 : 0, this.season());
+      }
+      return reply({ record: this.seen(this.row(me.lower)).record,
+                     musters: this.musters(me.lower) });
     }
 
     // Has anybody taken the keys yet? The keeper's screen asks this so it
