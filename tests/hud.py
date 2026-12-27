@@ -1,0 +1,79 @@
+"""The resource readout has to look alive.
+
+Gold arrives at a tenth of one a second and gems at a thirtieth. Floored to
+whole numbers, the gold figure sits unchanged for ten seconds and the gem
+figure for thirty, which reads as a frozen display rather than a slow
+economy -- it was reported as a phone bug, and it happened on every machine.
+
+The numbers stay whole, because costs are whole and that is what a player
+reasons about. Underneath each one a sliver shows how much of the next has
+been earned, so the readout moves every frame.
+"""
+import sys
+
+from playwright.sync_api import sync_playwright
+
+BASE = 'http://127.0.0.1:8787'
+passed = failed = 0
+
+
+def check(what, got, want):
+    global passed, failed
+    ok = got == want
+    passed, failed = passed + ok, failed + (not ok)
+    print(('  PASS  ' if ok else '  FAIL  ') + what + ': ' + repr(got)
+          + ('' if ok else ' (wanted ' + repr(want) + ')'))
+
+
+def main():
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader',
+                                     '--enable-unsafe-swiftshader'])
+        for tag, w, h, touch in (('phone', 390, 844, True), ('laptop', 1440, 900, False)):
+            print('\n-- ' + tag + ' --')
+            ctx = b.new_context(viewport={'width': w, 'height': h},
+                                has_touch=touch, is_mobile=touch)
+            page = ctx.new_page()
+            page.goto(BASE + '/?play=1')
+            page.wait_for_function('() => window.__inner && window.__inner.G', timeout=30000)
+            page.wait_for_timeout(500)
+            page.evaluate('() => { __inner.G.you.gold = 0; }')
+
+            seen = []
+            for _ in range(5):
+                page.wait_for_timeout(600)
+                seen.append(page.evaluate(
+                    "() => document.getElementById('r-goldtick').style.width"))
+            check('the gold sliver advances every time it is looked at',
+                  all(seen[i] != seen[i + 1] for i in range(len(seen) - 1)), True)
+            check('and it climbs rather than wanders',
+                  [float(s.rstrip('%')) for s in seen]
+                  == sorted(float(s.rstrip('%')) for s in seen), True)
+
+            # whole numbers are what a player spends, so they stay whole
+            check('the figure itself is a whole number',
+                  page.evaluate("() => /^\\d+$/.test(document.getElementById('r-gold').textContent)"),
+                  True)
+            # and it resets as the next one is earned, never running past full
+            over = page.evaluate("""() => { __inner.G.you.gold = 4.75; return new Promise(r =>
+                requestAnimationFrame(() => requestAnimationFrame(() => r({
+                    num: document.getElementById('r-gold').textContent,
+                    tick: document.getElementById('r-goldtick').style.width })))); }""")
+            check('four and three quarters reads as four', over['num'], '4')
+            # the economy does not stop while the test looks, so a frame or
+            # two of income lands between setting the figure and reading it
+            along = float(over['tick'].rstrip('%'))
+            check('with the sliver three quarters along', 75 <= along <= 79, True)
+
+            check('the row does not spill off the side', page.evaluate(
+                "() => { const r = document.querySelector('.res');"
+                " return r.scrollWidth > r.clientWidth + 1; }"), False)
+            ctx.close()
+        b.close()
+
+    print('\n' + str(passed) + ' passed, ' + str(failed) + ' failed')
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

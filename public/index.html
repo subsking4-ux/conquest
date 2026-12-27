@@ -120,6 +120,14 @@
   .res b{font-weight:500;font-size:14px}
   .g{color:var(--gold)} .m{color:var(--gem)} .w{color:var(--wheat)}
   .res i{font-style:normal;opacity:.6;font-size:10px;letter-spacing:0}
+  /* Gold arrives at a tenth a second and gems at a thirtieth, so a whole
+     number alone sits still for ten seconds and then jumps. The sliver is
+     the part of the next one that has been earned. */
+  .res > span{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .res .tick{flex:0 0 100%;height:2px;border-radius:2px;
+    background:rgba(255,255,255,.09);overflow:hidden}
+  .res .tick span{display:block;height:100%;width:0;background:currentColor;
+    opacity:.5;border-radius:2px}
   .res .w.short{color:var(--ember)} .res .w.short i{opacity:.9}
   .clock{color:var(--slate);text-align:right;line-height:1.7}
   .clock b{color:var(--cream);font-weight:500}
@@ -141,9 +149,12 @@
 <div class="wrap">
   <div class="topbar">
     <div class="res">
-      <span class="g">gold <b id="r-gold">0</b> <i id="r-goldrate"></i></span>
-      <span class="m">gems <b id="r-gems">0</b> <i id="r-gemrate"></i></span>
-      <span class="w" id="r-wheatwrap">wheat <b id="r-wheat">0</b> <i id="r-wheatrate"></i></span>
+      <span class="g">gold <b id="r-gold">0</b> <i id="r-goldrate"></i>
+        <span class="tick"><span id="r-goldtick"></span></span></span>
+      <span class="m">gems <b id="r-gems">0</b> <i id="r-gemrate"></i>
+        <span class="tick"><span id="r-gemtick"></span></span></span>
+      <span class="w" id="r-wheatwrap">wheat <b id="r-wheat">0</b> <i id="r-wheatrate"></i>
+        <span class="tick"><span id="r-wheattick"></span></span></span>
     </div>
     <div class="right">
       <div class="clock"><span id="phase">wall holds</span> · <b id="timer">2:00</b></div>
@@ -4755,6 +4766,10 @@ function frame(now) {
   el('r-gemrate').textContent  = '+' + gGen.toFixed(0) + '/min';
   el('r-wheatrate').textContent = wheatLine(wProd, wEat, 'you');
   el('r-wheatwrap').classList.toggle('short', wEat > wProd);
+  const part = v => (100 * (v - Math.floor(v))).toFixed(1) + '%';
+  el('r-goldtick').style.width  = part(G.you.gold);
+  el('r-gemtick').style.width   = part(G.you.gems);
+  el('r-wheattick').style.width = part(Math.max(0, G.you.wheat));
   el('phase').textContent = G.phase === 'build' ? 'wall holds' : G.phase === 'war' ? 'the wall is down' : 'over';
   el('timer').textContent = G.phase === 'build' ? fmt(R.wallSec - G.t) : fmt(G.t);
   for (const [side, p] of [['you', G.you], ['foe', G.ai]]) {
