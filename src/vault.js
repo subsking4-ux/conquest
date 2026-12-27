@@ -81,7 +81,42 @@ export class Vault {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY, lower TEXT NOT NULL, until INTEGER NOT NULL
     )`);
+    // An account locks itself after enough wrong guesses; the admin door had
+    // nothing of the kind, so a short key could simply be hammered at. This
+    // counts against the door itself, there being no username to count
+    // against.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS guard (
+      what TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL
+    )`);
   }
+
+  // Returns a Response while the door is barred, and null while it is open.
+  barred(what) {
+    const row = this.sql.exec('SELECT * FROM guard WHERE what = ?', what).toArray()[0];
+    if (row && row.until > Date.now()) {
+      return reply({ bad: 'too many tries' }, 429,
+                   { 'Retry-After': String(Math.ceil((row.until - Date.now()) / 1000)) });
+    }
+    return null;
+  }
+
+  wrongly(what) {
+    const row = this.sql.exec('SELECT * FROM guard WHERE what = ?', what).toArray()[0];
+    // A lock that has run out starts the count again. An unlocked row has
+    // until = 0, which is also "in the past" -- reading it that way reset
+    // the count on every wrong guess, so it could never reach five and the
+    // door never shut. The `> 0` is the whole fix.
+    const expired = row && row.until > 0 && row.until <= Date.now();
+    const n = (expired ? 0 : (row ? row.n : 0)) + 1;
+    // Five tries, then a quarter of an hour. Long enough that guessing is
+    // hopeless, short enough that locking yourself out is an annoyance
+    // rather than a disaster.
+    const until = n >= 5 ? Date.now() + 15 * 60 * 1000 : 0;
+    this.sql.exec('INSERT INTO guard (what, n, until) VALUES (?, ?, ?) ' +
+                  'ON CONFLICT(what) DO UPDATE SET n = ?, until = ?', what, n, until, n, until);
+  }
+
+  rightly(what) { this.sql.exec('DELETE FROM guard WHERE what = ?', what); }
 
   row(lower) {
     return this.sql.exec('SELECT * FROM people WHERE lower = ?', lower).toArray()[0] || null;
@@ -230,7 +265,13 @@ export class Vault {
     if (path === '/admin/people') {
       const key = this.env.ADMIN_KEY;
       if (!key) return reply({ bad: 'no admin key is set on this worker' }, 404);
-      if (!same(request.headers.get('X-Admin-Key') || '', key)) return reply({ bad: 'no' }, 403);
+      const shut = this.barred('admin');
+      if (shut) return shut;
+      if (!same(request.headers.get('X-Admin-Key') || '', key)) {
+        this.wrongly('admin');
+        return reply({ bad: 'no' }, 403);
+      }
+      this.rightly('admin');
       const rows = this.sql.exec('SELECT * FROM people ORDER BY made ASC').toArray();
       return reply({
         people: rows.map(r => {
@@ -255,7 +296,13 @@ export class Vault {
     if (path === '/admin/reset' && request.method === 'POST') {
       const key = this.env.ADMIN_KEY;
       if (!key) return reply({ bad: 'no admin key is set on this worker' }, 404);
-      if (!same(request.headers.get('X-Admin-Key') || '', key)) return reply({ bad: 'no' }, 403);
+      const shut = this.barred('admin');
+      if (shut) return shut;
+      if (!same(request.headers.get('X-Admin-Key') || '', key)) {
+        this.wrongly('admin');
+        return reply({ bad: 'no' }, 403);
+      }
+      this.rightly('admin');
       const p = this.row(lower);
       if (!p) return reply({ bad: 'no such name' }, 404);
       if (!proofOk) return reply({ bad: 'that password did not arrive properly' }, 400);

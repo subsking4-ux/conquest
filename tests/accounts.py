@@ -155,11 +155,36 @@ with sync_playwright() as pw:
           any('ai' in str(k).lower() for k in fields), False)
 
     print("\n-- the admin listing is shut without a key --")
+    # 404 with no key set, 403 with a wrong one, 429 if the door is already
+    # barred from an earlier run. All three are a refusal; none is a way in.
     check("no key, no answer", p.evaluate("""async () => {
-        const r = await fetch('/api/admin/people'); return r.status; }""") in (403, 404), True)
+        const r = await fetch('/api/admin/people'); return r.status; }""") in (403, 404, 429), True)
     check("a guessed key is refused", p.evaluate("""async () => {
         const r = await fetch('/api/admin/people', { headers: { 'X-Admin-Key': 'guess' } });
-        return r.status; }""") in (403, 404), True)
+        return r.status; }""") in (403, 404, 429), True)
+
+    # Left till last: it bars the door for fifteen minutes, so anything
+    # after it would be measuring the lock rather than the thing it tests.
+    print("\n-- the admin door cannot be hammered --")
+    tries = [p.evaluate("""async () => {
+        const r = await fetch('/api/admin/people', { headers: { 'X-Admin-Key': 'guess' } });
+        return r.status; }""") for _ in range(6)]
+    # Without an ADMIN_KEY set the door answers 404 and there is nothing to
+    # hammer; with one, it must shut after five.
+    if tries[0] == 404:
+        print("  SKIP  no ADMIN_KEY set on this worker, so there is no door to bar")
+    elif tries[0] == 429:
+        print("  SKIP  the door is already barred from an earlier run; it bars, which is the point")
+    else:
+        # The count is against the door, not against a name, so the two
+        # checks above already spent two of its five tries. What matters is
+        # that it shuts, and that it stays shut once it has.
+        check("it shuts before six tries are up", 429 in tries, True)
+        shut_at = tries.index(429)
+        check("every try before that was merely refused", set(tries[:shut_at]) <= {403}, True)
+        check("and it stays shut", set(tries[shut_at:]), {429})
+        check("and players are unaffected", p.evaluate("""async () => {
+            const r = await fetch('/api/me'); return r.status; }"""), 200)
 
     check("no errors on the page", bad, [])
     b.close()

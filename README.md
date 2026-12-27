@@ -150,7 +150,10 @@ per request, which is not enough to stretch a password properly at that end.
 `tests/accounts.py` watches the wire and fails if the password appears in any
 request.
 
-Eight wrong guesses pauses an account for five minutes.
+Eight wrong guesses pauses an account for five minutes. Five wrong admin
+keys bars the admin door for fifteen — the count is against the door, since
+there is no username to count against, and while it is barred even the right
+key is refused.
 
 ### Standings
 
