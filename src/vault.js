@@ -320,8 +320,11 @@ export class Vault {
     // other people were present for.
     if (path === '/standings') {
       // Which seasons there are to look at, so the board can offer them.
+      // Only seasons that hold a match against a person: this board shows
+      // nothing else, so offering an empty one is a dead end.
       const past = this.sql.exec(
-        'SELECT season, MAX(ended) AS ended FROM seasons GROUP BY season ORDER BY season DESC'
+        `SELECT season, MAX(ended) AS ended FROM seasons
+          WHERE pvpw + pvpl > 0 GROUP BY season ORDER BY season DESC`
       ).toArray().map(s => ({ season: s.season,
                               ended: new Date(s.ended).toISOString().slice(0, 10) }));
       const asked = +(url.searchParams.get('season') || 0);

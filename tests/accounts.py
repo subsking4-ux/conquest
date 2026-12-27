@@ -299,6 +299,11 @@ with sync_playwright() as pw:
         check("the living board holds the season now running",
               json.loads(urllib.request.urlopen(BASE + '/api/standings').read())['season'],
               done['season'])
+        check("a season with nothing to show is not offered",
+              json.loads(urllib.request.urlopen(BASE + '/api/standings').read())['past']
+              and all(s['season'] != 99 for s in
+                      json.loads(urllib.request.urlopen(BASE + '/api/standings').read())['past']),
+              True)
         check("a season that never was comes back empty",
               json.loads(urllib.request.urlopen(BASE + '/api/standings?season=97').read())['standings'], [])
 
