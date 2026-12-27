@@ -367,6 +367,19 @@
   .ledger::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:6px}
   .scrolls::-webkit-scrollbar-thumb:hover,.guide::-webkit-scrollbar-thumb:hover,
   .ledger::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.26)}
+  /* The keeper, once it is unlocked: titled panels rather than a stack of
+     disclosure triangles, since nothing here is worth hiding twice. */
+  #view-admin .lockform{max-width:420px;margin-left:auto;margin-right:auto}
+  #view-admin .lob-note{text-align:center}
+  .keeperwork{display:grid;gap:13px;margin:4px 0 16px;text-align:left}
+  .kside{display:grid;gap:13px;align-content:start}
+  .kpanel{background:rgba(255,255,255,.028);border:1px solid var(--line);
+    border-radius:13px;padding:14px 16px 12px}
+  .kh{font:inherit;font-size:14.5px;color:var(--cream);margin:0 0 9px;
+    letter-spacing:.02em}
+  .kpanel .blurb{margin:0 0 10px}
+  .kpanel .fields{margin:0}
+  .kfoot{display:flex;gap:10px;justify-content:center;align-items:center}
   .ledger .one{display:flex;align-items:flex-start;gap:9px}
   .ledger .one .who{flex:1;min-width:0}
   .wipe{font:inherit;font-size:9px;letter-spacing:.04em;cursor:pointer;flex:none;
@@ -569,14 +582,10 @@
     /* The keeper holds more than any other screen: a roll that grows with
        the number of accounts, and two tools. Stacked, it needs a scrollbar
        on a screen with room to spare. Side by side, it fits. */
-    #view-admin .view-in{width:min(1020px,100%)}
-    .keeperwork{display:grid;grid-template-columns:1.25fr .95fr;gap:0 30px;
-      align-items:start;text-align:left;margin-top:4px}
-    .keeperwork .ledger{max-height:52vh;overflow-y:auto;overscroll-behavior:contain;
-      padding-right:4px}
-    .keeperwork #admin-reset,.keeperwork #admin-season{margin:0 0 12px}
-    .keeperwork summary{font-size:13.5px}
-    #view-admin .fields{max-width:560px;margin-inline:auto}
+    #view-admin .view-in{width:min(1000px,100%)}
+    .keeperwork{grid-template-columns:1.15fr 1fr;gap:14px;align-items:start}
+    .keeperwork .ledger{max-height:50vh;overflow-y:auto;overscroll-behavior:contain;
+      padding-right:5px}
   }
 </style>
   <div class="tray">
@@ -620,48 +629,53 @@
   <p class="blurb">Everyone with an account, and the way to let someone back in.
     Needs the admin key. No player ever sees this.</p>
   <p class="blurb" id="admin-claim-say" hidden>No key has been set yet. Sign in
-    on the oldest account on this site — the one you stood it up with — and
+    on the oldest account on this site &mdash; the one you stood it up with &mdash; and
     choose a key here. Only that account may do it, it can only be done once,
     and afterwards the key cannot be changed without knowing it.</p>
-  <form class="fields" id="admin-form" autocomplete="off">
+
+  <!-- The lock. Until it opens, this is the whole page. -->
+  <form class="fields lockform" id="admin-form" autocomplete="off">
     <input id="admin-key" type="password" autocomplete="off" placeholder="admin key">
-    <div class="menu"><button class="big" type="submit" id="admin-go">Show everyone</button></div>
+    <div class="menu"><button class="big" type="submit" id="admin-go">Unlock</button></div>
   </form>
-  <div class="keeperwork">
-   <div class="kcol">
   <p class="lob-note" id="admin-note"></p>
-  <div class="ledger" id="roll"></div>
-   </div>
-   <div class="kcol">
 
-  <details id="admin-reset">
-    <summary>Let someone back in</summary>
-    <p class="blurb small">They have forgotten their password. Type a new one
-      here and tell it to them; it is scrambled in this browser exactly as it
-      would be at sign-in, so the password itself never travels. Every session
-      of theirs is ended.</p>
-    <form class="fields" id="reset-form" autocomplete="off">
-      <input id="reset-who" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="their name">
-      <input id="reset-pass" type="password" autocomplete="new-password" placeholder="a new password for them">
-      <div class="menu"><button class="big" type="submit">Reset it</button></div>
-    </form>
-    <p class="lob-note" id="reset-note"></p>
-  </details>
-
-  <details id="admin-season">
-    <summary>End the season</summary>
-    <p class="blurb small">Everyone's record is written down under the season
-      that is closing, then the slate is wiped and the number goes up. Nothing
-      is lost — past seasons are kept — but the standings start again from
-      nothing, and that cannot be undone.</p>
-    <div class="menu"><button class="big" id="season-go">End the season</button></div>
-    <p class="lob-note" id="season-note"></p>
-  </details>
-
-   </div>
+  <!-- Everything behind it. -->
+  <div class="keeperwork" id="keeperwork" hidden>
+    <section class="kpanel">
+      <h3 class="kh">Accounts</h3>
+      <div class="ledger" id="roll"></div>
+    </section>
+    <div class="kside">
+      <section class="kpanel">
+        <h3 class="kh">Let someone back in</h3>
+        <p class="blurb small">They have forgotten their password. Type a new one
+          here and tell it to them; it is scrambled in this browser exactly as it
+          would be at sign-in, so the password itself never travels. Every session
+          of theirs is ended.</p>
+        <form class="fields" id="reset-form" autocomplete="off">
+          <input id="reset-who" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="their name">
+          <input id="reset-pass" type="password" autocomplete="new-password" placeholder="a new password for them">
+          <div class="menu"><button class="big" type="submit">Reset it</button></div>
+        </form>
+        <p class="lob-note" id="reset-note"></p>
+      </section>
+      <section class="kpanel">
+        <h3 class="kh">End the season</h3>
+        <p class="blurb small">Everyone's record is written down under the season
+          that is closing, then the slate is wiped and the number goes up. Nothing
+          is lost &mdash; past seasons are kept &mdash; but the standings start again from
+          nothing, and that cannot be undone.</p>
+        <div class="menu"><button class="big" id="season-go">End the season</button></div>
+        <p class="lob-note" id="season-note"></p>
+      </section>
+    </div>
   </div>
 
-  <button class="restart quiet" id="admin-home">Back</button>
+  <div class="kfoot">
+    <button class="restart quiet" id="admin-lock" hidden>Lock</button>
+    <button class="restart quiet" id="admin-home">Back</button>
+  </div>
 </div></div>
 
 <div class="view" id="view-account" hidden><div class="view-in">
@@ -5139,7 +5153,7 @@ async function keeperState() {
   const out = await asKeeper('/admin/state');
   const open = out && out.claimed === false;
   el('admin-claim-say').hidden = !open;
-  el('admin-go').textContent = open ? 'Set this as the key' : 'Show everyone';
+  el('admin-go').textContent = open ? 'Set this as the key' : 'Unlock';
   return open;
 }
 
@@ -5154,11 +5168,36 @@ el('admin-form').addEventListener('submit', async e => {
     say(el('admin-note'), 'the key is set', false);
     await keeperState();
   }
+  await loadRoll();
+});
+
+// Shut again: the key is forgotten and the work is put away. Leaving the
+// screen does the same, so a keeper's laptop does not sit unlocked.
+function lockKeeper() {
+  keeperKey = '';
+  say(el('reset-note'), '', false);
+  say(el('season-note'), '', false);
+  el('reset-who').value = ''; el('reset-pass').value = '';
+  el('admin-key').value = '';
+  el('admin-form').hidden = false;
+  el('keeperwork').hidden = true;
+  el('admin-lock').hidden = true;
+  el('roll').textContent = '';
+  say(el('admin-note'), '', false);
+}
+el('admin-lock').addEventListener('click', lockKeeper);
+
+async function loadRoll() {
   const note = el('admin-note'), roll = el('roll');
   roll.textContent = '';
   say(note, 'asking\u2026', false);
   const out = await asKeeper('/admin/people');
-  if (out.bad) return say(note, out.bad, true);
+  if (out.bad) { el('keeperwork').hidden = true; el('admin-lock').hidden = true;
+                 el('admin-form').hidden = false; return say(note, out.bad, true); }
+  // The key was right: the rest of the page exists from here on.
+  el('admin-form').hidden = true;
+  el('keeperwork').hidden = false;
+  el('admin-lock').hidden = false;
   const people = out.people || [];
   const past = (out.past || []).map(s => 'season ' + s.season + ' ended ' + s.ended).join(', ');
   say(note, people.length + (people.length === 1 ? ' account' : ' accounts')
@@ -5197,7 +5236,7 @@ el('admin-form').addEventListener('submit', async e => {
     d.append(box, wipe);
     roll.append(d);
   }
-});
+}
 
 // Ending a season also asks twice. It cannot be undone, though nothing is
 // lost: the closing figures are written down under the season's number.
@@ -5221,7 +5260,7 @@ el('season-go').addEventListener('click', async () => {
   say(note, 'season ' + done.ended + ' is closed with ' + done.kept
           + (done.kept === 1 ? ' record kept' : ' records kept')
           + '. Season ' + done.season + ' begins.', false);
-  el('admin-form').dispatchEvent(new Event('submit'));
+  await loadRoll();
 });
 
 el('reset-form').addEventListener('submit', async e => {
@@ -5240,10 +5279,7 @@ el('reset-form').addEventListener('submit', async e => {
 });
 
 el('admin-home').addEventListener('click', () => {
-  keeperKey = '';                       // not kept a moment longer than needed
-  el('admin-key').value = '';
-  el('roll').textContent = '';
-  say(el('admin-note'), '', false);
+  lockKeeper();                         // not kept a moment longer than needed
   go('home');
 });
 el('guide-back').addEventListener('click', () => go('home'));

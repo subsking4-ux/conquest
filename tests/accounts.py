@@ -248,7 +248,10 @@ with sync_playwright() as pw:
         check("the key is never put in a URL", [u for u in asked if KEY in u], [])
 
         # letting somebody back in
-        k.evaluate("() => document.getElementById('admin-reset').open = true")
+        # The tools are plain panels now: nothing to unfold, but they only
+        # exist once the key has been accepted.
+        check("the tools are behind the lock",
+              k.evaluate("() => document.getElementById('keeperwork').hidden"), False)
         k.fill('#reset-who', WHO)
         k.fill('#reset-pass', 'a-brand-new-password')
         k.click('#reset-form button')

@@ -13,6 +13,7 @@ import json
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 
 from playwright.sync_api import sync_playwright
@@ -43,13 +44,18 @@ def check(what, got, want):
 
 
 def post(path, body, jar=None):
+    """Setting up is best-effort: this suite is about layout, and a worker
+    left over from another run may already hold these accounts and the key."""
     req = urllib.request.Request(BASE + path, method='POST',
                                  data=json.dumps(body).encode(),
                                  headers={'Content-Type': 'application/json'})
     if jar:
         req.add_header('Cookie', jar)
-    with urllib.request.urlopen(req) as r:
-        return r.headers.get('Set-Cookie', ''), json.loads(r.read())
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.headers.get('Set-Cookie', ''), json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return '', json.loads(e.read() or b'{}')
 
 
 def main():
@@ -77,6 +83,8 @@ def main():
             page.fill('#admin-key', KEY)
             page.click('#admin-go')
             page.wait_for_timeout(1500)
+            check('the keeper opened', page.evaluate(
+                "() => document.getElementById('keeperwork').hidden"), False)
 
             for screen in SCREENS:
                 page.evaluate('(s) => __inner.go(s)', screen)
