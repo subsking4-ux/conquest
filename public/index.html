@@ -864,12 +864,28 @@ const STANDARD = { farmer: 8, miner: 6, knight: 10, tank: 1, plains: 4, mine: 3,
 // Written for when the AI gets decks of its own. It plays the standard muster
 // today; these are here so the shapes are settled when that work starts, and
 // nothing reads them yet.
+// Three armies, and three habits to go with them. A deck alone does not make
+// an opponent feel different -- the same logic playing different cards still
+// plays the same way -- so each carries a "way": how many of each worker it
+// will keep, how thick it lets a square get, how hungry it is willing to be,
+// and how readily it spends gems.
 const AI_DECKS = [
-  { name: 'the standard muster', cards: STANDARD },
-  { name: 'warband', cards: { knight: 14, farmer: 7, miner: 2, plains: 4, barracks: 3,
-                              arrows: 2, tactics: 2, landslide: 1, heal: 1 } },
-  { name: 'pyre',    cards: { knight: 5, farmer: 5, miner: 8, plains: 3, mine: 4,
-                              fireball: 4, arrows: 4, landslide: 3 } }
+  { name: 'the standard muster', cards: STANDARD,
+    way: { miners: 3, farmers: 4, stack: 2, hunger: 1, spells: 1 } },
+
+  // Bodies, early, and few spells to buy them with. It keeps barely enough
+  // miners to throw the odd volley and spends everything else on men.
+  { name: 'warband',
+    cards: { knight: 16, tank: 2, farmer: 9, miner: 3, plains: 5, mine: 1,
+             barracks: 4, arrows: 3, landslide: 1, tactics: 4, heal: 2 },
+    way: { miners: 2, farmers: 4, stack: 2, hunger: 0, spells: 1.3 } },
+
+  // Burns your board instead of out-fighting it: gems first, then fire. Few
+  // men, so it lets a square stand thicker than the others would.
+  { name: 'pyre',
+    cards: { knight: 10, tank: 2, farmer: 7, miner: 8, plains: 3, mine: 4,
+             barracks: 2, fireball: 4, arrows: 4, landslide: 4, timewarp: 2 },
+    way: { miners: 5, farmers: 4, stack: 3, hunger: 1, spells: 0.7 } }
 ];
 const DECK_ORDER = ['knight','tank','farmer','miner','plains','mine','barracks',
                     'fireball','arrows','landslide','tactics','heal','timewarp'];
@@ -1598,21 +1614,25 @@ function newGame(seed, decks) {
         flyers: [], arrows: [], timers: [], boars: [],
         winner: null, aiClock: 0, colSeq: {},
         starved: { you: 0, foe: 0 }, refreshUsed: false,
-        aiIdle: 0, aiRefreshUsed: false };
+        aiIdle: 0, aiRefreshUsed: false, aiRefreshAt: 0 };
   for (const side of ['you', 'foe'])
     for (let lane = 0; lane < 3; lane++)
       G.slots.push({ side, lane, field: 'barren', units: [], warpUntil: -1, building: null });
   // Whose deck is whose. Yours is the one you chose; theirs is a person's in
   // a two-player match and one of the AI's three otherwise, drawn from the
   // seeded stream so a match still replays from its record.
-  // The AI keeps the standard muster for now; its own decks come later. So
-  // the far army's cards are a person's in a two-player match and the
-  // standard thirty-six otherwise, and nothing is drawn from the seeded
-  // stream to decide it — which keeps a match replayable from its record.
+  // Which army the machine brings, and how it behaves, come from the seed by
+  // plain arithmetic rather than from the shared random stream. A replay is
+  // handed its decks and would never make that draw, so drawing here would
+  // put the live match and its own replay one number out of step for the
+  // rest of the game. The way is set either road, so a replay plays the same
+  // opponent it recorded.
+  const flavour = AI_DECKS[(useSeed >>> 0) % AI_DECKS.length];
+  G.aiWay = flavour.way;
   G.deckYou = decks ? decks[0] : myDeck();
   G.deckFoe = decks ? decks[1]
             : NET.role !== 'solo' && NET.theirDeck ? NET.theirDeck
-            : STANDARD;
+            : flavour.cards;
   dealOpening(G.you, G.deckYou); dealOpening(G.ai, G.deckFoe);
   tactic = null; hideRing(); setPaused(false);
   handSig = null;
@@ -3662,8 +3682,21 @@ function aiTick(dt) {
   if (NET.role === 'host') return;
   if (aiPlay()) { G.aiIdle = 0; return; }
   G.aiIdle = (G.aiIdle || 0) + 1;
-  if (!G.aiRefreshUsed && G.aiIdle >= 3 && G.ai.gold >= CARD.knight.cost) {
-    G.aiRefreshUsed = true;
+  // One mulligan a match was not enough. A hand of five spells with nothing
+  // worth burning is dead, and the AI sat on one for a hundred seconds with
+  // twelve gold, which is precisely the "holds its cards and puts nothing
+  // down" that was reported. It may now turn a dead hand over every half
+  // minute, but only while it is genuinely stuck and the gold is piling up.
+  // This is an affordance a person does not have: a person reads a clogged
+  // hand and builds a better deck next time, and the machine cannot.
+  const stuck = G.aiIdle >= 3 && G.ai.gold >= CARD.knight.cost;
+  // A hand holding no creature and no field is dead on its face -- there is
+  // nothing in it that can be put on the ground at all, only spells wanting
+  // a target that may never come. That waits a dozen seconds, not thirty.
+  const barren = !G.ai.hand.some(c => CARD[c] &&
+                   (CARD[c].kind === 'creature' || CARD[c].kind === 'field'));
+  if (stuck && G.t >= (G.aiRefreshAt || 0)) {
+    G.aiRefreshAt = G.t + (barren ? 12 : 30);
     G.aiIdle = 0;
     G.ai.deck = shuffle(G.ai.deck.concat(G.ai.hand));
     G.ai.hand = G.ai.deck.splice(0, Math.min(R.handSize, G.ai.deck.length));
@@ -3694,13 +3727,21 @@ function aiPlay() {
   // the rest of the match. Barracks wait until there is a farm, since they only
   // upgrade a knight and food is what caps the army.
   const haveField = f => mine.some(x => x.field === f || (x.building && x.building.type === f));
-  const order = haveField('plains') ? ['mine', 'plains', 'barracks']
-                                    : ['plains', 'mine', 'barracks'];
+  // Hungry with the farm already full? Then the answer is more farmland, not
+  // more farmhands: a second plains feeds three at four apiece, where the
+  // same gold spent on labourers standing in the mud grows two each and eats
+  // one back. Chasing a famine with people was how it ended up with seven
+  // farmers and five soldiers.
+  const hungryNow = aiWheatBalance() < 0;
+  const farmFull = !mine.some(s => s.field === 'plains' && capLeft(s) > 0);
+  const wantPlains = !haveField('plains') || (hungryNow && farmFull);
+  const order = wantPlains ? ['plains', 'mine', 'barracks']
+                           : ['mine', 'plains', 'barracks'];
   for (const f of order) {
     if (!has(f)) continue;
     if (f === 'barracks' && !haveField('plains')) continue;
     let s = mine.find(x => x.field === 'barren' && !x.building);
-    if (!s && !haveField(f))
+    if (!s && (f === 'plains' ? wantPlains : !haveField(f)))
       s = mine.find(x => !x.building && !x.units.length &&
                          mine.filter(y => y.field === x.field).length > 1);
     if (s && !canPlay('foe', f, s)) { playCard('foe', f, s); return true; }
@@ -3716,12 +3757,47 @@ function aiPlay() {
   // on its own too, since the stock alone will carry him for minutes.
   const theirMen = G.knights.filter(k => k.side === 'you' && !k.dead && !k.gone).length;
   const siege = G.phase === 'war' && (theirMen > 0 || p.castle < R.castleHP);
-  const fed = siege || p.wheat >= 12 || aiWheatBalance() >= 1;
+  const way = G.aiWay || AI_DECKS[0].way;
+  const balance = aiWheatBalance();
+  // Hunger gated recruitment entirely, and miners -- who eat wheat and grow
+  // none -- were uncapped, so they ate the surplus until the balance fell
+  // below one and the army simply stopped being built. That is the long
+  // silence before the wall falls. A standing larder now counts for
+  // something, because stock buys minutes even while the balance is flat.
+  // Gold piling up is itself a reason to recruit. A soldier who may go
+  // hungry in ten minutes beats a coin doing nothing when the gate falls in
+  // two -- and without this the hunger gate can deadlock with the caps
+  // below, which is the "eight gold and nothing placed" fault exactly.
+  // Once the wall is down the match is a race and hunger is a problem for a
+  // later that may never come: a soldier raised now can end it, a coin kept
+  // back cannot. Before the wall, the balance still rules -- that is the
+  // part of the game where starving yourself genuinely loses it.
+  const racing = G.phase === 'war' && p.wheat >= 1;
+  const fed = siege || racing || p.wheat >= 12 || p.gold >= 6
+            || balance >= way.hunger || (p.wheat >= 6 && balance >= way.hunger - 1);
   // Barracks first, so the man comes out a general.
   const muster = () => {
     if (!has('knight') || !fed) return false;
-    const s = freeSlot('barracks') || mine.find(x => capLeft(x) > 0) || mine[0];
-    if (s && !canPlay('foe', 'knight', s)) { playCard('foe', 'knight', s); return true; }
+    // It used to take the first barracks, and failing that mine[0] -- the
+    // same square every time, so every knight it ever raised stood in one
+    // lane waiting to be burned by a single fireball. Now it goes where its
+    // own men are thinnest, with barracks worth a little (a knight trained
+    // there comes out a general) but never worth stacking a third body into
+    // a square that already holds two. The jitter is small and seeded: it
+    // only breaks ties, so the lane is not predictable from the board alone,
+    // and a replay still makes the same choice.
+    const mob = [0, 0, 0];
+    for (const k of G.knights)
+      if (!k.dead && !k.gone && k.side === 'foe') mob[k.lane]++;
+    const barracks = s => s.field === 'barracks'
+                       || (s.building && s.building.type === 'barracks');
+    const cost = s => mob[s.lane] * 2
+                    + (mob[s.lane] >= way.stack ? 4 : 0)   // do not feed a target
+                    - (barracks(s) ? 1.5 : 0)
+                    + rng() * 0.9;
+    const order = mine.slice().sort((a, b) => cost(a) - cost(b));
+    for (const s of order)
+      if (!canPlay('foe', 'knight', s)) { playCard('foe', 'knight', s); return true; }
     return false;
   };
   // A Tank answers a raid and nothing else: he cannot take a keep, so laying
@@ -3751,14 +3827,32 @@ function aiPlay() {
   // 2. under attack, the wall goes up before anything else
   if (siege && post()) return true;
   if (siege && muster()) return true;
-  // 3. keep wheat ahead of consumption
-  if (has('farmer') && aiWheatBalance() < 2) {
-    const s = freeSlot('plains') || mine.find(s => capLeft(s) > 0);
+  // 3. Feed the army, and no further. A worker off his own ground is barely
+  // worth his keep -- a farmer on plains grows four and eats one, a farmer
+  // on bare earth grows two and eats one -- and since every worker added to
+  // fix the balance also eats, the old rule chased its own tail: it kept
+  // hiring until the sums looked right and ended a match with seven farmers
+  // and three soldiers, having spent its whole income on its own supper.
+  const working = type => mine.reduce((n, s) => n + s.units.filter(u => u.type === type).length, 0);
+  const ground = f => freeSlot(f);
+  // Going hungry overrides the cap and the preference for good ground
+  // alike. A limit that can stop the one thing that would end a famine is
+  // not a limit, it is a deadlock.
+  // A farmer belongs on plains, where he grows four. On bare earth he grows
+  // two and eats one back, so he is nearly free labour for nothing -- that
+  // is only worth doing when the larder is genuinely empty and there is no
+  // room left on the farm.
+  const famine = balance < 0;
+  if (has('farmer') && (famine || working('farmer') < way.farmers)
+      && (balance < 1 || (ground('plains') && balance < 3))) {
+    const s = ground('plains')
+           || (famine && p.wheat <= 1 ? mine.find(s => capLeft(s) > 0) : null);
     if (s && !canPlay('foe', 'farmer', s)) { playCard('foe', 'farmer', s); return true; }
   }
-  // 4. mine for gems — a siege wants spells as much as it wants bodies
-  if (has('miner') && fed) {
-    const s = freeSlot('mine') || mine.find(s => capLeft(s) > 0);
+  // 4. mine for gems -- a miner is a mouth that grows nothing, so there is a
+  // limit, and it is never worth going hungry for one.
+  if (has('miner') && fed && working('miner') < way.miners && balance >= way.hunger) {
+    const s = ground('mine') || (p.gems < 2 ? mine.find(s => capLeft(s) > 0) : null);
     if (s && !canPlay('foe', 'miner', s)) { playCard('foe', 'miner', s); return true; }
   }
   // 5. army
@@ -3814,13 +3908,18 @@ function aiPlay() {
   const homeFire = aimHome('fireball'), homeRain = aimHome('arrows');
   const wounded = mine.find(s => s.units.some(u => u.hp < u.maxHp));
   const best = mine.slice().sort((a, b) => b.units.length - a.units.length)[0];
+  // How willing it is to spend. Each army has its own appetite, and all of
+  // them grow less fussy as gems pile up: it was ending matches sitting on
+  // eight gems with arrows in hand, having never found a target good enough
+  // for a bar that never moved.
+  const keen = way.spells * (p.gems >= 8 ? 0.5 : p.gems >= 6 ? 0.7 : 1);
   const tries = [
     // a siege at its own gate comes before anything it might do elsewhere
-    ['fireball', homeFire.n >= 1.2 ? homeFire.pick : null],
-    ['arrows',   homeRain.n >= 1.2 ? homeRain.pick : null],
-    ['fireball', fire.n >= 1.5 ? fire.pick : null],   // four gems wants two bodies
-    ['landslide', slide.n >= 1.0 ? slide.pick : null],
-    ['arrows',   rain.n >= 1.2 ? rain.pick : null],   // the labourers' scourge
+    ['fireball', homeFire.n >= 1.2 * keen ? homeFire.pick : null],
+    ['arrows',   homeRain.n >= 1.2 * keen ? homeRain.pick : null],
+    ['fireball', fire.n >= 1.5 * keen ? fire.pick : null],   // four gems wants two bodies
+    ['landslide', slide.n >= 1.0 * keen ? slide.pick : null],
+    ['arrows',   rain.n >= 1.2 * keen ? rain.pick : null],   // the labourers' scourge
     ['heal',     wounded],
     ['timewarp', best && best.units.length >= 2 ? best : null]
   ];
@@ -3848,6 +3947,32 @@ function aiPlay() {
   }
   // 6. otherwise chip the castle if gems are piling up
   if (has('fireball') && p.gems >= CARD.fireball.cost + 2) { playCard('foe', 'fireball', null, 'you'); return true; }
+
+  // 7. The floor. Everything above is a judgement about what is BEST, and
+  // every one of those judgements is a gate -- enough food, the right
+  // ground, a worthwhile target. Each is sensible alone, and they kept
+  // intersecting into "do nothing": balance at nought barred the miner, no
+  // plains card barred the farmer, no famine barred bare earth, and the AI
+  // stood there with gold in its purse and four playable cards in its hand.
+  // Standing idle is the one thing that is always wrong, so when nothing
+  // above has fired, put a body on the field. Men first, since they are
+  // what wins; workers after, since they are what lasts.
+  // Hungry, the floor will not hire another mouth that grows nothing: a
+  // miner down a mine is gems, but a miner during a famine is one more
+  // supper and a soldier starved.
+  for (const code of (balance < 0 ? ['farmer', 'knight', 'tank']
+                                  : ['knight', 'farmer', 'miner', 'tank'])) {
+    if (!has(code)) continue;
+    // Knights still go where our own are thinnest -- the floor is a reason
+    // to act, not a licence to pile them all in one square again.
+    const mob = [0, 0, 0];
+    for (const k of G.knights)
+      if (!k.dead && !k.gone && k.side === 'foe') mob[k.lane]++;
+    const order = mine.slice().sort((a, b) =>
+      (code === 'knight' ? mob[a.lane] - mob[b.lane] : capLeft(b) - capLeft(a)) || rng() - .5);
+    for (const s of order)
+      if (!canPlay('foe', code, s)) { playCard('foe', code, s); return true; }
+  }
   return false;
 }
 
@@ -5225,6 +5350,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
                    myDecks, saveDeck, dropDeck, openDeckStore, endGame,
                    go, hubStep, showLobby, showDecks, renderHubDecks,
                    newGame, showAccount, showStandings, proofOf, api,
+                   rates, aiWheatBalance, AI_DECKS,
                    scene, camera, castleYou, castleFoe };
 // Offline play and the home-screen launch. Only over https, which is the
 // live site: the test harness serves plain http, and a worker installed
