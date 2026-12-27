@@ -4,6 +4,12 @@
   // live beside it stay in the repository and off the web.
   "name": "conquest",
   "main": "src/worker.js",
+
+  // Without this, every deploy wipes variables set in the dashboard before
+  // applying the ones in this file -- which is exactly what happened to
+  // ADMIN_KEY: it was set, and the next push erased it. Encrypted secrets
+  // survive a deploy regardless, but this makes a plain variable safe too.
+  "keep_vars": true,
   "compatibility_date": "2026-12-01",
 
   // A file that exists is served by Cloudflare without waking the Worker.

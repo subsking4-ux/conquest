@@ -182,9 +182,14 @@ The key goes in a header, never in the address — a query string ends up in
 history, in logs, and in anything anyone ever pastes. It is held in a
 variable while the screen is open and cleared on the way out.
 
-Set `ADMIN_KEY` first (Cloudflare dashboard → the Worker → Settings →
-Variables and Secrets). Without it the endpoints answer 404 and there is no
-way in at all. The same thing by hand, if you prefer a terminal:
+Set `ADMIN_KEY` first: Cloudflare dashboard → the Worker → Settings →
+Variables and Secrets → Add. **Choose Secret (encrypted), not plain text.**
+A deploy never deletes a secret, but it does delete plain variables set in
+the dashboard before applying the ones in `wrangler.jsonc` — which is how
+the key vanished the first time it was set, minutes before a push.
+`keep_vars: true` is in the config now as a second line of defence, but the
+encrypted kind is the one to use. Without the key the endpoints answer 404
+and there is no way in at all. The same thing by hand, if you prefer a terminal:
 
     curl https://<your-worker>/api/admin/people -H 'X-Admin-Key: <the secret>'
 
