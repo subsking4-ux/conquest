@@ -170,6 +170,10 @@ hash or a salt.
 Locally, put `ADMIN_KEY="..."` in a `.dev.vars` file — it is gitignored and
 must stay that way.
 
+A secret added in the dashboard does not reach a Worker that is already
+running: the Vault object was built with the environment as it stood and
+keeps it. Push anything to redeploy and it picks the secret up.
+
 ### The keeper's screen
 
 **`/?keeper`** — not on any menu, useless without the key. Type the admin key
