@@ -2021,6 +2021,7 @@ function snapshot() {
     st: [G.starved.you, G.starved.foe],
     you: snapSide(G.you), foe: snapSide(G.ai),
     sl: G.slots.map(s => ({ s: s.side, l: s.lane, f: s.field, ra: s.reflowAt || 0,
+          w: s.warpUntil || -1,
           b: s.building ? { t: s.building.type, u: s.building.until } : null,
           u: s.units.map(snapUnit) })),
     kn: G.knights.filter(k => !k.dead && !k.gone).map(k => ({
@@ -2100,6 +2101,7 @@ function applySnapshot(s) {
     slot.field = ss.f;
     slot.building = ss.b ? { type: ss.b.t, until: ss.b.u } : null;
     slot.reflowAt = ss.ra;
+    slot.warpUntil = ss.w === undefined ? -1 : ss.w;
     reconcile(slot.units, ss.u,
       r => { const u = { id: r.i, type: r.ty, isGeneral: !!r.g, isIgris: !!r.q,
                          isTank: !!r.tk,
@@ -2207,7 +2209,8 @@ function mirrorSnap(s) {
       else if (c[0] === 'arr') c[2] = flipZ(c[2]);
       else if (c[0] === 'mote') c[3] = flipZ(c[3]);
       else if (c[0] === 'fell' || c[0] === 'fold') c[3] = flipZ(c[3]);
-      else if (c[0] === 'rock') c[1] = otherSide(c[1]);
+      else if (c[0] === 'rock' || c[0] === 'mend'
+               || c[0] === 'quick' || c[0] === 'shift') c[1] = otherSide(c[1]);
       else if (c[0] === 'slash') c[3] = flipZ(c[3]);
       return c;
     })
@@ -3029,7 +3032,7 @@ function castSpell(side, code, slot, castleSide, extra) {
     // picks out your raiders and leaves the defenders as they are.
     // no die here: a die reports a roll, and mending is certain
     for (const e of hit) if (e.u.side === side) e.u.hp = Math.min(e.u.maxHp, e.u.hp + R.healAmount);
-    firePop(slot, '#9ff0bd');
+    FX.mend(slot);
   } else if (code === 'landslide') {
     slot.field = 'barren'; slot.building = null; syncFieldArt();
     FX.rocks(slot);
@@ -3048,7 +3051,7 @@ function castSpell(side, code, slot, castleSide, extra) {
     } });
   } else if (code === 'timewarp') {
     slot.warpUntil = G.t + R.warpSec;
-    firePop(slot, '#c5a8ff');
+    FX.quicken(slot);
   }
 }
 
@@ -3083,7 +3086,7 @@ function orderTactic(men, destSlot) {
     const back = (destZ - k.z) * dirOf(k.side) < 0;
     k.facing = back === (k.side === 'you') ? 'f' : 'b';
   }
-  firePop(destSlot, '#9bdcff');
+  FX.shift(destSlot);
 }
 
 // a small burst over a worker when a unit of wheat or a gem actually lands
@@ -3418,6 +3421,56 @@ const MOTE_TEX = softTex(32, 32, (x, w, h) => {
   g.addColorStop(1, 'rgba(255,230,190,0)');
   x.fillStyle = g; x.fillRect(0, 0, w, h);
 });
+// Mending and quickening each leave a mark rising off the square: a green
+// cross for heal, a violet arrow for energize. Drawn rather than drafted so
+// they stay crisp, and shaped with hard edges to sit with the pixel art.
+const PLUS_TEX = softTex(32, 32, (x, w, h) => {
+  x.fillStyle = 'rgba(170,246,190,.95)';
+  x.fillRect(w * .40, h * .14, w * .20, h * .72);
+  x.fillRect(w * .14, h * .40, w * .72, h * .20);
+  x.fillStyle = 'rgba(232,255,240,.95)';
+  x.fillRect(w * .44, h * .18, w * .12, h * .64);
+  x.fillRect(w * .18, h * .44, w * .64, h * .12);
+});
+const WARP_TEX = softTex(32, 32, (x, w, h) => {
+  x.fillStyle = 'rgba(199,170,255,.95)';
+  x.beginPath();                                  // a plain up arrow
+  x.moveTo(w * .5, h * .10); x.lineTo(w * .88, h * .52); x.lineTo(w * .62, h * .52);
+  x.lineTo(w * .62, h * .90); x.lineTo(w * .38, h * .90); x.lineTo(w * .38, h * .52);
+  x.lineTo(w * .12, h * .52); x.closePath(); x.fill();
+  x.fillStyle = 'rgba(240,230,255,.9)';
+  x.fillRect(w * .45, h * .30, w * .10, h * .54);
+});
+
+// Math.random, never rng(): a replay does not draw, and a draw that spent
+// the seeded stream would pull every later roll out of step.
+function markRise(slot, tex, many) {
+  const x0 = LANE_X[slot.lane], z0 = slot.side === 'you' ? YOU_Z : FOE_Z;
+  for (let i = 0; i < many; i++) {
+    const s = billboard(tex, .5, .5, false,
+      { depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+    s.position.set(x0 + (Math.random() - .5) * 2.7, .12 + Math.random() * .2,
+                   z0 + (Math.random() - .5) * 1.7);
+    scene.add(s);
+    G.pops.push({ s, life: 1000, max: 1000, rise: .0019, base: .5, grow: .12 });
+  }
+}
+
+function mendAt(slot)    { firePop(slot, '#9ff0bd'); markRise(slot, PLUS_TEX, 5); }
+function quickenAt(slot) { firePop(slot, '#c5a8ff'); markRise(slot, WARP_TEX, 5); }
+function shiftAt(slot)   { firePop(slot, '#9bdcff'); }
+
+// While a square is quickened it keeps sending arrows up, so you can see
+// which one is running hot without counting the clock. Driven by the state
+// rather than by an event, so a rejoining player sees it too.
+let warpPuff = 0;
+function stepWarp(dt) {
+  warpPuff += dt;
+  if (warpPuff < .5) return;
+  warpPuff = 0;
+  for (const s of G.slots) if (G.t < s.warpUntil) markRise(s, WARP_TEX, 1);
+}
+
 function moteBurst(x, y, z) {
   for (let i = 0; i < 3; i++) {
     const s = billboard(MOTE_TEX, .7, .7, false,
@@ -4118,7 +4171,12 @@ const FX = {
   fold:   (tex, x, z)       => { note('fold', [TEX_KEY.get(tex) || '', x, z]); collapseDeath(tex, x, z); },
   say:    msg               => { note('say',  [msg]);                     toast(msg); },
   slash:  (x, y, z)         => { note('slash', [x, y, z]);                slashAt(x, y, z); },
-  rocks:  slot              => { note('rock', [slot.side, slot.lane]);    rockSlide(slot); }
+  rocks:  slot              => { note('rock', [slot.side, slot.lane]);    rockSlide(slot); },
+  // These three were drawn straight, with no note: cast by the other player
+  // they produced nothing at all on your screen.
+  mend:   slot              => { note('mend', [slot.side, slot.lane]);    mendAt(slot); },
+  quicken: slot             => { note('quick', [slot.side, slot.lane]);   quickenAt(slot); },
+  shift:  slot              => { note('shift', [slot.side, slot.lane]);   shiftAt(slot); }
 };
 function playEvents(ev) {
   for (const e of (ev || [])) {
@@ -4132,6 +4190,9 @@ function playEvents(ev) {
     else if (k === 'say')  toast(e[1]);
     else if (k === 'rock') rockSlide(slotOf(e[1], e[2]));
     else if (k === 'slash') slashAt(e[1], e[2], e[3]);
+    else if (k === 'mend')  mendAt(slotOf(e[1], e[2]));
+    else if (k === 'quick') quickenAt(slotOf(e[1], e[2]));
+    else if (k === 'shift') shiftAt(slotOf(e[1], e[2]));
   }
 }
 
@@ -4788,7 +4849,7 @@ function frame(now) {
     g.s.material.opacity = Math.max(0, t) ** 5 * .55;
     g.s.scale.setScalar(.7 + Math.max(0, t) * .7);
   }
-  stepRocks(dt); stepFlyers(dt); stepArrows(dt); stepDeaths(dt); stepDice(dt);
+  stepRocks(dt); stepFlyers(dt); stepArrows(dt); stepDeaths(dt); stepDice(dt); stepWarp(dt);
 
   // HUD
   el('r-gold').textContent = Math.floor(G.you.gold);
@@ -5663,7 +5724,7 @@ window.__slot = (side, lane) => slotOf(side, lane);
 window.__sprites = { UNIT_SRC, UNIT_IMG, SW, SH };
 // the pieces the test harness cannot reach from outside the script scope
 window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, orderTactic,
-  attachVisual, placeVisual, dropVisual, plainly, renderCatalog,
+  attachVisual, placeVisual, dropVisual, plainly, renderCatalog, FX, stepWarp,
   tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,
   larder, nextMeal, nextWheat, wheatLine, eachMouth, production, fallsIn, foresee,
