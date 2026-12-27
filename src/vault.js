@@ -206,6 +206,50 @@ export class Vault {
       return reply({ record: this.seen(this.row(me.lower)).record });
     }
 
+    // The standings everyone can see. Only matches against people count --
+    // a record against the machine is farmable and says nothing about who is
+    // any good. Nothing private is here: a chosen name and a tally of games
+    // other people were present for.
+    if (path === '/standings') {
+      const rows = this.sql.exec(
+        `SELECT name, pvpw, pvpl FROM people
+          WHERE pvpw + pvpl > 0
+          ORDER BY pvpw DESC, pvpl ASC, name ASC
+          LIMIT 50`).toArray();
+      return reply({
+        standings: rows.map(r => ({
+          name: r.name, wins: r.pvpw, losses: r.pvpl,
+          rate: Math.round(r.pvpw / (r.pvpw + r.pvpl) * 100)
+        }))
+      });
+    }
+
+    // Everything, for whoever holds the key: both records, when they joined,
+    // how many decks they keep. Never a hash, never a salt -- there is no
+    // reason to move those and every reason not to.
+    if (path === '/admin/people') {
+      const key = this.env.ADMIN_KEY;
+      if (!key) return reply({ bad: 'no admin key is set on this worker' }, 404);
+      if (!same(request.headers.get('X-Admin-Key') || '', key)) return reply({ bad: 'no' }, 403);
+      const rows = this.sql.exec('SELECT * FROM people ORDER BY made ASC').toArray();
+      return reply({
+        people: rows.map(r => {
+          let decks = [];
+          try { decks = JSON.parse(r.decks); } catch (e) { }
+          const played = r.wins + r.losses, met = r.pvpw + r.pvpl;
+          return {
+            name: r.name, joined: new Date(r.made).toISOString().slice(0, 10),
+            ai: { wins: r.wins, losses: r.losses,
+                  rate: played ? Math.round(r.wins / played * 100) : null },
+            people: { wins: r.pvpw, losses: r.pvpl,
+                      rate: met ? Math.round(r.pvpw / met * 100) : null },
+            decks: decks.filter(Boolean).length,
+            lockedOut: r.shut > Date.now()
+          };
+        })
+      });
+    }
+
     // The way back in for someone who has forgotten theirs. Off unless an
     // ADMIN_KEY secret has been set on the Worker; there is no other path.
     if (path === '/admin/reset' && request.method === 'POST') {

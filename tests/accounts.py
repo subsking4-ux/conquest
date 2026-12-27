@@ -106,6 +106,30 @@ with sync_playwright() as pw:
           body: JSON.stringify({ name: '%s', proof: 'bm90LXRoZS1yaWdodC1wcm9vZi12YWx1ZS1oZXJlPT0=' }) });
         return r.status; }""" % WHO), 401)
 
+    print("\n-- the standings everyone can see --")
+    # Only matches against people count, and only a chosen name and a tally
+    # are shown -- nothing a stranger could not already learn by playing you.
+    p.evaluate("async () => { await __inner.api('/result','POST',{won:true,pvp:true}); }")
+    p.wait_for_timeout(900)
+    p.evaluate("() => { __inner.go('standings'); return __inner.showStandings(); }")
+    p.wait_for_timeout(1500)
+    board = p.evaluate("""() => [...document.querySelectorAll('.board .rank')]
+        .map(r => r.querySelector('.who').textContent)""")
+    check("we are on the board", WHO in board, True)
+    raw = p.evaluate("async () => await (await fetch('/api/standings')).json()")
+    check("it is a plain list", isinstance(raw.get('standings'), list), True)
+    fields = sorted(raw['standings'][0].keys()) if raw['standings'] else []
+    check("and carries nothing private", fields, ['losses', 'name', 'rate', 'wins'])
+    check("the AI record is not in it",
+          any('ai' in str(k).lower() for k in fields), False)
+
+    print("\n-- the admin listing is shut without a key --")
+    check("no key, no answer", p.evaluate("""async () => {
+        const r = await fetch('/api/admin/people'); return r.status; }""") in (403, 404), True)
+    check("a guessed key is refused", p.evaluate("""async () => {
+        const r = await fetch('/api/admin/people', { headers: { 'X-Admin-Key': 'guess' } });
+        return r.status; }""") in (403, 404), True)
+
     check("no errors on the page", bad, [])
     b.close()
 

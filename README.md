@@ -145,6 +145,21 @@ request.
 
 Eight wrong guesses pauses an account for five minutes.
 
+### Standings
+
+`GET /api/standings` is public and drives the Standings screen: name, wins,
+losses and rate, **against people only** — an AI record is farmable and says
+nothing. Nothing private is in it.
+
+`GET /api/admin/people` needs `X-Admin-Key` and gives everything: both
+records, join date, how many decks, whether they are locked out. Never a
+hash or a salt.
+
+    curl https://<your-worker>/api/admin/people -H 'X-Admin-Key: <the secret>'
+
+Locally, put `ADMIN_KEY="..."` in a `.dev.vars` file — it is gitignored and
+must stay that way.
+
 ### Letting someone back in
 
 There is no self-service reset — that was a deliberate choice. To reset
