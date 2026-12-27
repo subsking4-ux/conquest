@@ -85,6 +85,9 @@ export class Vault {
     // nothing of the kind, so a short key could simply be hammered at. This
     // counts against the door itself, there being no username to count
     // against.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS settings (
+      k TEXT PRIMARY KEY, v TEXT NOT NULL
+    )`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS guard (
       what TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL
     )`);
@@ -117,6 +120,31 @@ export class Vault {
   }
 
   rightly(what) { this.sql.exec('DELETE FROM guard WHERE what = ?', what); }
+
+  // ---- the admin key -----------------------------------------------------
+  // It was meant to be a Worker secret, but this Worker is deployed from a
+  // repository by `wrangler deploy`, and that strips bindings the config
+  // does not declare: the dashboard showed the secret encrypted and present
+  // while the running code could see only ASSETS, ROOM and VAULT. Putting
+  // the value in the config would mean putting it in source control, which
+  // is worse. So the key lives here instead, beside the accounts it guards,
+  // where no deploy can touch it -- and only ever as a hash of itself.
+  //
+  // An ADMIN_KEY binding, if one ever does arrive, still works and wins.
+  storedKey() {
+    const r = this.sql.exec("SELECT v FROM settings WHERE k = 'adminkey'").toArray()[0];
+    return r ? r.v : null;
+  }
+
+  async keyFits(request) {
+    const given = request.headers.get('X-Admin-Key') || '';
+    if (!given) return false;
+    if (this.env.ADMIN_KEY) return same(given, this.env.ADMIN_KEY);
+    const held = this.storedKey();
+    if (!held) return false;
+    const [salt, hash] = held.split(':');
+    return same(await stretch(given, salt), hash);
+  }
 
   row(lower) {
     return this.sql.exec('SELECT * FROM people WHERE lower = ?', lower).toArray()[0] || null;
@@ -241,6 +269,38 @@ export class Vault {
       return reply({ record: this.seen(this.row(me.lower)).record });
     }
 
+    // Has anybody taken the keys yet? The keeper's screen asks this so it
+    // knows whether to offer the lock or the key.
+    if (path === '/admin/state') {
+      return reply({ claimed: !!(this.storedKey() || this.env.ADMIN_KEY) });
+    }
+
+    // Taking the keys, once, and only by the person whose account came
+    // first. Letting anyone who found the address claim an unset key would
+    // have left the door open to whoever arrived first, which is not a
+    // thing to decide quietly: the oldest account is the one that stood the
+    // site up, and tying the claim to it closes the window almost entirely.
+    // Afterwards there is no way to change the key but to know it.
+    if (path === '/admin/claim' && request.method === 'POST') {
+      if (this.storedKey() || this.env.ADMIN_KEY) {
+        return reply({ bad: 'the keys are already taken' }, 409);
+      }
+      const me = await this.whoIs(request);
+      if (!me) return reply({ bad: 'sign in first \u2014 only the oldest account may take the keys' }, 401);
+      const first = this.sql.exec('SELECT lower FROM people ORDER BY made ASC LIMIT 1').toArray()[0];
+      if (!first || first.lower !== me.lower) {
+        return reply({ bad: 'only the first account made on this site may take the keys' }, 403);
+      }
+      const want = typeof body.key === 'string' ? body.key : '';
+      if (want.length < 8) return reply({ bad: 'eight characters at least' }, 400);
+      const salt = token();
+      this.sql.exec("INSERT INTO settings (k, v) VALUES ('adminkey', ?)",
+                    salt + ':' + await stretch(want, salt));
+      this.sql.exec("INSERT OR REPLACE INTO settings (k, v) VALUES ('claimedby', ?)",
+                    me.name + ' on ' + new Date().toISOString().slice(0, 16));
+      return reply({ claimed: true });
+    }
+
     // The standings everyone can see. Only matches against people count --
     // a record against the machine is farmable and says nothing about who is
     // any good. Nothing private is here: a chosen name and a tally of games
@@ -263,16 +323,12 @@ export class Vault {
     // how many decks they keep. Never a hash, never a salt -- there is no
     // reason to move those and every reason not to.
     if (path === '/admin/people') {
-      const key = this.env.ADMIN_KEY;
-      // Temporary, while working out why a secret set in the dashboard was
-      // not arriving: the NAMES of the bindings this object can see. Names
-      // only, never values, and only on the path that is already answering
-      // "there is no key" to anyone who asks.
-      if (!key) return reply({ bad: 'no admin key is set on this worker',
-                               seeing: Object.keys(this.env || {}).sort() }, 404);
       const shut = this.barred('admin');
       if (shut) return shut;
-      if (!same(request.headers.get('X-Admin-Key') || '', key)) {
+      if (!(await this.keyFits(request))) {
+        if (!this.storedKey() && !this.env.ADMIN_KEY) {
+          return reply({ bad: 'no admin key has been claimed yet' }, 404);
+        }
         this.wrongly('admin');
         return reply({ bad: 'no' }, 403);
       }
@@ -299,11 +355,12 @@ export class Vault {
     // The way back in for someone who has forgotten theirs. Off unless an
     // ADMIN_KEY secret has been set on the Worker; there is no other path.
     if (path === '/admin/reset' && request.method === 'POST') {
-      const key = this.env.ADMIN_KEY;
-      if (!key) return reply({ bad: 'no admin key is set on this worker' }, 404);
       const shut = this.barred('admin');
       if (shut) return shut;
-      if (!same(request.headers.get('X-Admin-Key') || '', key)) {
+      if (!(await this.keyFits(request))) {
+        if (!this.storedKey() && !this.env.ADMIN_KEY) {
+          return reply({ bad: 'no admin key has been claimed yet' }, 404);
+        }
         this.wrongly('admin');
         return reply({ bad: 'no' }, 403);
       }

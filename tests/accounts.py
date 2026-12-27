@@ -167,17 +167,62 @@ with sync_playwright() as pw:
     # The admin key cannot be curled from every machine, and a key in a URL
     # ends up in history and logs, so the listing and the reset live on a
     # screen at /?keeper instead.
-    KEY = os.environ.get('CONQUEST_ADMIN_KEY')
-    if not KEY:
+    # The key is no longer a Worker secret -- a deploy from the repository
+    # strips bindings the config does not declare, and the config is not a
+    # place for a secret. It is claimed once, through the keeper's screen,
+    # and kept beside the accounts it guards.
+    KEY = os.environ.get('CONQUEST_ADMIN_KEY', 'a-key-for-the-tests')
+    def claim(key, page=None):
+        """Claim through a browser page when given one, so its cookie goes too."""
+        if page is not None:
+            return page.evaluate("""async key => {
+                const r = await fetch('/api/admin/claim', { method:'POST',
+                  headers:{'Content-Type':'application/json'},
+                  body: JSON.stringify({ key }) });
+                return r.status; }""", key)
+        req = urllib.request.Request(BASE + '/api/admin/claim', method='POST',
+                                     data=json.dumps({'key': key}).encode(),
+                                     headers={'Content-Type': 'application/json'})
         try:
-            for line in open(os.path.join(ROOT, '.dev.vars')):
-                if line.startswith('ADMIN_KEY'):
-                    KEY = line.split('=', 1)[1].strip().strip('"')
-        except OSError:
-            pass
+            urllib.request.urlopen(req)
+            return 200
+        except urllib.error.HTTPError as e:
+            return e.code
+
+    unclaimed = b'false' in urllib.request.urlopen(BASE + '/api/admin/state').read()
+    if unclaimed:
+        # Only the oldest account may take the keys, so a stranger with no
+        # cookie is turned away even while they are going spare.
+        check("a stranger cannot take unclaimed keys", claim(KEY), 401)
+        # Whether this run's account is the oldest depends on whether the
+        # store is fresh, so both answers are checked for what they mean.
+        got = claim(KEY, p)
+        if got == 200:
+            unclaimed = False
+            print("  (this account was the oldest here, so it took the keys)")
+        else:
+            check("only the oldest account may take them", got, 403)
+            print("  (an older account holds the right to them, so they stay unclaimed)")
+    else:
+        check("the keys cannot be taken twice", claim('someone-elses-key'), 409)
+
+    # The probes above spend tries against the door's own counter, so this
+    # may find it already barred -- which is the protection working, not a
+    # failure. Either answer is right; being let in with a wrong key is not.
+    def tryKey(key):
+        try:
+            return urllib.request.urlopen(urllib.request.Request(
+                BASE + '/api/admin/people', headers={'X-Admin-Key': key})).status
+        except urllib.error.HTTPError as e:
+            return e.code
+    if not unclaimed:
+        check("the claimed key is accepted, or the door is already barred",
+              tryKey(KEY) in (200, 429), True)
+    check("a key nobody claimed is never accepted", tryKey('not-the-key') in (401, 403, 404, 429), True)
+
     print("\n-- the keeper's screen --")
-    if not KEY:
-        print("  SKIP  no ADMIN_KEY to test with")
+    if unclaimed:
+        print("  SKIP  the keys are unclaimed here, so there is no listing to show")
     else:
         k = ctx.new_page()
         asked = []

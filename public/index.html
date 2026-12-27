@@ -582,9 +582,13 @@
   <h1 class="midtitle">Keeper</h1>
   <p class="blurb">Everyone with an account, and the way to let someone back in.
     Needs the admin key. No player ever sees this.</p>
+  <p class="blurb" id="admin-claim-say" hidden>No key has been set yet. Sign in
+    on the oldest account on this site — the one you stood it up with — and
+    choose a key here. Only that account may do it, it can only be done once,
+    and afterwards the key cannot be changed without knowing it.</p>
   <form class="fields" id="admin-form" autocomplete="off">
     <input id="admin-key" type="password" autocomplete="off" placeholder="admin key">
-    <div class="menu"><button class="big" type="submit">Show everyone</button></div>
+    <div class="menu"><button class="big" type="submit" id="admin-go">Show everyone</button></div>
   </form>
   <p class="lob-note" id="admin-note"></p>
   <div class="ledger" id="roll"></div>
@@ -5076,9 +5080,26 @@ async function asKeeper(path, method, body) {
   } catch (e) { return { bad: 'could not reach the keep' }; }
 }
 
+// Whether the keys have been taken decides what this screen offers.
+async function keeperState() {
+  const out = await asKeeper('/admin/state');
+  const open = out && out.claimed === false;
+  el('admin-claim-say').hidden = !open;
+  el('admin-go').textContent = open ? 'Set this as the key' : 'Show everyone';
+  return open;
+}
+
 el('admin-form').addEventListener('submit', async e => {
   e.preventDefault();
   keeperKey = el('admin-key').value;
+  // Nobody holds the keys yet: this sets them rather than tries them.
+  if (await keeperState()) {
+    if (keeperKey.length < 8) return say(el('admin-note'), 'eight characters at least', true);
+    const made = await asKeeper('/admin/claim', 'POST', { key: keeperKey });
+    if (made.bad) return say(el('admin-note'), made.bad, true);
+    say(el('admin-note'), 'the key is set', false);
+    await keeperState();
+  }
   const note = el('admin-note'), roll = el('roll');
   roll.textContent = '';
   say(note, 'asking\u2026', false);
@@ -5324,6 +5345,7 @@ if (wasHere()) {
 // doubles as a link for anyone who only wants to play.
 const asked = new URLSearchParams(location.search);
 go(asked.has('play') ? 'match' : asked.has('keeper') ? 'admin' : 'home');
+if (asked.has('keeper')) keeperState();
 
 // expose for headless playtesting
 window.__game = () => G;
