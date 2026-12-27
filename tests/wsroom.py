@@ -133,28 +133,31 @@ with sync_playwright() as pw:
     settle([host, guest], 2.0)
     check("a player who left hears no more", guest.evaluate("() => window.__got"), 6)
 
-    # ---- decks now live in the browser, so they must survive a reload ----
+    # ---- a guest's deck does not outlive the visit ----
+    # Decks belong to an account now. Built while signed out they work for
+    # this tab and are gone on reload, and nothing of them is left behind in
+    # the browser. (What happens WITH an account is in tests/accounts.py,
+    # which needs a real Worker; this suite serves no /api.)
     keep = b.new_page()
     keep.goto(URL)
     keep.wait_for_function("() => window.__inner && window.__inner.saveDeck", timeout=30000)
     keep.evaluate("""() => __inner.saveDeck(0, 'warband',
         Object.assign({}, __inner.STANDARD, { knight: 12, farmer: 6 }))""")
-    settle([keep], 0.8)
-    check("saving reported no trouble",
-          keep.evaluate("() => __inner.saveDeck(1, 'pyre', __inner.STANDARD).then(r => r === null)"), True)
+    settle([keep], 1.0)
+    check("a guest is told it will not be kept",
+          keep.evaluate("async () => await __inner.saveDeck(1, 'pyre', __inner.STANDARD)"),
+          'kept for this visit only \u2014 sign in to keep a deck')
+    check("but it works for this visit", keep.evaluate("() => (__inner.myDecks[0]||{}).name"), 'warband')
     keep.reload()
     keep.wait_for_function("() => window.__inner && window.__inner.myDecks", timeout=30000)
     settle([keep], 1.2)
-    check("the deck came back after a reload", keep.evaluate("() => (__inner.myDecks[0]||{}).name"), 'warband')
-    check("and with the counts it was given", keep.evaluate("() => (__inner.myDecks[0]||{cards:{}}).cards.knight"), 12)
-    check("the second slot too", keep.evaluate("() => (__inner.myDecks[1]||{}).name"), 'pyre')
-    keep.evaluate("() => __inner.dropDeck(0)")
-    settle([keep], 0.8)
-    keep.reload()
-    keep.wait_for_function("() => window.__inner && window.__inner.myDecks", timeout=30000)
-    settle([keep], 1.2)
-    check("a dropped deck stays dropped", keep.evaluate("() => __inner.myDecks[0]"), None)
-    check("its neighbour is untouched", keep.evaluate("() => (__inner.myDecks[1]||{}).name"), 'pyre')
+    check("and is gone on reload", keep.evaluate("() => __inner.myDecks.filter(Boolean).length"), 0)
+    check("with nothing left in the browser",
+          keep.evaluate("() => localStorage.getItem('conquest.decks.v1')"), None)
+    check("so only the standard is on offer", keep.evaluate("""() => {
+        __inner.renderHubDecks();
+        return [...document.querySelectorAll('#hub-decks .picker')].map(b => b.querySelector('b').textContent); }"""),
+        ['the standard muster'])
 
     b.close()
 

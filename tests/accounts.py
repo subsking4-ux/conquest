@@ -106,6 +106,37 @@ with sync_playwright() as pw:
           body: JSON.stringify({ name: '%s', proof: 'bm90LXRoZS1yaWdodC1wcm9vZi12YWx1ZS1oZXJlPT0=' }) });
         return r.status; }""" % WHO), 401)
 
+    print("\n-- decks belong to the account, not to the machine --")
+    check("signed in, the deck is there", p.evaluate("() => (__inner.myDecks[0]||{}).name"), 'warband')
+    # the win above left the result scroll up, which covers the screen on a
+    # phone; going to a screen clears it, as pressing "leave" would
+    p.evaluate("() => __inner.go('account')")
+    p.wait_for_timeout(400)
+    p.click('#acc-out-btn')
+    p.wait_for_function("() => document.getElementById('acc-out').hidden === false", timeout=20000)
+    p.wait_for_timeout(600)
+    check("signing out takes the decks with it",
+          p.evaluate("() => __inner.myDecks.filter(Boolean).length"), 0)
+    check("only the standard is offered", p.evaluate("""() => {
+        __inner.renderHubDecks();
+        return [...document.querySelectorAll('#hub-decks .picker')].map(b => b.querySelector('b').textContent); }"""),
+        ['the standard muster'])
+    p.reload()
+    p.wait_for_function("() => window.__inner && window.__inner.myDecks", timeout=30000)
+    p.wait_for_timeout(1500)
+    check("and a reload does not bring them back",
+          p.evaluate("() => __inner.myDecks.filter(Boolean).length"), 0)
+    check("nothing is left in this browser's store", p.evaluate(
+        "() => localStorage.getItem('conquest.decks.v1')"), None)
+
+    print("\n-- signing back in returns them --")
+    p.click('#home-account'); p.fill('#acc-name', WHO); p.fill('#acc-pass', PASS)
+    p.click('#acc-in')
+    p.wait_for_function("() => document.getElementById('acc-in-panel').hidden === false", timeout=30000)
+    p.wait_for_timeout(900)
+    check("the deck comes back with the account",
+          p.evaluate("() => (__inner.myDecks[0]||{}).name"), 'warband')
+
     print("\n-- the standings everyone can see --")
     # Only matches against people count, and only a chosen name and a tally
     # are shown -- nothing a stranger could not already learn by playing you.

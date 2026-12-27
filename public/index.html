@@ -685,8 +685,8 @@
 
       <div class="lobby" id="deckwrap" hidden><div class="deck-in">
         <h3>Your decks</h3>
-        <p class="lob-say">Thirty-six cards, in whatever shape you like. Nothing is
-          barred — but an army eats, and spells want miners.</p>
+        <p class="lob-say" id="deck-say">Fifty cards, in whatever shape you like.
+          Nothing is barred — but an army eats, and spells want miners.</p>
         <div class="deck-shelf" id="deck-shelf"></div>
         <div class="deck-edit" id="deck-edit" hidden>
           <input id="deck-name" maxlength="28" autocomplete="off" spellcheck="false"
@@ -2047,7 +2047,6 @@ function mirrorSnap(s) {
 const DECK_SLOTS = 3;
 let myDecks = [null, null, null];        // what is saved, slot by slot
 let deckPick = -1;                       // -1 is the standard muster
-let deckStore = null, deckWho = '';
 
 function myDeck() {
   const d = deckPick >= 0 && myDecks[deckPick];
@@ -2061,34 +2060,44 @@ function myDeckName() {
 // belong to whoever is sitting here, and nothing else needs to read them -- so
 // there is no account to make and no server to ask. The cost is that they do
 // not follow you to another device, which is the right trade for now.
-const DECK_KEY = 'conquest.decks.v1';
-function writeDecks() {
-  if (!deckStore) return 'kept for this visit only \u2014 this browser will not store it';
-  try { localStorage.setItem(DECK_KEY, JSON.stringify(myDecks)); return null; }
-  catch (e) { return 'could not save that \u2014 this browser\u2019s storage refused'; }
-}
-async function openDeckStore() {
+// Decks belong to an account, not to a machine. Signed out there are none:
+// the standard muster is all there is, and a deck built while signed out
+// lasts as long as the tab does. That is the whole point of signing in.
+//
+// The one exception is history. Decks used to live in this browser, so on
+// the first sign-in after this change anything found there is carried up to
+// the account and the local copy removed -- a silent switch of where decks
+// live should not quietly destroy the ones somebody already built.
+const OLD_DECK_KEY = 'conquest.decks.v1';
+
+function strandedDecks() {
   try {
-    // Private windows hand back a storage object that throws on use, so the
-    // only honest test is to use it.
-    localStorage.setItem(DECK_KEY + '.probe', '1');
-    localStorage.removeItem(DECK_KEY + '.probe');
-    deckStore = true;
-    const raw = localStorage.getItem(DECK_KEY);
-    const saved = raw ? JSON.parse(raw) : null;
-    if (Array.isArray(saved)) {
-      for (let i = 0; i < 3; i++) {
-        const v = saved[i];
-        if (v && v.cards) myDecks[i] = { name: String(v.name || 'untitled'), cards: v.cards };
-      }
-    }
-  } catch (e) { deckStore = null; }   // no store: the standard muster it is
+    const raw = localStorage.getItem(OLD_DECK_KEY);
+    const was = raw ? JSON.parse(raw) : null;
+    return Array.isArray(was) ? was : null;
+  } catch (e) { return null; }
+}
+function forgetStranded() { try { localStorage.removeItem(OLD_DECK_KEY); } catch (e) {} }
+
+function clearDecks() {
+  for (let i = 0; i < DECK_SLOTS; i++) myDecks[i] = null;
+  deckPick = -1;
   renderDeckList();
 }
-// Kept in this browser always, and on the account as well when signed in --
-// so a deck survives both signing out and moving to another device.
+
+// Nothing to open any more -- but a browser that still holds old decks keeps
+// showing them until the owner signs in, rather than losing them on reload.
+async function openDeckStore() {
+  const was = strandedDecks();
+  if (was) for (let i = 0; i < DECK_SLOTS; i++) {
+    const v = was[i];
+    if (v && v.cards) myDecks[i] = { name: String(v.name || 'untitled'), cards: v.cards };
+  }
+  renderDeckList();
+}
+
 async function pushDecks() {
-  if (!me) return null;
+  if (!me) return 'kept for this visit only \u2014 sign in to keep a deck';
   const out = await api('/decks', 'PUT', { decks: myDecks });
   if (!out.bad) me.decks = myDecks.slice();
   return out.bad || null;
@@ -2096,15 +2105,12 @@ async function pushDecks() {
 async function saveDeck(slot, name, cards) {
   myDecks[slot] = { name: name, cards: cards };
   renderDeckList();
-  const local = writeDecks();
-  const far = await pushDecks();
-  return far || local;
+  return pushDecks();
 }
 async function dropDeck(slot) {
   myDecks[slot] = null;
   if (deckPick === slot) deckPick = -1;
   renderDeckList();
-  writeDecks();
   pushDecks();
 }
 
@@ -4688,7 +4694,16 @@ function renderDraft() {
     : n + ' of ' + DECK_SIZE + ' \u2014 ' + (DECK_SIZE - n) + ' still to pick';
   el('deck-save').disabled = n !== DECK_SIZE;
 }
-function showDecks() { el('deckwrap').hidden = false; closeEdit(); renderDeckList(); }
+function showDecks() {
+  el('deckwrap').hidden = false;
+  closeEdit();
+  renderDeckList();
+  // Signed out there is nowhere to keep one, and saying so beforehand is
+  // kinder than letting someone build fifty cards and then telling them.
+  el('deck-say').textContent = me
+    ? 'Fifty cards, in whatever shape you like. Nothing is barred \u2014 but an army eats, and spells want miners.'
+    : 'Decks live on your account. You can build one now, but it will not outlast this visit unless you sign in.';
+}
 el('deck-close').addEventListener('click', () => { el('deckwrap').hidden = true; });
 el('deck-cancel').addEventListener('click', closeEdit);
 el('deck-reset').addEventListener('click', () => { draft = Object.assign({}, STANDARD); renderDraft(); });
@@ -5011,12 +5026,16 @@ function showAccount() {
 async function settleIn(you) {
   me = you;
   marked(you.name);
+  const stranded = strandedDecks();
   if (me.decks && me.decks.length) {
     for (let i = 0; i < DECK_SLOTS; i++) myDecks[i] = me.decks[i] || null;
-    writeDecks();
+    forgetStranded();                   // the account is the store now
   } else if (myDecks.some(Boolean)) {
+    // Either decks left in this browser from before, or ones built as a
+    // guest just now. Either way they go to the account and stop living here.
     await api('/decks', 'PUT', { decks: myDecks });
     me.decks = myDecks.slice();
+    if (stranded) forgetStranded();
   }
   deckPick = -1;
   renderDeckList();
@@ -5050,6 +5069,7 @@ el('acc-out-btn').addEventListener('click', async () => {
   await api('/logout', 'POST');
   me = null;
   marked(null);
+  clearDecks();          // they belong to the account, and the account has gone
   showAccount();
   go('home');
 });

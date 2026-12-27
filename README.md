@@ -84,7 +84,7 @@ own socket. `tests/wsroom.py` is the only suite that uses a real one: it serves
 the page and relays a room from one process, the same split the Worker makes,
 and puts two real browsers through it.
 
-Decks are saved in the browser, so they do not follow you to another device.
+Decks belong to an account, not to a browser (see below).
 
 
 ## On a phone
@@ -127,8 +127,15 @@ pumps one would hang.
 
 ## Accounts
 
-Optional. Everything works signed out; an account adds two things — decks
-that follow you to another device, and a record that is kept.
+Optional. Everything works signed out; an account adds two things — your
+decks, and a record that is kept.
+
+**Decks belong to the account, not the machine.** Signed out there are none:
+the standard muster is all there is, and a deck built as a guest lasts as
+long as the tab does. Signing out clears them from the browser. Decks used
+to live in local storage, so the first sign-in after that change carries
+anything still there up to the account and removes the local copy — changing
+where decks live should not quietly destroy the ones somebody already built.
 
 `src/vault.js` is a Durable Object with a SQLite table behind it, reached at
 `/api`. One object holds every account: no database to create, no id to paste
