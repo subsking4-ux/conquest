@@ -234,6 +234,7 @@
     padding:7px 22px;border-radius:3px;color:#5c3a16;background:rgba(124,78,28,.10);
     border:1px solid rgba(124,78,28,.5);transition:background .15s,border-color .15s}
   .sheet-in button:hover{background:rgba(124,78,28,.2);border-color:#7c4e1c}
+  .sheet-in button + button{margin-left:9px}
   .boot{position:absolute;inset:0;z-index:7;display:grid;place-items:center;font-size:11px;
     color:var(--slate);background:#241f2d;text-align:center;padding:20px}
   .boot.gone{display:none}
@@ -277,6 +278,7 @@
           <h2 id="over-h">—</h2><p id="over-p"></p>
           <div class="over-decks" id="over-decks"></div>
           <button id="again">play again</button>
+          <button id="over-home">leave</button>
         </div></div>
         <div class="roll"></div>
       </div></div>
@@ -381,6 +383,18 @@
   .picker.on{border-color:var(--you);background:rgba(110,180,120,.12)}
   .picker.short{opacity:.5}
   .picker.short em{color:var(--ember)}
+  .fields{display:flex;flex-direction:column;gap:10px;margin:0 0 6px}
+  .fields input{font:inherit;font-size:15px;padding:13px 14px;border-radius:8px;
+    color:var(--cream);background:rgba(0,0,0,.28);border:1px solid var(--line);
+    letter-spacing:.04em}
+  .fields input:focus{outline:none;border-color:#6a5f91}
+  .fields .menu{margin:8px 0 0}
+  .blurb.small{font-size:11px;line-height:1.75;margin-top:18px}
+  .tally{display:flex;flex-direction:column;gap:7px;margin:0 0 22px;font-size:13px}
+  .tally div{display:flex;justify-content:space-between;color:var(--slate);
+    padding:10px 13px;border-radius:8px;background:rgba(255,255,255,.04);
+    border:1px solid var(--line)}
+  .tally b{color:var(--cream);font-weight:400}
 
   /* ---- phones -------------------------------------------------------
      The desktop layout stands the hand beside a 228px panel and lets it
@@ -500,6 +514,38 @@
     <button class="big" id="home-play">Play</button>
     <button class="big" id="home-decks">Decks</button>
     <button class="big" id="home-guide">How to play</button>
+    <button class="big" id="home-account">Sign in</button>
+  </div>
+  <p class="blurb" id="home-record"></p>
+</div></div>
+
+<div class="view" id="view-account" hidden><div class="view-in">
+  <div id="acc-out">
+    <h1 class="midtitle">Sign in</h1>
+    <p class="blurb">An account keeps your decks and your record. You can play
+      perfectly well without one — nothing here is required.</p>
+    <form class="fields" id="acc-form" autocomplete="on">
+      <input id="acc-name" name="username" autocomplete="username" maxlength="20"
+             spellcheck="false" autocapitalize="none" placeholder="a name">
+      <input id="acc-pass" name="password" type="password" autocomplete="current-password"
+             maxlength="128" placeholder="a password">
+      <div class="menu">
+        <button class="big" type="submit" id="acc-in">Sign in</button>
+        <button class="big" type="button" id="acc-new">Create an account</button>
+      </div>
+    </form>
+    <p class="lob-note" id="acc-note"></p>
+    <p class="blurb small">Your password is never sent. Your browser scrambles it
+      first and only the scrambled form leaves this device. There is no way to
+      reset it on your own, so pick one you will remember — and not one you use
+      anywhere that matters.</p>
+    <button class="restart quiet" id="acc-home">Back</button>
+  </div>
+  <div id="acc-in-panel" hidden>
+    <h1 class="midtitle" id="acc-who">—</h1>
+    <div class="tally" id="acc-tally"></div>
+    <div class="menu"><button class="big" id="acc-out-btn">Sign out</button></div>
+    <button class="restart quiet" id="acc-home2">Back</button>
   </div>
 </div></div>
 
@@ -1973,16 +2019,27 @@ async function openDeckStore() {
   } catch (e) { deckStore = null; }   // no store: the standard muster it is
   renderDeckList();
 }
+// Kept in this browser always, and on the account as well when signed in --
+// so a deck survives both signing out and moving to another device.
+async function pushDecks() {
+  if (!me) return null;
+  const out = await api('/decks', 'PUT', { decks: myDecks });
+  if (!out.bad) me.decks = myDecks.slice();
+  return out.bad || null;
+}
 async function saveDeck(slot, name, cards) {
   myDecks[slot] = { name: name, cards: cards };
   renderDeckList();
-  return writeDecks();
+  const local = writeDecks();
+  const far = await pushDecks();
+  return far || local;
 }
 async function dropDeck(slot) {
   myDecks[slot] = null;
   if (deckPick === slot) deckPick = -1;
   renderDeckList();
   writeDecks();
+  pushDecks();
 }
 
 // A room of our own, held open by the server this page came from. One socket
@@ -4165,6 +4222,12 @@ function fmt(sec) {
 function endGame(winner) {
   if (G.phase === 'over') return;
   G.phase = 'over'; G.winner = winner;
+  // Each side reports its own result, so both ends of a match count it. A
+  // match quit part way through never reaches here and is not counted.
+  if (me) {
+    api('/result', 'POST', { won: winner === 'you', pvp: NET.role !== 'solo' })
+      .then(out => { if (out && out.record) { me.record = out.record; showAccount(); } });
+  }
   const card = el('scroll');
   card.classList.toggle('win', winner === 'you');
   card.classList.toggle('lose', winner !== 'you');
@@ -4417,6 +4480,13 @@ function frame(now) {
 }
 
 el('again').addEventListener('click', () => { newGame(); });
+el('over-home').addEventListener('click', () => {
+  if (NET.role !== 'solo') { NET.close(); G.mirror = false; G.away = false; }
+  el('waitbar').hidden = true;
+  newGame();
+  hubStep('foe');
+  go('home');
+});
 
 // restart arms on the first click and fires on the second, so a stray click
 // can't throw away a six-minute match
@@ -4611,6 +4681,8 @@ function go(name) {
   el('view-home').hidden = name !== 'home';
   el('view-hub').hidden  = name !== 'hub';
   el('view-guide').hidden = name !== 'guide';
+  el('view-account').hidden = name !== 'account';
+  if (name !== 'match') el('over').classList.remove('on');
   G.paused = name !== 'match';
   if (name === 'match') resize();       // the window may have moved meanwhile
 }
@@ -4683,6 +4755,137 @@ el('quit').addEventListener('click', () => {
   go('home');
 });
 
+/* ---------------------------------------------------------------------
+   Accounts. Optional: everything works signed out, and an account only
+   adds two things -- decks that follow you to another device, and a record
+   that is kept.
+
+   The password never leaves this device. It is stretched here, hard, and
+   only the result is sent. That is partly so we never hold the thing people
+   reuse elsewhere, and partly because a Worker on the free plan gets 10ms
+   of CPU a request, which is not enough to stretch a password properly at
+   the far end. The phone has cycles to spare and one password to think
+   about.
+   ------------------------------------------------------------------- */
+const ROUNDS_HERE = 150000;
+const MARK = 'conquest.account';   // a note that this browser has signed in before
+let me = null;                                  // who is signed in, if anyone
+
+// The session cookie is HttpOnly, so the page cannot see whether one exists.
+// This marker stands in for that. It is not a credential and grants nothing
+// -- it only answers "is it worth asking the keep who I am?", which spares
+// every guest a pointless request on every visit.
+function marked(name) {
+  try { name ? localStorage.setItem(MARK, name) : localStorage.removeItem(MARK); } catch (e) {}
+}
+function wasHere() { try { return !!localStorage.getItem(MARK); } catch (e) { return false; } }
+
+async function proofOf(name, pass) {
+  const bytes = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', bytes.encode(pass), 'PBKDF2', false, ['deriveBits']);
+  // The salt comes from the name, so signing in needs no round trip first.
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', iterations: ROUNDS_HERE,
+      salt: bytes.encode('conquest|v1|' + name.trim().toLowerCase()) }, key, 256);
+  return btoa(String.fromCharCode(...new Uint8Array(bits)));
+}
+
+async function api(path, method, body) {
+  try {
+    const r = await fetch('/api' + path, {
+      method: method || 'GET',
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: 'same-origin'
+    });
+    return await r.json();
+  } catch (e) {
+    return { bad: 'could not reach the keep \u2014 are you offline?' };
+  }
+}
+
+function tally(r) {
+  const line = (what, w, l) => {
+    const n = w + l;
+    const d = document.createElement('div');
+    d.innerHTML = '<span>' + what + '</span><b>' + w + ' \u2013 ' + l +
+      (n ? '  \u00b7  ' + Math.round(w / n * 100) + '%' : '') + '</b>';
+    return d;
+  };
+  const host = el('acc-tally'); host.textContent = '';
+  host.append(line('against the machine', r.wins, r.losses),
+              line('against people', r.pvpWins, r.pvpLosses));
+}
+
+function showAccount() {
+  el('acc-out').hidden = !!me;
+  el('acc-in-panel').hidden = !me;
+  if (me) { el('acc-who').textContent = me.name; tally(me.record); }
+  el('home-account').textContent = me ? me.name : 'Sign in';
+  const r = me && me.record;
+  const all = r ? r.wins + r.losses + r.pvpWins + r.pvpLosses : 0;
+  el('home-record').textContent = !r ? ''
+    : all ? 'won ' + (r.wins + r.pvpWins) + ' of ' + all : 'no matches yet';
+}
+
+// Signing in adopts whatever the account holds. If the account is empty and
+// this browser has decks, they go up rather than being quietly dropped.
+async function settleIn(you) {
+  me = you;
+  marked(you.name);
+  if (me.decks && me.decks.length) {
+    for (let i = 0; i < DECK_SLOTS; i++) myDecks[i] = me.decks[i] || null;
+    writeDecks();
+  } else if (myDecks.some(Boolean)) {
+    await api('/decks', 'PUT', { decks: myDecks });
+    me.decks = myDecks.slice();
+  }
+  deckPick = -1;
+  renderDeckList();
+  showAccount();
+}
+
+async function tryAccount(making) {
+  const name = el('acc-name').value.trim(), pass = el('acc-pass').value;
+  const note = el('acc-note');
+  if (name.length < 3) return say(note, 'that name is too short', true);
+  if (pass.length < 8) return say(note, 'eight characters at least, please', true);
+  say(note, 'one moment\u2026', false);
+  const out = await api(making ? '/signup' : '/login', 'POST',
+                        { name, proof: await proofOf(name, pass) });
+  el('acc-pass').value = '';
+  if (out.bad) return say(note, out.bad, true);
+  say(note, '', false);
+  await settleIn(out.you);
+}
+function say(node, text, bad) {
+  node.textContent = text;
+  node.classList.toggle('bad', !!bad);
+}
+
+el('home-account').addEventListener('click', () => { showAccount(); go('account'); });
+el('acc-home').addEventListener('click', () => go('home'));
+el('acc-home2').addEventListener('click', () => go('home'));
+el('acc-form').addEventListener('submit', e => { e.preventDefault(); tryAccount(false); });
+el('acc-new').addEventListener('click', () => tryAccount(true));
+el('acc-out-btn').addEventListener('click', async () => {
+  await api('/logout', 'POST');
+  me = null;
+  marked(null);
+  showAccount();
+  go('home');
+});
+
+// Already signed in from a previous visit? Only worth asking if this browser
+// has ever signed in at all.
+if (wasHere()) {
+  api('/me').then(out => {
+    if (out && out.you) return settleIn(out.you);
+    marked(null);                 // the session has run out, or the account is gone
+    showAccount();
+  });
+} else showAccount();
+
 // ?play=1 skips the menus and drops straight into a match. The suites use it
 // -- they drive the simulation by hand and a held match never steps -- and it
 // doubles as a link for anyone who only wants to play.
@@ -4711,6 +4914,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
                    get G() { return G; },
                    myDecks, saveDeck, dropDeck, openDeckStore, endGame,
                    go, hubStep, showLobby, showDecks, renderHubDecks,
+                   newGame, showAccount, proofOf, api,
                    scene, camera, castleYou, castleFoe };
 // Offline play and the home-screen launch. Only over https, which is the
 // live site: the test harness serves plain http, and a worker installed

@@ -123,3 +123,45 @@ never handed a zero-sized box. The menus hold the simulation, which is why
 every suite opens the page with **`?play=1`** -- it skips the menus and drops
 straight into a running match. A held match never steps, and a test that
 pumps one would hang.
+
+
+## Accounts
+
+Optional. Everything works signed out; an account adds two things — decks
+that follow you to another device, and a record that is kept.
+
+`src/vault.js` is a Durable Object with a SQLite table behind it, reached at
+`/api`. One object holds every account: no database to create, no id to paste
+into a config, no dashboard visit. It can move to D1 later without the page
+noticing, because the page only ever speaks to `/api`.
+
+**The raw password never leaves the browser.** The page stretches it with
+PBKDF2 (150,000 rounds, salted from the username) and sends only the result;
+the server stores a salted hash of *that*. Two reasons: we never hold the
+thing people reuse elsewhere, and a Worker on the free plan gets 10 ms of CPU
+per request, which is not enough to stretch a password properly at that end.
+`tests/accounts.py` watches the wire and fails if the password appears in any
+request.
+
+Eight wrong guesses pauses an account for five minutes.
+
+### Letting someone back in
+
+There is no self-service reset — that was a deliberate choice. To reset
+someone, set an `ADMIN_KEY` secret on the Worker (Cloudflare dashboard →
+the Worker → Settings → Variables and Secrets → add `ADMIN_KEY`), then:
+
+    curl -X POST https://<your-worker>/api/admin/reset \
+      -H 'X-Admin-Key: <the secret>' -H 'Content-Type: application/json' \
+      -d '{"name":"them","proof":"<a proof the page produced>"}'
+
+Without `ADMIN_KEY` set, that endpoint answers 404 and there is no other way
+in. Get the `proof` by having them open the site, type the new password, and
+read it from `await __inner.proofOf(name, pass)` in the console.
+
+### Running the server locally
+
+    npx wrangler dev --port 8787
+
+That runs `src/worker.js` and `src/vault.js` on the same runtime Cloudflare
+uses, with a real Durable Object. `tests/accounts.py` needs it.

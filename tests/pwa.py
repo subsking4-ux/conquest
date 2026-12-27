@@ -106,9 +106,14 @@ with sync_playwright() as pw:
     check("the field actually built", off['stillLoading'], False)
     check("a match is running", off['gold'] >= 0, True)
 
-    print("\n-- and the room is never answered from a cache --")
+    print("\n-- neither the room nor the account is ever answered from a cache --")
     check("a live room is left to the network", p.evaluate("""async () => {
         try { const r = await fetch('/room/anything'); return r.status; }
+        catch (e) { return 'refused'; } }"""), 'refused')
+    # /api/me is a GET. Cached, it would answer with whoever was signed in
+    # last, including after they signed out.
+    check("the account is left to the network too", p.evaluate("""async () => {
+        try { const r = await fetch('/api/me'); return r.status; }
         catch (e) { return 'refused'; } }"""), 'refused')
 
     ctx.set_offline(False)

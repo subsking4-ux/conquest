@@ -5,6 +5,8 @@
 // open by a Durable Object -- one object per room code, anywhere in the world,
 // so both players reach the same one by naming it.
 
+export { Vault } from './vault.js';
+
 // Everything a player sends is relayed to everyone else in the same room and
 // to nobody outside it. The object reads none of it: the game's own messages
 // carry their sender and kind, and both ends run the same code.
@@ -65,6 +67,11 @@ export default {
       const headers = new Headers(file.headers);
       headers.set('Cache-Control', 'no-cache, max-age=0, must-revalidate');
       return new Response(file.body, { status: file.status, headers });
+    }
+
+    // Accounts, decks and records. One object holds them all.
+    if (path.startsWith('/api/')) {
+      return env.VAULT.get(env.VAULT.idFromName('vault')).fetch(request);
     }
 
     const match = ROOM_PATH.exec(path);

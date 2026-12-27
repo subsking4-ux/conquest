@@ -11,7 +11,7 @@
 // outright rather than half-used.
 //
 // BUMP THIS on any release that changes a cached file.
-const VERSION = 'conquest-24eb4ff155ae';
+const VERSION = 'conquest-cc4ce6503716';
 
 // Everything needed to play a match alone. three.js is the heavy one, and it
 // is what makes the difference between a working game and a blank screen on
@@ -54,6 +54,10 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;   // not ours to answer
   if (url.pathname.startsWith('/room/')) return;     // the room is live or nothing
+  // Never the account. /api/me is a GET, and a cached one would answer with
+  // whoever was signed in last -- including after they signed out. Account
+  // traffic is between the page and the keep, with nothing in between.
+  if (url.pathname.startsWith('/api/')) return;
 
   // The page: network first. Someone with signal always gets the current
   // game; someone without gets the last one that loaded.

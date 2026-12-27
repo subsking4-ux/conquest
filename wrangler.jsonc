@@ -20,9 +20,16 @@
   },
 
   "durable_objects": {
-    "bindings": [{ "name": "ROOM", "class_name": "Room" }]
+    "bindings": [
+      { "name": "ROOM",  "class_name": "Room" },
+      { "name": "VAULT", "class_name": "Vault" }
+    ]
   },
 
-  // SQLite-backed, which is what the free plan offers.
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+  // SQLite-backed, which is what the free plan offers. Each new class needs
+  // its own tag; the old ones must stay exactly as they were.
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Room"] },
+    { "tag": "v2", "new_sqlite_classes": ["Vault"] }
+  ]
 }

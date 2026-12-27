@@ -1,0 +1,227 @@
+// Accounts: who people are, the decks they keep, and how they have done.
+//
+// Everything lives in one Durable Object with a SQLite table behind it. That
+// is deliberate: it needs no database to be created, no id to be pasted into
+// a config, and no dashboard visit. For a game played by a handful of people
+// one object is ample, and it can be moved to D1 later without the page
+// noticing, because the page only ever speaks to /api.
+//
+// ---- On passwords -------------------------------------------------------
+// The raw password never leaves the browser. The page stretches it with
+// PBKDF2 (150,000 rounds, salted from the username) and sends the result;
+// this file treats that result as the secret and stores only a salted hash
+// of it. Two reasons, in order of importance:
+//
+//   1. We never hold the thing people reuse elsewhere. Even in memory, even
+//      for an instant, even if this code is later made to log its input.
+//   2. A Worker on the free plan gets 10ms of CPU per request. Real password
+//      stretching costs more than that, so doing it here would either break
+//      under load or be weakened until it was decorative. The phone has CPU
+//      to spare and only its owner's password to stretch.
+//
+// What this does NOT protect against is someone who can read the traffic --
+// the stretched value is password-equivalent in transit. That is what HTTPS
+// is for, and the site is HTTPS-only.
+
+const ROUNDS = 1000;            // cheap second pass; the client did the work
+const SESSION_DAYS = 60;
+const NAME_OK = /^[A-Za-z0-9._-]{3,20}$/;
+const TRIES_BEFORE_PAUSE = 8;
+const PAUSE_MS = 5 * 60 * 1000;
+
+const enc = new TextEncoder();
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+
+async function stretch(secret, salt) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: ROUNDS }, key, 256);
+  return b64(bits);
+}
+
+async function sha(text) {
+  return b64(await crypto.subtle.digest('SHA-256', enc.encode(text)));
+}
+
+// Compare without letting the time taken say how much of it matched.
+function same(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+const token = () => b64(crypto.getRandomValues(new Uint8Array(24))).replace(/[+/=]/g, '');
+const reply = (body, status = 200, headers = {}) =>
+  new Response(JSON.stringify(body), {
+    status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers }
+  });
+
+export class Vault {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+    this.sql = state.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS people (
+      lower  TEXT PRIMARY KEY,
+      name   TEXT NOT NULL,
+      salt   TEXT NOT NULL,
+      hash   TEXT NOT NULL,
+      made   INTEGER NOT NULL,
+      decks  TEXT NOT NULL DEFAULT '[]',
+      wins   INTEGER NOT NULL DEFAULT 0,
+      losses INTEGER NOT NULL DEFAULT 0,
+      pvpw   INTEGER NOT NULL DEFAULT 0,
+      pvpl   INTEGER NOT NULL DEFAULT 0,
+      fails  INTEGER NOT NULL DEFAULT 0,
+      shut   INTEGER NOT NULL DEFAULT 0
+    )`);
+    // Only a hash of each session token is kept, so a copy of this table is
+    // not a set of working keys.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS sessions (
+      token TEXT PRIMARY KEY, lower TEXT NOT NULL, until INTEGER NOT NULL
+    )`);
+  }
+
+  row(lower) {
+    return this.sql.exec('SELECT * FROM people WHERE lower = ?', lower).toArray()[0] || null;
+  }
+
+  async whoIs(request) {
+    const raw = (request.headers.get('Cookie') || '')
+      .split(';').map(s => s.trim()).find(s => s.startsWith('cq='));
+    if (!raw) return null;
+    const hit = this.sql.exec('SELECT lower, until FROM sessions WHERE token = ?',
+                              await sha(raw.slice(3))).toArray()[0];
+    if (!hit) return null;
+    if (hit.until < Date.now()) {
+      this.sql.exec('DELETE FROM sessions WHERE lower = ? AND until < ?', hit.lower, Date.now());
+      return null;
+    }
+    return this.row(hit.lower);
+  }
+
+  async startSession(lower, https) {
+    const t = token();
+    const until = Date.now() + SESSION_DAYS * 86400000;
+    this.sql.exec('INSERT INTO sessions (token, lower, until) VALUES (?, ?, ?)', await sha(t), lower, until);
+    this.sql.exec('DELETE FROM sessions WHERE until < ?', Date.now());   // tidy as we go
+    return 'cq=' + t + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + SESSION_DAYS * 86400
+         + (https ? '; Secure' : '');
+  }
+
+  // What the page is told about you. Never the hash, never the salt.
+  seen(p) {
+    let decks = [];
+    try { decks = JSON.parse(p.decks); } catch (e) { }
+    return {
+      name: p.name, decks,
+      record: { wins: p.wins, losses: p.losses, pvpWins: p.pvpw, pvpLosses: p.pvpl }
+    };
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/^\/api/, '');
+    const https = url.protocol === 'https:';
+    let body = {};
+    if (request.method === 'POST' || request.method === 'PUT') {
+      // An empty body is fine -- logout carries nothing. Only malformed JSON
+      // is an error. Treating "empty" as "malformed" left logout returning
+      // 400 and the session alive, which looks exactly like signing out.
+      const text = await request.text();
+      if (text) {
+        try { body = JSON.parse(text); } catch (e) { return reply({ bad: 'that made no sense' }, 400); }
+      }
+    }
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const lower = name.toLowerCase();
+    // A fixed-length base64 proof: 32 bytes as the page produces it.
+    const proofOk = typeof body.proof === 'string' && body.proof.length >= 40 && body.proof.length <= 64;
+
+    if (path === '/signup' && request.method === 'POST') {
+      if (!NAME_OK.test(name)) {
+        return reply({ bad: 'three to twenty letters, digits, dot, dash or underscore' }, 400);
+      }
+      if (!proofOk) return reply({ bad: 'that password did not arrive properly' }, 400);
+      if (this.row(lower)) return reply({ bad: 'that name is taken' }, 409);
+      const salt = token();
+      this.sql.exec('INSERT INTO people (lower, name, salt, hash, made) VALUES (?, ?, ?, ?, ?)',
+                    lower, name, salt, await stretch(body.proof, salt), Date.now());
+      return reply({ you: this.seen(this.row(lower)) }, 200,
+                   { 'Set-Cookie': await this.startSession(lower, https) });
+    }
+
+    if (path === '/login' && request.method === 'POST') {
+      const p = this.row(lower);
+      // The same answer either way: whether a name exists is not something a
+      // stranger needs to be able to ask.
+      const no = () => reply({ bad: 'no such name, or the wrong password' }, 401);
+      if (!p || !proofOk) return no();
+      if (p.shut > Date.now()) {
+        return reply({ bad: 'too many tries \u2014 wait a few minutes' }, 429);
+      }
+      if (!same(await stretch(body.proof, p.salt), p.hash)) {
+        const fails = p.fails + 1;
+        if (fails >= TRIES_BEFORE_PAUSE) {
+          this.sql.exec('UPDATE people SET fails = 0, shut = ? WHERE lower = ?', Date.now() + PAUSE_MS, lower);
+        } else {
+          this.sql.exec('UPDATE people SET fails = ? WHERE lower = ?', fails, lower);
+        }
+        return no();
+      }
+      this.sql.exec('UPDATE people SET fails = 0, shut = 0 WHERE lower = ?', lower);
+      return reply({ you: this.seen(p) }, 200, { 'Set-Cookie': await this.startSession(lower, https) });
+    }
+
+    if (path === '/logout' && request.method === 'POST') {
+      const raw = (request.headers.get('Cookie') || '')
+        .split(';').map(s => s.trim()).find(s => s.startsWith('cq='));
+      if (raw) this.sql.exec('DELETE FROM sessions WHERE token = ?', await sha(raw.slice(3)));
+      return reply({ out: true }, 200,
+                   { 'Set-Cookie': 'cq=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0' + (https ? '; Secure' : '') });
+    }
+
+    const me = await this.whoIs(request);
+
+    if (path === '/me') return reply({ you: me ? this.seen(me) : null });
+
+    if (path === '/decks' && request.method === 'PUT') {
+      if (!me) return reply({ bad: 'not signed in' }, 401);
+      const decks = Array.isArray(body.decks) ? body.decks.slice(0, 3) : null;
+      if (!decks) return reply({ bad: 'that is not a set of decks' }, 400);
+      const text = JSON.stringify(decks);
+      if (text.length > 20000) return reply({ bad: 'those decks are too big' }, 413);
+      this.sql.exec('UPDATE people SET decks = ? WHERE lower = ?', text, me.lower);
+      return reply({ saved: true });
+    }
+
+    // The page reports its own result, so a determined person can pad their
+    // own record. For a game between friends that is a fair trade against
+    // the work of judging every match on the server.
+    if (path === '/result' && request.method === 'POST') {
+      if (!me) return reply({ bad: 'not signed in' }, 401);
+      const col = body.pvp ? (body.won ? 'pvpw' : 'pvpl') : (body.won ? 'wins' : 'losses');
+      this.sql.exec('UPDATE people SET ' + col + ' = ' + col + ' + 1 WHERE lower = ?', me.lower);
+      return reply({ record: this.seen(this.row(me.lower)).record });
+    }
+
+    // The way back in for someone who has forgotten theirs. Off unless an
+    // ADMIN_KEY secret has been set on the Worker; there is no other path.
+    if (path === '/admin/reset' && request.method === 'POST') {
+      const key = this.env.ADMIN_KEY;
+      if (!key) return reply({ bad: 'no admin key is set on this worker' }, 404);
+      if (!same(request.headers.get('X-Admin-Key') || '', key)) return reply({ bad: 'no' }, 403);
+      const p = this.row(lower);
+      if (!p) return reply({ bad: 'no such name' }, 404);
+      if (!proofOk) return reply({ bad: 'that password did not arrive properly' }, 400);
+      const salt = token();
+      this.sql.exec('UPDATE people SET salt = ?, hash = ?, fails = 0, shut = 0 WHERE lower = ?',
+                    salt, await stretch(body.proof, salt), lower);
+      this.sql.exec('DELETE FROM sessions WHERE lower = ?', lower);   // old sessions die with it
+      return reply({ reset: p.name });
+    }
+
+    return reply({ bad: 'no such thing here' }, 404);
+  }
+}
