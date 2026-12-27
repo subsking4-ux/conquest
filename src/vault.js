@@ -264,7 +264,12 @@ export class Vault {
     // reason to move those and every reason not to.
     if (path === '/admin/people') {
       const key = this.env.ADMIN_KEY;
-      if (!key) return reply({ bad: 'no admin key is set on this worker' }, 404);
+      // Temporary, while working out why a secret set in the dashboard was
+      // not arriving: the NAMES of the bindings this object can see. Names
+      // only, never values, and only on the path that is already answering
+      // "there is no key" to anyone who asks.
+      if (!key) return reply({ bad: 'no admin key is set on this worker',
+                               seeing: Object.keys(this.env || {}).sort() }, 404);
       const shut = this.barred('admin');
       if (shut) return shut;
       if (!same(request.headers.get('X-Admin-Key') || '', key)) {
