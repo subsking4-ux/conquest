@@ -1,0 +1,129 @@
+"""Every screen, at a phone and at a laptop.
+
+The house rule: a page is laid out for the shape it is opened on. A phone
+gets one column that scrolls; a laptop gets the width it has, and does not
+make you scroll past a column of empty space to reach a button.
+
+This suite does not judge taste. It catches the four things that have
+actually gone wrong here: content running off the side, a laptop screen
+left as a narrow phone column, a control pushed out of reach, and a script
+error that only shows at one size.
+"""
+import json
+import subprocess
+import sys
+import time
+import urllib.request
+
+from playwright.sync_api import sync_playwright
+
+BASE = 'http://127.0.0.1:8787'
+KEY = 'a-key-for-the-tests'
+PROOF = 'cHJvb2YtdmFsdWUtdGhpcnR5LXR3by1ieXRlcy1sb25nPT0='
+
+# width, height, and whether a laptop layout is expected
+SHAPES = [
+    ('phone portrait',  390,  844, False),
+    ('phone landscape', 844,  390, False),
+    ('laptop small',   1280,  800, True),
+    ('laptop wide',    1920, 1080, True),
+]
+
+SCREENS = ['home', 'hub', 'guide', 'account', 'standings', 'admin']
+
+passed = failed = 0
+
+
+def check(what, got, want):
+    global passed, failed
+    ok = got == want
+    passed, failed = passed + ok, failed + (not ok)
+    print(('  PASS  ' if ok else '  FAIL  ') + what + ': ' + repr(got)
+          + ('' if ok else ' (wanted ' + repr(want) + ')'))
+
+
+def post(path, body, jar=None):
+    req = urllib.request.Request(BASE + path, method='POST',
+                                 data=json.dumps(body).encode(),
+                                 headers={'Content-Type': 'application/json'})
+    if jar:
+        req.add_header('Cookie', jar)
+    with urllib.request.urlopen(req) as r:
+        return r.headers.get('Set-Cookie', ''), json.loads(r.read())
+
+
+def main():
+    # a few accounts, so the keeper's roll has something in it
+    jar, _ = post('/api/signup', {'name': 'Sabbu', 'proof': PROOF})
+    jar = jar.split(';')[0]
+    post('/api/admin/claim', {'key': KEY}, jar)
+    for name in ('bruno', 'cass', 'dag', 'edda', 'finn', 'gus'):
+        post('/api/signup', {'name': name, 'proof': PROOF})
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader',
+                                           '--enable-unsafe-swiftshader'])
+        for label, w, h, laptop in SHAPES:
+            print('\n-- ' + label + ' (' + str(w) + 'x' + str(h) + ') --')
+            small = w < 900
+            ctx = browser.new_context(viewport={'width': w, 'height': h},
+                                      has_touch=small, is_mobile=small)
+            page = ctx.new_page()
+            broke = []
+            page.on('pageerror', lambda e: broke.append(str(e)[:160]))
+            page.goto(BASE + '/?keeper')
+            page.wait_for_function('() => window.__inner', timeout=30000)
+            page.wait_for_timeout(900)
+            page.fill('#admin-key', KEY)
+            page.click('#admin-go')
+            page.wait_for_timeout(1500)
+
+            for screen in SCREENS:
+                page.evaluate('(s) => __inner.go(s)', screen)
+                if screen == 'standings':
+                    page.evaluate('() => __inner.showStandings()')
+                page.wait_for_timeout(700)
+
+                seen = page.evaluate("""(s) => {
+                    const view = document.getElementById('view-' + s);
+                    const inner = view.querySelector('.view-in');
+                    const r = inner.getBoundingClientRect();
+                    // anything poking out of the side of the window
+                    let spill = 0;
+                    for (const e of view.querySelectorAll('*')) {
+                        const b = e.getBoundingClientRect();
+                        if (b.width && (b.left < -1 || b.right > innerWidth + 1)) spill++;
+                    }
+                    // every button must be reachable: inside the window, or
+                    // inside something that scrolls to it
+                    let stranded = 0;
+                    for (const btn of view.querySelectorAll('button')) {
+                        const b = btn.getBoundingClientRect();
+                        if (!b.width && !b.height) continue;
+                        if (b.left < -1 || b.right > innerWidth + 1) stranded++;
+                    }
+                    return { column: Math.round(r.width), spill, stranded,
+                             sideways: view.scrollWidth > view.clientWidth + 1 };
+                }""", screen)
+
+                check(screen + ': nothing runs off the side', seen['spill'], 0)
+                check(screen + ': the page does not scroll sideways', seen['sideways'], False)
+                check(screen + ': every button is reachable', seen['stranded'], 0)
+                if laptop:
+                    # a laptop should not be served a phone's column. 560 is
+                    # the narrowest any screen is meant to be on a wide one.
+                    check(screen + ': uses the width of a laptop',
+                          seen['column'] >= 540, True)
+                else:
+                    check(screen + ': fits a phone', seen['column'] <= w, True)
+
+            check('no script errors at this size', broke, [])
+            ctx.close()
+        browser.close()
+
+    print('\n' + str(passed) + ' passed, ' + str(failed) + ' failed')
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

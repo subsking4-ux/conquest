@@ -217,3 +217,10 @@ past ones stay in the `seasons` table. Both ask twice before acting.
 
 That runs `src/worker.js` and `src/vault.js` on the same runtime Cloudflare
 uses, with a real Durable Object. `tests/accounts.py` needs it.
+
+## Layout
+
+Every screen is laid out for the shape it is opened on: a phone gets one
+scrolling column, a laptop gets the width it has. The rule, the breakpoints
+and the traps are in `docs/layout.md`; `tests/sizes.py` enforces it at four
+window shapes.
