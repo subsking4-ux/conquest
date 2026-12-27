@@ -165,7 +165,14 @@ nothing. Nothing private is in it.
 records, join date, how many decks, whether they are locked out. Never a
 hash or a salt.
 
-    curl https://<your-worker>/api/admin/people -H 'X-Admin-Key: <the secret>'
+    curl https://<your-worker>/api/admin/people -H 'X-Admin-Key: <the key>'
+
+### Seasons
+
+The keeper's screen can clear one person's record, or end the season. Ending
+one writes every record down under the season that is closing, wipes the
+slate, and raises the number — so a season is a chapter, not a deletion, and
+past ones stay in the `seasons` table. Both ask twice before acting.
 
 Locally, put `ADMIN_KEY="..."` in a `.dev.vars` file — it is gitignored and
 must stay that way.
@@ -195,7 +202,14 @@ the key vanished the first time it was set, minutes before a push.
 encrypted kind is the one to use. Without the key the endpoints answer 404
 and there is no way in at all. The same thing by hand, if you prefer a terminal:
 
-    curl https://<your-worker>/api/admin/people -H 'X-Admin-Key: <the secret>'
+    curl https://<your-worker>/api/admin/people -H 'X-Admin-Key: <the key>'
+
+### Seasons
+
+The keeper's screen can clear one person's record, or end the season. Ending
+one writes every record down under the season that is closing, wipes the
+slate, and raises the number — so a season is a chapter, not a deletion, and
+past ones stay in the `seasons` table. Both ask twice before acting.
 
 ### Running the server locally
 

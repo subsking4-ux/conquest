@@ -266,6 +266,41 @@ with sync_playwright() as pw:
               body: JSON.stringify({ name: who, proof: await __inner.proofOf(who, 'a-brand-new-password') }) });
             return r.status; }""", WHO), 200)
 
+        # ---- clearing a record, and ending a season ----
+        print("\n-- clearing records and ending a season --")
+        k.evaluate("async () => { await __inner.api('/result','POST',{won:true,pvp:true}); }")
+        k.wait_for_timeout(900)
+        before = json.loads(urllib.request.urlopen(BASE + '/api/standings').read())
+        check("there is something on the board", len(before['standings']) > 0, True)
+
+        def keeper(path, body=None):
+            return k.evaluate("""async ([p, key, b]) => {
+                const r = await fetch('/api' + p, { method: b ? 'POST' : 'GET',
+                  headers: Object.assign({'X-Admin-Key': key},
+                                         b ? {'Content-Type':'application/json'} : {}),
+                  body: b ? JSON.stringify(b) : undefined });
+                return await r.json(); }""", [path, KEY, body])
+
+        done = keeper('/admin/season', {})
+        check("the season closes and keeps what it held", done.get('kept', 0) >= 1, True)
+        check("and the number goes up", done.get('season'), done.get('ended', 0) + 1)
+        after = json.loads(urllib.request.urlopen(BASE + '/api/standings').read())
+        check("the standings start again from nothing", after['standings'], [])
+        listing = keeper('/admin/people')
+        check("the closed season is remembered",
+              any(s['season'] == done['ended'] for s in listing.get('past', [])), True)
+
+        # and one person's record on its own
+        k.evaluate("async () => { await __inner.api('/result','POST',{won:true,pvp:true}); }")
+        k.wait_for_timeout(900)
+        cleared = keeper('/admin/record', {'name': WHO})
+        check("one record can be cleared alone", cleared.get('cleared'), WHO)
+        solo = json.loads(urllib.request.urlopen(BASE + '/api/standings').read())
+        check("and it leaves the board", [s for s in solo['standings'] if s['name'] == WHO], [])
+        check("the account itself survives it",
+              keeper('/admin/people')['people'] and
+              any(x['name'] == WHO for x in keeper('/admin/people')['people']), True)
+
     # Left till last: it bars the door for fifteen minutes, so anything
     # after it would be measuring the lock rather than the thing it tests.
     print("\n-- the admin door cannot be hammered --")

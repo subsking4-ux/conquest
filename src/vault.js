@@ -85,6 +85,14 @@ export class Vault {
     // nothing of the kind, so a short key could simply be hammered at. This
     // counts against the door itself, there being no username to count
     // against.
+    // What each season ended with. Zeroing the standings without keeping
+    // this would make a season a deletion rather than a chapter, and the
+    // numbers would be gone for good the first time one ended.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS seasons (
+      season INTEGER NOT NULL, name TEXT NOT NULL, ended INTEGER NOT NULL,
+      wins INTEGER NOT NULL, losses INTEGER NOT NULL,
+      pvpw INTEGER NOT NULL, pvpl INTEGER NOT NULL
+    )`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS settings (
       k TEXT PRIMARY KEY, v TEXT NOT NULL
     )`);
@@ -120,6 +128,11 @@ export class Vault {
   }
 
   rightly(what) { this.sql.exec('DELETE FROM guard WHERE what = ?', what); }
+
+  season() {
+    const r = this.sql.exec("SELECT v FROM settings WHERE k = 'season'").toArray()[0];
+    return r ? +r.v : 1;
+  }
 
   // ---- the admin key -----------------------------------------------------
   // It was meant to be a Worker secret, but this Worker is deployed from a
@@ -334,7 +347,13 @@ export class Vault {
       }
       this.rightly('admin');
       const rows = this.sql.exec('SELECT * FROM people ORDER BY made ASC').toArray();
+      const past = this.sql.exec(
+        'SELECT season, COUNT(*) AS n, MAX(ended) AS ended FROM seasons GROUP BY season ORDER BY season'
+      ).toArray();
       return reply({
+        season: this.season(),
+        past: past.map(s => ({ season: s.season, people: s.n,
+                               ended: new Date(s.ended).toISOString().slice(0, 10) })),
         people: rows.map(r => {
           let decks = [];
           try { decks = JSON.parse(r.decks); } catch (e) { }
@@ -350,6 +369,52 @@ export class Vault {
           };
         })
       });
+    }
+
+    // Wipe one person's record. Their account, decks and password are
+    // untouched -- this is for a record spoiled by testing, not a purge.
+    if (path === '/admin/record' && request.method === 'POST') {
+      const shut = this.barred('admin');
+      if (shut) return shut;
+      if (!(await this.keyFits(request))) {
+        if (!this.storedKey() && !this.env.ADMIN_KEY) {
+          return reply({ bad: 'no admin key has been claimed yet' }, 404);
+        }
+        this.wrongly('admin');
+        return reply({ bad: 'no' }, 403);
+      }
+      this.rightly('admin');
+      const who = this.row(lower);
+      if (!who) return reply({ bad: 'no such name' }, 404);
+      this.sql.exec('UPDATE people SET wins = 0, losses = 0, pvpw = 0, pvpl = 0 WHERE lower = ?', lower);
+      return reply({ cleared: who.name });
+    }
+
+    // End the season: everyone's record is written down under the season
+    // that is closing, then the slate is wiped and the number goes up. The
+    // old figures are kept, so a season is a chapter and not a deletion.
+    if (path === '/admin/season' && request.method === 'POST') {
+      const shut = this.barred('admin');
+      if (shut) return shut;
+      if (!(await this.keyFits(request))) {
+        if (!this.storedKey() && !this.env.ADMIN_KEY) {
+          return reply({ bad: 'no admin key has been claimed yet' }, 404);
+        }
+        this.wrongly('admin');
+        return reply({ bad: 'no' }, 403);
+      }
+      this.rightly('admin');
+      const now = this.season(), when = Date.now();
+      const rows = this.sql.exec(
+        'SELECT name, wins, losses, pvpw, pvpl FROM people WHERE wins+losses+pvpw+pvpl > 0').toArray();
+      for (const r of rows) {
+        this.sql.exec(`INSERT INTO seasons (season, name, ended, wins, losses, pvpw, pvpl)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                      now, r.name, when, r.wins, r.losses, r.pvpw, r.pvpl);
+      }
+      this.sql.exec('UPDATE people SET wins = 0, losses = 0, pvpw = 0, pvpl = 0');
+      this.sql.exec("INSERT OR REPLACE INTO settings (k, v) VALUES ('season', ?)", String(now + 1));
+      return reply({ ended: now, kept: rows.length, season: now + 1 });
     }
 
     // The way back in for someone who has forgotten theirs. Off unless an

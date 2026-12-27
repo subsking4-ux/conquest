@@ -356,6 +356,17 @@
   .view[hidden]{display:none}
   .view-in{width:min(420px,100%);text-align:center}
   .guide{text-align:left;max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+  /* The keeper's list grows with the number of accounts, so it has to be
+     able to scroll rather than run off the bottom of the screen. */
+  .scrolls{max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+  .ledger .one{display:flex;align-items:flex-start;gap:9px}
+  .ledger .one .who{flex:1;min-width:0}
+  .wipe{font:inherit;font-size:9px;letter-spacing:.04em;cursor:pointer;flex:none;
+    padding:5px 7px;border-radius:6px;color:var(--slate);
+    background:rgba(255,255,255,.04);border:1px solid var(--line)}
+  .wipe:hover{color:var(--ember);border-color:var(--ember)}
+  #admin-season{margin:6px 0 16px;text-align:left}
+  #admin-season summary{cursor:pointer;color:var(--slate);font-size:12.5px;padding:6px 0}
   .guide .midtitle{text-align:center}
   .guide h3{font-size:13px;letter-spacing:.07em;color:var(--cream);margin:20px 0 5px;font-weight:500}
   .guide p{font-size:12.5px;line-height:1.85;color:var(--slate);margin:0}
@@ -578,7 +589,7 @@
 </div></div>
 
 <!-- Not on any menu. Reached only at /?keeper, and useless without the key. -->
-<div class="view" id="view-admin" hidden><div class="view-in">
+<div class="view" id="view-admin" hidden><div class="view-in scrolls">
   <h1 class="midtitle">Keeper</h1>
   <p class="blurb">Everyone with an account, and the way to let someone back in.
     Needs the admin key. No player ever sees this.</p>
@@ -605,6 +616,16 @@
       <div class="menu"><button class="big" type="submit">Reset it</button></div>
     </form>
     <p class="lob-note" id="reset-note"></p>
+  </details>
+
+  <details id="admin-season">
+    <summary>End the season</summary>
+    <p class="blurb small">Everyone's record is written down under the season
+      that is closing, then the slate is wiped and the number goes up. Nothing
+      is lost — past seasons are kept — but the standings start again from
+      nothing, and that cannot be undone.</p>
+    <div class="menu"><button class="big" id="season-go">End the season</button></div>
+    <p class="lob-note" id="season-note"></p>
   </details>
 
   <button class="restart quiet" id="admin-home">Back</button>
@@ -5106,10 +5127,13 @@ el('admin-form').addEventListener('submit', async e => {
   const out = await asKeeper('/admin/people');
   if (out.bad) return say(note, out.bad, true);
   const people = out.people || [];
-  say(note, people.length + (people.length === 1 ? ' account' : ' accounts'), false);
+  const past = (out.past || []).map(s => 'season ' + s.season + ' ended ' + s.ended).join(', ');
+  say(note, people.length + (people.length === 1 ? ' account' : ' accounts')
+          + '  \u00b7  season ' + (out.season || 1) + (past ? '  \u00b7  ' + past : ''), false);
   for (const who of people) {
     const d = document.createElement('div');
     d.className = 'one' + (who.lockedOut ? ' shut' : '');
+    const box = document.createElement('div'); box.className = 'who';
     const nm = document.createElement('div'); nm.className = 'nm';
     nm.textContent = who.name + (who.lockedOut ? '  \u00b7  locked out' : '');
     const bits = document.createElement('div'); bits.className = 'bits';
@@ -5118,9 +5142,53 @@ el('admin-form').addEventListener('submit', async e => {
       + '  \u00b7  people ' + rate(who.people)
       + '  \u00b7  machine ' + rate(who.ai)
       + '  \u00b7  ' + who.decks + (who.decks === 1 ? ' deck' : ' decks');
-    d.append(nm, bits);
+    box.append(nm, bits);
+
+    // Wiping one record asks twice, because there is no getting it back.
+    const wipe = document.createElement('button');
+    wipe.className = 'wipe'; wipe.textContent = 'clear record';
+    let sure = false;
+    wipe.addEventListener('click', async () => {
+      if (!sure) {
+        sure = true; wipe.textContent = 'really?';
+        setTimeout(() => { if (sure) { sure = false; wipe.textContent = 'clear record'; } }, 4000);
+        return;
+      }
+      wipe.textContent = '\u2026';
+      const done = await asKeeper('/admin/record', 'POST', { name: who.name });
+      wipe.textContent = done.bad ? done.bad.slice(0, 18) : 'cleared';
+      if (!done.bad) { bits.textContent = 'joined ' + who.joined
+        + '  \u00b7  people none  \u00b7  machine none  \u00b7  '
+        + who.decks + (who.decks === 1 ? ' deck' : ' decks'); }
+    });
+    d.append(box, wipe);
     roll.append(d);
   }
+});
+
+// Ending a season also asks twice. It cannot be undone, though nothing is
+// lost: the closing figures are written down under the season's number.
+let seasonSure = false;
+el('season-go').addEventListener('click', async () => {
+  const note = el('season-note');
+  if (!keeperKey) return say(note, 'show the list first, so the key is known', true);
+  if (!seasonSure) {
+    seasonSure = true;
+    el('season-go').textContent = 'Really \u2014 wipe every standing?';
+    setTimeout(() => {
+      if (seasonSure) { seasonSure = false; el('season-go').textContent = 'End the season'; }
+    }, 5000);
+    return;
+  }
+  seasonSure = false;
+  el('season-go').textContent = 'End the season';
+  say(note, 'one moment\u2026', false);
+  const done = await asKeeper('/admin/season', 'POST', {});
+  if (done.bad) return say(note, done.bad, true);
+  say(note, 'season ' + done.ended + ' is closed with ' + done.kept
+          + (done.kept === 1 ? ' record kept' : ' records kept')
+          + '. Season ' + done.season + ' begins.', false);
+  el('admin-form').dispatchEvent(new Event('submit'));
 });
 
 el('reset-form').addEventListener('submit', async e => {
