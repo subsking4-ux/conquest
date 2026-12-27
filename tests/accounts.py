@@ -290,6 +290,18 @@ with sync_playwright() as pw:
         check("the closed season is remembered",
               any(s['season'] == done['ended'] for s in listing.get('past', [])), True)
 
+        # A closed season can still be read, and reads differently from now.
+        shut = json.loads(urllib.request.urlopen(
+            BASE + '/api/standings?season=' + str(done['ended'])).read())
+        check("a closed season can be looked at", len(shut['standings']) >= 1, True)
+        check("and it knows it is not the one running", shut['running'], False)
+        check("the board offers it", any(s['season'] == done['ended'] for s in shut['past']), True)
+        check("the living board holds the season now running",
+              json.loads(urllib.request.urlopen(BASE + '/api/standings').read())['season'],
+              done['season'])
+        check("a season that never was comes back empty",
+              json.loads(urllib.request.urlopen(BASE + '/api/standings?season=97').read())['standings'], [])
+
         # and one person's record on its own
         k.evaluate("async () => { await __inner.api('/result','POST',{won:true,pvp:true}); }")
         k.wait_for_timeout(900)

@@ -436,6 +436,11 @@
   .ledger .one.shut{border-color:var(--ember)}
   #admin-reset{margin:8px 0 18px;text-align:left}
   #admin-reset summary{cursor:pointer;color:var(--slate);font-size:12.5px;padding:6px 0}
+  .seasons{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 14px}
+  .seasons button{font:inherit;font-size:11px;letter-spacing:.05em;cursor:pointer;
+    padding:7px 12px;border-radius:7px;color:var(--slate);
+    background:rgba(255,255,255,.04);border:1px solid var(--line)}
+  .seasons button.on{color:var(--cream);border-color:var(--you);background:rgba(110,180,120,.12)}
   .board .none{color:var(--slate);font-size:12.5px;line-height:1.8;text-align:center;padding:10px}
 
   /* ---- phones -------------------------------------------------------
@@ -584,6 +589,7 @@
   <h1 class="midtitle">Standings</h1>
   <p class="blurb">Matches against people only. A record against the machine is
     easy to farm and says nothing about who is any good.</p>
+  <div class="seasons" id="seasons"></div>
   <div class="board" id="board"></div>
   <button class="restart quiet" id="stand-home">Back</button>
 </div></div>
@@ -5294,19 +5300,38 @@ async function api(path, method, body) {
   }
 }
 
-async function showStandings() {
+async function showStandings(season) {
   const host = el('board');
   host.textContent = '';
   const waiting = document.createElement('div');
   waiting.className = 'none'; waiting.textContent = 'asking the keep\u2026';
   host.append(waiting);
-  const out = await api('/standings');
+  const out = await api('/standings' + (season ? '?season=' + season : ''));
   host.textContent = '';
+
+  // Seasons that have ended are kept, so they can be looked at. Only worth
+  // showing the chooser once there is more than the one running.
+  const tabs = el('seasons'); tabs.textContent = '';
+  const past = (out && out.past) || [];
+  if (past.length) {
+    const tab = (label, n, on) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      if (on) b.className = 'on';
+      b.addEventListener('click', () => showStandings(n));
+      tabs.append(b);
+    };
+    tab('this season', 0, !!(out && out.running));
+    for (const s of past)
+      tab('season ' + s.season, s.season, !!(out && !out.running && out.season === s.season));
+  }
+
   const rows = (out && out.standings) || [];
   if (!rows.length) {
     const n = document.createElement('div');
     n.className = 'none';
     n.textContent = out && out.bad ? out.bad
+      : out && !out.running ? 'Nobody finished that season with a match against a person.'
       : 'Nobody has played anybody yet. Win a match against a friend and you will be the first.';
     host.append(n);
     return;

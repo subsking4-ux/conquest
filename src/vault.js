@@ -319,12 +319,28 @@ export class Vault {
     // any good. Nothing private is here: a chosen name and a tally of games
     // other people were present for.
     if (path === '/standings') {
-      const rows = this.sql.exec(
-        `SELECT name, pvpw, pvpl FROM people
-          WHERE pvpw + pvpl > 0
-          ORDER BY pvpw DESC, pvpl ASC, name ASC
-          LIMIT 50`).toArray();
+      // Which seasons there are to look at, so the board can offer them.
+      const past = this.sql.exec(
+        'SELECT season, MAX(ended) AS ended FROM seasons GROUP BY season ORDER BY season DESC'
+      ).toArray().map(s => ({ season: s.season,
+                              ended: new Date(s.ended).toISOString().slice(0, 10) }));
+      const asked = +(url.searchParams.get('season') || 0);
+      const now = this.season();
+      // A closed season is read from what was written down when it ended;
+      // the running one from the live tallies.
+      const rows = asked && asked !== now
+        ? this.sql.exec(
+            `SELECT name, pvpw, pvpl FROM seasons
+              WHERE season = ? AND pvpw + pvpl > 0
+              ORDER BY pvpw DESC, pvpl ASC, name ASC LIMIT 50`, asked).toArray()
+        : this.sql.exec(
+            `SELECT name, pvpw, pvpl FROM people
+              WHERE pvpw + pvpl > 0
+              ORDER BY pvpw DESC, pvpl ASC, name ASC LIMIT 50`).toArray();
       return reply({
+        season: asked && asked !== now ? asked : now,
+        running: !asked || asked === now,
+        past,
         standings: rows.map(r => ({
           name: r.name, wins: r.pvpw, losses: r.pvpl,
           rate: Math.round(r.pvpw / (r.pvpw + r.pvpl) * 100)
