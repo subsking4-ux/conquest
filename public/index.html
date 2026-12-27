@@ -125,12 +125,22 @@
      one light source at the top left, one drop shadow. Only the silhouette
      and the colour differ. The coin was a drawn circle while the gem was a
      text lozenge, which is why they never sat right together. */
-  .purse{display:inline-block;flex:none;width:.82em;height:.82em;
-    vertical-align:-.1em;filter:drop-shadow(0 1px 1px rgba(0,0,0,.55))}
-  .coin{background:radial-gradient(circle at 34% 30%, #ffeab0 0%, #f0bf52 48%, #a8781a 100%);
-    border-radius:50%}
-  .gemmark{background:radial-gradient(circle at 34% 30%, #e6f3ff 0%, #79b8e8 48%, #336b9e 100%);
+  /* Struck, not moulded. A centred radial highlight made a little sphere;
+     a coin seen face on is a flat disc with a lit top rim and the light
+     falling away downwards. The gem is flattened the same way so the two
+     still read as a pair. The gap lives on the mark, so every price spaces
+     the same without each caller remembering to add a space. */
+  .purse{display:inline-block;flex:none;width:.66em;height:.66em;margin-left:.26em;
+    vertical-align:-.01em;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}
+  .coin{border-radius:50%;
+    background:linear-gradient(176deg, #f7d680 0%, #e8bb50 46%, #c4923a 100%);
+    box-shadow:inset 0 .5px 0 rgba(255,247,214,.85),
+               inset 0 -.5px 0 rgba(88,58,12,.55),
+               inset 0 0 0 .5px rgba(120,82,20,.45)}
+  .gemmark{background:linear-gradient(176deg, #cbe8ff 0%, #86bfeb 48%, #4d87bd 100%);
     clip-path:polygon(50% 1%, 99% 50%, 50% 99%, 1% 50%)}
+  /* Beside the keep the marks stand alone, with no figure to sit against. */
+  .tick em.purse{margin-left:0}
   .res i{font-style:normal;opacity:.6;font-size:10px;letter-spacing:0}
   /* Gold arrives at a tenth a second and gems at a thirtieth, so a whole
      number alone sits still for ten seconds and then jumps. The sliver is
@@ -5408,8 +5418,8 @@ function renderCatalog() {
     pr.className = 'pr ' + (c.cost === 0 ? 'free' : c.pay === 'gem' ? 'gem' : 'gold');
     pr.textContent = '';
     if (c.cost === 0) pr.textContent = 'free';
-    else if (c.pay === 'gem') pr.append(String(c.cost) + ' ', gemMark());
-    else pr.append(String(c.cost) + ' ', coinMark());
+    else if (c.pay === 'gem') pr.append(String(c.cost), gemMark());
+    else pr.append(String(c.cost), coinMark());
     top.append(nm, pr);
 
     // The numbers, straight from the rules.
