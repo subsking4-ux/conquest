@@ -87,14 +87,19 @@ def main():
         check('and costs in gems carry a lozenge',
               page.evaluate("() => document.querySelectorAll('.catalog .pr .gemmark').length") > 0,
               True)
+        # Not the same size, on purpose: a diamond covers about half the box
+        # a disc of equal width does, so at matching widths it reads as the
+        # smaller mark. The gem's box is wider so the two come out level.
         pair = page.evaluate(
             "() => { const c = document.querySelector('.catalog .pr .coin')"
             ".getBoundingClientRect();"
             " const g = document.querySelector('.catalog .pr .gemmark')"
             ".getBoundingClientRect();"
-            " return Math.abs(c.width - g.width) < 0.5"
-            " && Math.abs(c.height - g.height) < 0.5; }")
-        check('the two marks are the same size', pair, True)
+            " return { coin: c.width, gem: g.width }; }")
+        check('the gem is given the wider box of the two',
+              pair['gem'] > pair['coin'], True)
+        check('but not so much wider that it dwarfs the coin',
+              pair['gem'] / pair['coin'] < 1.5, True)
         check('and no mark anywhere is squashed out of shape', page.evaluate(
             "() => [...document.querySelectorAll('.purse')].every(e => {"
             " const r = e.getBoundingClientRect();"

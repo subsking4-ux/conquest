@@ -137,8 +137,19 @@
     box-shadow:inset 0 .5px 0 rgba(255,247,214,.85),
                inset 0 -.5px 0 rgba(88,58,12,.55),
                inset 0 0 0 .5px rgba(120,82,20,.45)}
-  .gemmark{background:linear-gradient(176deg, #cbe8ff 0%, #86bfeb 48%, #4d87bd 100%);
-    clip-path:polygon(50% 1%, 99% 50%, 50% 99%, 1% 50%)}
+  /* A diamond fills about half the box a disc of the same width does, so at
+     matching widths it reads as the smaller mark. It gets a wider box to
+     come out level. The rim is a second diamond laid inside the first: a
+     clip-path cuts an inset shadow off at the silhouette, so the coin's
+     trick does not carry over -- the darker shape beneath shows through as
+     the edge instead. */
+  .gemmark{position:relative;width:.82em;height:.82em;
+    background:linear-gradient(176deg, #8fc8f2 0%, #4f8fc6 46%, #2d6392 100%);
+    clip-path:polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)}
+  .gemmark::after{content:'';position:absolute;inset:1.1px;
+    background:linear-gradient(176deg, #d6eeff 0%, #8ec6ef 48%, #5793c6 100%);
+    clip-path:polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)}
+  .tick em.gemmark{width:11px;height:11px}
   /* Beside the keep the marks stand alone, with no figure to sit against. */
   .tick em.purse{margin-left:0}
   .res i{font-style:normal;opacity:.6;font-size:10px;letter-spacing:0}
