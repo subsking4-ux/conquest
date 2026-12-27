@@ -132,6 +132,10 @@
      the same without each caller remembering to add a space. */
   .purse{display:inline-block;flex:none;width:.66em;height:.66em;margin-left:.26em;
     vertical-align:-.01em;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}
+  /* Sizes and the small nudge beside a figure were set by eye in the tuner,
+     at the 8.5px the cost badge actually uses, rather than reasoned to. */
+  .coin{width:.807em;height:.807em;transform:translate(-.7px,.3px)}
+  .gemmark{transform:translate(-.8px,.7px)}
   .coin{border-radius:50%;
     background:linear-gradient(176deg, #f7d680 0%, #e8bb50 46%, #c4923a 100%);
     box-shadow:inset 0 .5px 0 rgba(255,247,214,.85),
@@ -149,7 +153,7 @@
      The rim is a second diamond laid inside the first: a clip-path cuts an
      inset shadow off at the silhouette, so the coin's trick does not carry
      over -- the darker shape beneath shows through as the edge instead. */
-  .gemmark{position:relative;width:.89em;height:.89em;
+  .gemmark{position:relative;width:.889em;height:.889em;
     background:linear-gradient(176deg, #8fc8f2 0%, #4f8fc6 46%, #2d6392 100%);
     clip-path:polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)}
   .gemmark::after{content:'';position:absolute;inset:1.1px;
@@ -244,7 +248,7 @@
      no figure to sit against, so they drop the gap. Both rules live in this
      block: split across two, they had equal specificity and source order
      quietly decided, which left the gem at the coin's width. */
-  .tick em.purse{width:9px;height:9px;margin-left:0}
+  .tick em.purse{width:11px;height:11px;margin-left:0;transform:none}
   .tick em.gemmark{width:12.1px;height:12.1px}
   .tick .tube{width:54px;height:7px;border-radius:4px;background:rgba(12,9,18,.8);
     box-shadow:0 0 0 1px rgba(255,255,255,.18) inset;overflow:hidden}
