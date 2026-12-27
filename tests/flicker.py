@@ -28,7 +28,7 @@ RUN = """(cfg) => { const G=__game(), I=window.__inner;
     let last=null, flips=0, lastNum=null, jumps=0;
     for (let i=0;i<cfg.frames;i++){
       __pump(1);
-      const s=document.getElementById('r-wheatrate').textContent;
+      const s=document.getElementById('r-wheatrate').textContent + document.getElementById('r-starve').textContent;
       const m=/(a man falls|empty)\\s*(\\d+:\\d\\d)?/.exec(s);
       const kind = m ? m[1] : 'none';
       const num  = m && m[2] ? m[2] : null;

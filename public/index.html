@@ -129,13 +129,17 @@
   /* Gold arrives at a tenth a second and gems at a thirtieth, so a whole
      number alone sits still for ten seconds and then jumps. The sliver is
      the part of the next one that has been earned. */
-  .res > span{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-  .res .tick{flex:0 0 100%;height:2px;border-radius:2px;
+  /* The sliver hangs under its figure out of the flow. In the flow it took a
+     line of its own, so when the wheat line grew a starvation warning the
+     whole bar gained a row and shoved the board down the screen. */
+  .res > span{position:relative;padding-bottom:6px}
+  .res .tick{position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:2px;
     background:rgba(255,255,255,.09);overflow:hidden}
   .res .tick span{display:block;height:100%;width:0;background:currentColor;
     opacity:.5;border-radius:2px}
   .res .w.short{color:var(--ember)} .res .w.short i{opacity:.9}
-  .clock{color:var(--slate);text-align:right;line-height:1.7}
+  .clock{color:var(--slate);text-align:right;line-height:1.7;white-space:nowrap}
+  .starve{color:var(--ember)}
   .clock b{color:var(--cream);font-weight:500}
   .warn{color:var(--ember)}
   .right{display:flex;align-items:center;gap:13px}
@@ -163,7 +167,7 @@
         <span class="tick"><span id="r-wheattick"></span></span></span>
     </div>
     <div class="right">
-      <div class="clock"><span id="phase">wall holds</span> · <b id="timer">2:00</b></div>
+      <div class="clock"><span id="phase">wall holds</span> · <b id="timer">2:00</b><span class="starve" id="r-starve"></span></div>
       <button class="restart" id="quit">quit</button>
       <button class="restart" id="spytoggle">enemy</button>
       <button class="restart" id="pause">pause</button>
@@ -513,7 +517,8 @@
     .ticks{position:static;transform:none;margin:5px 0 0;
       flex-direction:row;justify-content:center;gap:14px}
     .tick .tube{width:44px}
-    .res{gap:12px;width:100%;justify-content:space-between}
+    .res{gap:12px;width:100%;justify-content:space-between;flex-wrap:nowrap}
+    .res > span{white-space:nowrap}
     .clock{order:-1;width:100%;text-align:left}
     .right{width:100%;gap:6px;flex-wrap:wrap}
     .restart{flex:1 1 auto;padding:8px 6px;font-size:9.5px;text-align:center}
@@ -1723,7 +1728,7 @@ function newGame(seed, decks) {
         mirror: false, lerpT: 0, lerpDur: .1, lastApply: 0, away: false,
         hold: false, cd: 0, told: false,
         phase: 'build', t: 0, you: makeSide(), ai: makeSide(),
-        slots: [], knights: [], pops: [], rocks: [], dice: [], deaths: [],
+        slots: [], knights: [], pops: [], halos: [], emits: [], rocks: [], dice: [], deaths: [],
         flyers: [], arrows: [], timers: [], boars: [],
         winner: null, aiClock: 0, colSeq: {},
         starved: { you: 0, foe: 0 }, refreshUsed: false,
@@ -1742,6 +1747,10 @@ function newGame(seed, decks) {
   // opponent it recorded.
   const flavour = AI_DECKS[(useSeed >>> 0) % AI_DECKS.length];
   G.aiWay = flavour.way;
+  // Which muster the machine brought. Held so the end of the match can name
+  // it: the cards were already listed there, but an unnamed list of
+  // thirty-six is not something anyone reads twice.
+  G.foeName = flavour.name;
   G.deckYou = decks ? decks[0] : myDeck();
   G.deckFoe = decks ? decks[1]
             : NET.role !== 'solo' && NET.theirDeck ? NET.theirDeck
@@ -3421,44 +3430,114 @@ const MOTE_TEX = softTex(32, 32, (x, w, h) => {
   g.addColorStop(1, 'rgba(255,230,190,0)');
   x.fillStyle = g; x.fillRect(0, 0, w, h);
 });
-// Mending and quickening each leave a mark rising off the square: a green
-// cross for heal, a violet arrow for energize. Drawn rather than drafted so
-// they stay crisp, and shaped with hard edges to sit with the pixel art.
-const PLUS_TEX = softTex(32, 32, (x, w, h) => {
-  x.fillStyle = 'rgba(170,246,190,.95)';
-  x.fillRect(w * .40, h * .14, w * .20, h * .72);
-  x.fillRect(w * .14, h * .40, w * .72, h * .20);
-  x.fillStyle = 'rgba(232,255,240,.95)';
-  x.fillRect(w * .44, h * .18, w * .12, h * .64);
-  x.fillRect(w * .18, h * .44, w * .64, h * .12);
+// Mending and quickening stand a lit pillar on the square for two seconds:
+// the slot's own outline burning on the ground, and a column of marks
+// drifting up out of it. Green crosses for heal, violet arrows for energize.
+const PLUS_TEX = softTex(48, 48, (x, w, h) => {
+  x.fillStyle = 'rgba(150,245,180,.92)';
+  x.fillRect(w * .40, h * .16, w * .20, h * .68);
+  x.fillRect(w * .16, h * .40, w * .68, h * .20);
+  x.fillStyle = 'rgba(244,255,248,.98)';
+  x.fillRect(w * .45, h * .21, w * .10, h * .58);
+  x.fillRect(w * .21, h * .45, w * .58, h * .10);
 });
-const WARP_TEX = softTex(32, 32, (x, w, h) => {
-  x.fillStyle = 'rgba(199,170,255,.95)';
-  x.beginPath();                                  // a plain up arrow
-  x.moveTo(w * .5, h * .10); x.lineTo(w * .88, h * .52); x.lineTo(w * .62, h * .52);
-  x.lineTo(w * .62, h * .90); x.lineTo(w * .38, h * .90); x.lineTo(w * .38, h * .52);
-  x.lineTo(w * .12, h * .52); x.closePath(); x.fill();
-  x.fillStyle = 'rgba(240,230,255,.9)';
-  x.fillRect(w * .45, h * .30, w * .10, h * .54);
+const WARP_TEX = softTex(48, 48, (x, w, h) => {
+  x.fillStyle = 'rgba(196,160,255,.92)';
+  x.beginPath();
+  x.moveTo(w * .50, h * .12); x.lineTo(w * .86, h * .50); x.lineTo(w * .64, h * .50);
+  x.lineTo(w * .64, h * .88); x.lineTo(w * .36, h * .88); x.lineTo(w * .36, h * .50);
+  x.lineTo(w * .14, h * .50); x.closePath(); x.fill();
+  x.fillStyle = 'rgba(248,242,255,.98)';
+  x.fillRect(w * .45, h * .30, w * .10, h * .52);
 });
+
+// The slot's footprint, burning: a hot rim with the light falling away
+// inwards, so it reads as a pillar standing on the square rather than a
+// panel laid over it.
+const HALO_TEX = softTex(128, 128, (x, w, h) => {
+  const pad = 7;
+  const g = x.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, 'rgba(255,255,255,.00)');
+  x.clearRect(0, 0, w, h);
+  x.fillStyle = 'rgba(255,255,255,.085)';
+  x.fillRect(pad, pad, w - pad * 2, h - pad * 2);
+  for (const [width, alpha] of [[13, .10], [9, .20], [6, .40], [3.2, .85], [1.4, 1]]) {
+    x.strokeStyle = 'rgba(255,255,255,' + alpha + ')';
+    x.lineWidth = width;
+    x.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+  }
+  void g;
+});
+
+const HALO_SEC = 2;                 // how long the pillar stands
 
 // Math.random, never rng(): a replay does not draw, and a draw that spent
 // the seeded stream would pull every later roll out of step.
 function markRise(slot, tex, many) {
   const x0 = LANE_X[slot.lane], z0 = slot.side === 'you' ? YOU_Z : FOE_Z;
   for (let i = 0; i < many; i++) {
-    const s = billboard(tex, .5, .5, false,
+    const big = .3 + Math.random() * .34;
+    const s = billboard(tex, big, big, false,
       { depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
-    s.position.set(x0 + (Math.random() - .5) * 2.7, .12 + Math.random() * .2,
-                   z0 + (Math.random() - .5) * 1.7);
+    s.position.set(x0 + (Math.random() - .5) * LANE_W * .88,
+                   .06 + Math.random() * .3,
+                   z0 + (Math.random() - .5) * ZONE_D * .82);
     scene.add(s);
-    G.pops.push({ s, life: 1000, max: 1000, rise: .0019, base: .5, grow: .12 });
+    const life = 1100 + Math.random() * 700;
+    G.pops.push({ s, life, max: life, rise: .0026 + Math.random() * .0016,
+                  base: big, grow: .06 });
   }
 }
 
-function mendAt(slot)    { firePop(slot, '#9ff0bd'); markRise(slot, PLUS_TEX, 5); }
-function quickenAt(slot) { firePop(slot, '#c5a8ff'); markRise(slot, WARP_TEX, 5); }
-function shiftAt(slot)   { firePop(slot, '#9bdcff'); }
+// A lit footprint that burns down over its two seconds.
+function slotHalo(slot, hex) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(LANE_W, ZONE_D),
+    new THREE.MeshBasicMaterial({ map: HALO_TEX, transparent: true, depthWrite: false,
+      fog: false, blending: THREE.AdditiveBlending }));
+  m.material.color.setHex(hex);
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(LANE_X[slot.lane], .03, slot.side === 'you' ? YOU_Z : FOE_Z);
+  scene.add(m);
+  G.halos.push({ m, life: HALO_SEC * 1000, max: HALO_SEC * 1000 });
+}
+
+function stepHalos(dt) {
+  for (const h of G.halos) {
+    h.life -= dt * 1000;
+    const k = Math.max(0, h.life / h.max);
+    // bright at once, then burning down, with a last flare as it goes
+    h.m.material.opacity = k > .85 ? (1 - k) / .15 : Math.pow(k / .85, .7);
+  }
+  for (const h of G.halos) if (h.life <= 0) { scene.remove(h.m); h.m.material.dispose(); }
+  G.halos = G.halos.filter(h => h.life > 0);
+}
+
+// Marks keep coming for as long as the pillar stands, rather than all
+// arriving in the first instant.
+function markColumn(slot, tex, secs, perSec) {
+  G.emits.push({ slot, tex, left: secs, acc: 0, every: 1 / perSec });
+}
+
+function stepEmits(dt) {
+  for (const e of G.emits) {
+    e.left -= dt; e.acc += dt;
+    let guard = 0;
+    while (e.acc >= e.every && guard++ < 12) { e.acc -= e.every; markRise(e.slot, e.tex, 1); }
+  }
+  G.emits = G.emits.filter(e => e.left > 0);
+}
+
+function mendAt(slot) {
+  slotHalo(slot, 0x7ef0a6);
+  markRise(slot, PLUS_TEX, 10);
+  markColumn(slot, PLUS_TEX, HALO_SEC, 14);
+}
+function quickenAt(slot) {
+  slotHalo(slot, 0xb493ff);
+  markRise(slot, WARP_TEX, 10);
+  markColumn(slot, WARP_TEX, HALO_SEC, 14);
+}
+function shiftAt(slot) { firePop(slot, '#9bdcff'); }
 
 // While a square is quickened it keeps sending arrows up, so you can see
 // which one is running hot without counting the clock. Driven by the state
@@ -4612,6 +4691,17 @@ function nextWheat(side) {
 // arrives does not set the readout flapping again.
 const clockShown = { you: 'empty', foe: 'empty' };
 
+// The rate and the warning are returned apart. Together they made a line
+// long enough to wrap the resource row on a phone, and a row that gains a
+// line pushes the whole board down the screen mid-match -- which looked,
+// reasonably enough, like the screen jumping when you picked up a card.
+function wheatWarn(side) {
+  const seen = foresee(side);
+  const show = clockShown[side];
+  if (show === 'falls') return isFinite(seen.falls) ? 'a man falls ' + fmt(seen.falls) : '';
+  return isFinite(seen.empty) ? 'empty ' + fmt(seen.empty) : '';
+}
+
 function wheatLine(prod, eat, side) {
   const p = Math.round(prod), e = Math.round(eat), net = p - e;
   const line = (net < 0 ? '\u2212' + Math.abs(net) : String(net)) + '/min (' + p + '/' + e + ')';
@@ -4622,12 +4712,12 @@ function wheatLine(prod, eat, side) {
   if (show === 'falls') {
     // nobody left to feed, or the harvest keeps covering every meal
     if (!isFinite(seen.falls)) return line;
-    return line + ' \u00b7 a man falls ' + fmt(seen.falls);
+    return line;
   }
   // A deficit on its own is a number people ignore. What makes it a decision is
   // knowing how long the larder holds out.
   if (!isFinite(seen.empty)) return line;
-  return line + ' \u00b7 empty ' + fmt(seen.empty);
+  return line;
 }
 
 function fmt(sec) {
@@ -4667,7 +4757,12 @@ function endGame(winner) {
       lists.append(d);
     };
     line('yours', G.deckYou, 'mine');
-    line(NET.role === 'solo' ? 'theirs' : (NET.theirName || 'theirs'), G.deckFoe, 'theirs');
+    // Against the machine the muster has a name, and naming it is the point:
+    // the three play differently and you cannot tell which you beat without
+    // being told.
+    line(NET.role !== 'solo' ? (NET.theirName || 'theirs')
+         : G.foeName ? 'theirs \u2014 ' + G.foeName : 'theirs',
+         G.deckFoe, 'theirs');
   }
   // The sheet unrolls to whatever the words need, measured once they are in.
   // The rolled-up state has to be committed to the page before the open one is
@@ -4849,7 +4944,7 @@ function frame(now) {
     g.s.material.opacity = Math.max(0, t) ** 5 * .55;
     g.s.scale.setScalar(.7 + Math.max(0, t) * .7);
   }
-  stepRocks(dt); stepFlyers(dt); stepArrows(dt); stepDeaths(dt); stepDice(dt); stepWarp(dt);
+  stepRocks(dt); stepFlyers(dt); stepArrows(dt); stepDeaths(dt); stepDice(dt); stepWarp(dt); stepHalos(dt); stepEmits(dt);
 
   // HUD
   el('r-gold').textContent = Math.floor(G.you.gold);
@@ -4860,6 +4955,8 @@ function frame(now) {
   el('r-gemrate').textContent  = '+' + gGen.toFixed(0) + '/min';
   el('r-wheatrate').textContent = wheatLine(wProd, wEat, 'you');
   el('r-wheatwrap').classList.toggle('short', wEat > wProd);
+  const warn = wheatWarn('you');
+  el('r-starve').textContent = warn ? '  \u00b7  ' + warn : '';
   const part = v => (100 * (v - Math.floor(v))).toFixed(1) + '%';
   el('r-goldtick').style.width  = part(G.you.gold);
   el('r-gemtick').style.width   = part(G.you.gems);

@@ -56,7 +56,7 @@ with sync_playwright() as pw:
     print("  " + "-"*62)
     for name,cfg in CASES:
         pg.evaluate(SETUP, cfg)
-        line = pg.evaluate("() => document.getElementById('r-wheatrate').textContent")
+        line = pg.evaluate("() => document.getElementById('r-wheatrate').textContent + document.getElementById('r-starve').textContent")
         t0 = pg.evaluate("() => +__game().t.toFixed(2)")
         pred = parse(line)
         actual = pg.evaluate("""() => { const G=__game();

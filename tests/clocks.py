@@ -41,7 +41,7 @@ with sync_playwright() as pw:
     print("  " + "-"*70)
     for name,cfg in CASES:
         pg.evaluate(SETUP, cfg)
-        line = pg.evaluate("() => document.getElementById('r-wheatrate').textContent")
+        line = pg.evaluate("() => document.getElementById('r-wheatrate').textContent + document.getElementById('r-starve').textContent")
         m = re.search(r'empty\s+(\d+):(\d\d)', line)
         if not m: print(f"  {name:30}  (shows the death clock first)"); continue
         pred = int(m.group(1))*60+int(m.group(2))
@@ -55,7 +55,7 @@ with sync_playwright() as pw:
     print("  " + "-"*70)
     WATCH = """() => { const G=__game();
         for (let i=0;i<14000;i++){ __pump(1);
-          const s=document.getElementById('r-wheatrate').textContent;
+          const s=document.getElementById('r-wheatrate').textContent + document.getElementById('r-starve').textContent;
           const m=/a man falls\\s+(\\d+):(\\d\\d)/.exec(s);
           if (m) return { at:+G.t.toFixed(2), pred:(+m[1])*60+(+m[2]) };
           if (G.starved.you>0) return null; }
