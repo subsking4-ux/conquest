@@ -406,6 +406,23 @@
   @keyframes dealt{from{opacity:0;transform:translateY(9px) scale(.95)}
                    to{opacity:1;transform:none}}
   .card.fresh{animation:dealt .22s ease-out backwards}
+  /* a card turned out of the hand by a traitor, struck where it stood */
+  @keyframes betray{0%{opacity:0;transform:scale(.6)}
+                    22%{opacity:1;transform:scale(1.12)}
+                    55%{opacity:1;transform:scale(1)}
+                    100%{opacity:0;transform:scale(1.3) translateY(-10px)}}
+  /* The cross is drawn, not typed. As a ✕ character it depended on a glyph the
+     pixel font does not carry, and fell through to whatever the system had --
+     which on a machine with a thin font set is nothing at all, so the mark was
+     in the page, animating, and invisible. Two bars always draw. */
+  .xmark{position:fixed;z-index:60;pointer-events:none;
+    background:radial-gradient(closest-side,rgba(120,18,12,.5),rgba(120,18,12,0));
+    border-radius:5px;animation:betray .62s ease-out forwards}
+  .xmark::before,.xmark::after{content:'';position:absolute;left:50%;top:50%;
+    width:66%;height:8px;margin:-4px 0 0 -33%;border-radius:2px;background:#ec6354;
+    box-shadow:0 0 9px rgba(236,99,84,.85),0 1px 3px rgba(0,0,0,.85)}
+  .xmark::before{transform:rotate(45deg)}
+  .xmark::after{transform:rotate(-45deg)}
   /* waiting to be told which card the scout sends back */
   .hand.scouting .card{--ring:#c6a45a}
   .hand.scouting .card.sending{filter:brightness(.72) saturate(.6)}
@@ -415,6 +432,9 @@
     font-size:7.5px;letter-spacing:.08em;padding:2px 5px 2px calc(5px + .08em);
     border-radius:999px;background:rgba(16,13,24,.82);color:#9bdcff}
   .hand.held-hand .card{filter:grayscale(.85) brightness(.7);cursor:not-allowed}
+  /* held for the beat the traitor's marks are up: what is drawn is no longer
+     what is in hand, so nothing may be dragged out of it */
+  .hand.sealed{pointer-events:none}
   .card .art{position:relative;aspect-ratio:1;border-radius:6px;overflow:hidden;
     background:radial-gradient(130% 130% at 30% 15%,#413d63,#1f1c31);display:grid;place-items:center}
   .card .art canvas,.card .art img{width:86%;height:86%;object-fit:contain;image-rendering:pixelated}
@@ -422,6 +442,9 @@
   .card .cost{position:absolute;top:4px;right:4px;font-size:8.5px;padding:2px 5px;border-radius:999px;letter-spacing:.07em;padding-left:calc(5px + .07em);
     background:rgba(16,13,24,.82);color:#fff}
   .card .cost.gold{color:var(--gold)} .card .cost.gem{color:var(--gem)} .card .cost.free{color:#9fe8b8}
+  /* two purses in one pill: neither colour can win, so the digits stay neutral
+     and the marks beside them say which is which */
+  .card .cost.both{color:var(--cream);padding-left:4px;padding-right:4px;letter-spacing:.02em}
   .side{width:228px;flex:none;font-size:10px;color:var(--slate);line-height:1.85}
   .side .row em{white-space:nowrap}
   .side .row span{white-space:nowrap}
@@ -526,6 +549,7 @@
   .entry .nm{font-size:14px;color:var(--cream)}
   .entry .pr{font-size:11px}
   .entry .pr.gold{color:var(--gold)} .entry .pr.gem{color:var(--gem)} .entry .pr.free{color:#9fe8b8}
+  .entry .pr.both{color:var(--cream)}
   .entry .nums{font-size:10.5px;color:#8f86ab;letter-spacing:.02em;margin-top:1px}
   .entry .say{font-size:11.5px;color:var(--slate);line-height:1.7;margin-top:3px}
   .bigtitle{font-size:50px;line-height:1;margin:0 0 10px;letter-spacing:.06em;
@@ -906,6 +930,12 @@
        lands. You may refresh the whole hand <b>once</b> a match, so spend it when
        the draw is truly dead. A scout digs without spending that: send one card
        to the bottom of the deck and two come off the top.</p>
+    <p>A traitor does the same to the other hand, and is the one card that opens
+       both purses: a gold and a gem together. Two of their cards desert at
+       random — you are told which, they only see them go — and go to the
+       bottom of their deck, with two more drawn in their place if their deck
+       can pay for it. Nothing is destroyed; it is all only moved behind the
+       rest.</p>
     </section>
   </div>
 
@@ -1024,8 +1054,12 @@ const R = {
   },
   spell: {
     heal:      { cost: 1 }, arrows: { cost: 2 }, landslide: { cost: 2 },
-    tactics:   { cost: 2 }, timewarp: { cost: 2 }, fireball: { cost: 4 }
+    tactics:   { cost: 2 }, timewarp: { cost: 2 }, fireball: { cost: 4 },
+    // The one card that opens both purses: a gem to work the mischief and a
+    // gold to buy the man who does it.
+    traitor:   { gold: 1, gem: 1 }
   },
+  traitorTakes: 2,              // cards the traitor turns out of their hand
   // Ground is mostly free; a barracks is the one plot you pay for, since it
   // upgrades every knight who finishes in it.
   field: { plains: { cost: 0 }, mine: { cost: 0 }, barracks: { cost: 1 } },
@@ -1084,12 +1118,13 @@ const R = {
 const DECK_SIZE = 50;
 // Scaled from the thirty-six it grew up as, holding the same shape: bodies to
 // fields to spells in the proportions that were already playing well.
-// Fifty cards. The two scouts come out of the two commonest cards rather
-// than out of any one of them, so neither the muster nor the harvest takes
-// the whole cost of making room.
-const STANDARD = { farmer: 7, miner: 6, knight: 9, tank: 1, plains: 4, mine: 3, barracks: 3,
+// Fifty cards. The two scouts, and later the two traitors, come out of the
+// two commonest cards rather than out of any one of them, so neither the
+// muster nor the harvest takes the whole cost of making room. The ten lands
+// are never what pays: the cap sits exactly on them.
+const STANDARD = { farmer: 6, miner: 6, knight: 8, tank: 1, plains: 4, mine: 3, barracks: 3,
                    fireball: 3, arrows: 3, heal: 1, landslide: 4, timewarp: 1, tactics: 3,
-                   scout: 2 };
+                   scout: 2, traitor: 2 };
 // Written for when the AI gets decks of its own. It plays the standard muster
 // today; these are here so the shapes are settled when that work starts, and
 // nothing reads them yet.
@@ -1105,19 +1140,20 @@ const AI_DECKS = [
   // Bodies, early, and few spells to buy them with. It keeps barely enough
   // miners to throw the odd volley and spends everything else on men.
   { name: 'warband',
-    cards: { knight: 16, tank: 2, farmer: 9, miner: 3, plains: 5, mine: 1,
-             barracks: 4, arrows: 3, landslide: 1, tactics: 4, heal: 2 },
+    cards: { knight: 15, tank: 2, farmer: 9, miner: 3, plains: 5, mine: 1,
+             barracks: 4, arrows: 3, landslide: 1, tactics: 4, heal: 2, traitor: 1 },
     way: { miners: 2, farmers: 4, stack: 2, hunger: 0, spells: 1.3 } },
 
   // Burns your board instead of out-fighting it: gems first, then fire. Few
   // men, so it lets a square stand thicker than the others would.
   { name: 'pyre',
-    cards: { knight: 10, tank: 2, farmer: 7, miner: 8, plains: 3, mine: 4,
-             barracks: 2, fireball: 4, arrows: 4, landslide: 4, timewarp: 2 },
+    cards: { knight: 9, tank: 2, farmer: 7, miner: 8, plains: 3, mine: 4,
+             barracks: 2, fireball: 4, arrows: 4, landslide: 3, timewarp: 2, traitor: 2 },
     way: { miners: 5, farmers: 4, stack: 3, hunger: 1, spells: 0.7 } }
 ];
 const DECK_ORDER = ['knight','tank','farmer','miner','plains','mine','barracks',
-                    'fireball','arrows','landslide','tactics','heal','timewarp','scout'];
+                    'fireball','arrows','landslide','tactics','heal','timewarp','scout',
+                    'traitor'];
 const deckTotal = c => DECK_ORDER.reduce((t, k) => t + (c[k] || 0), 0);
 // Ground is the quiet way to win: every field laid is production that
 // compounds for the rest of the match, and a deck that is half ground out-
@@ -1174,8 +1210,39 @@ const CARD = {
   tactics:  { kind:'spell', name:'tactics',   pay:'gem', cost:R.spell.tactics.cost, colour:'none', mode:'tactics' },
   // Paid for in gold rather than gems: digging for a card costs you a body,
   // not a spell, which is the trade worth making the player feel.
-  scout:    { kind:'spell', name:'scout',     pay:'gold', cost:R.scoutCost, colour:'none', mode:'scout' }
+  scout:    { kind:'spell', name:'scout',     pay:'gold', cost:R.scoutCost, colour:'none', mode:'scout' },
+  // The only card that opens both purses, so it carries a second price: `cost`
+  // is the gold, as everywhere else, and `gem` the rest. Cast at a hand rather
+  // than at ground, so it answers to no colour and needs no target.
+  traitor:  { kind:'spell', name:'traitor',   pay:'both', cost:R.spell.traitor.gold,
+              gem:R.spell.traitor.gem, colour:'none', mode:'traitor' }
 };
+
+// Most cards open one purse, so every place that wanted a price could branch
+// on `pay` and read `cost`. The traitor opens both, and there were eleven such
+// places: the hand, the catalog, the deck builder, what can be afforded, what
+// is charged, and the machine's own sums. A card costing two things would have
+// been read as costing one in whichever of them was missed, so they all ask
+// here instead.
+const priceOf = c => !c || c.pay === 'free' ? { gold: 0, gems: 0 }
+                   : c.pay === 'both' ? { gold: c.cost, gems: c.gem }
+                   : c.pay === 'gold' ? { gold: c.cost, gems: 0 }
+                   :                    { gold: 0, gems: c.cost };
+const affords = (p, c) => {
+  const q = priceOf(c);
+  return p.gold >= q.gold && p.gems >= q.gems;
+};
+// Both marks, in purse order, for a card that costs two things; one otherwise.
+function priceInto(node, c) {
+  node.textContent = '';
+  if (!c || c.pay === 'free' || (!c.cost && !c.gem)) { node.textContent = 'free'; return; }
+  const q = priceOf(c);
+  if (q.gold) node.append(String(q.gold), coinMark());
+  if (q.gold && q.gems) node.append(' ');
+  if (q.gems) node.append(String(q.gems), gemMark());
+}
+const priceClass = c => !c || c.pay === 'free' || (!c.cost && !c.gem) ? 'free'
+                      : c.pay === 'both' ? 'both' : c.pay === 'gold' ? 'gold' : 'gem';
 
 /* ===================================================================
    PIXEL SPRITES — traced reference art, hard edges, no antialiasing.
@@ -2381,6 +2448,7 @@ function mirrorSnap(s) {
       else if (c[0] === 'fell' || c[0] === 'fold') c[3] = flipZ(c[3]);
       else if (c[0] === 'rock' || c[0] === 'mend'
                || c[0] === 'quick' || c[0] === 'shift') c[1] = otherSide(c[1]);
+      else if (c[0] === 'betr') c[1] = otherSide(c[1]);
       else if (c[0] === 'slash') c[3] = flipZ(c[3]);
       return c;
     })
@@ -2960,8 +3028,16 @@ function castleBlocked(side, code, castleSide) {
 
 function canPlay(side, code, slot) {
   const c = CARD[code], p = purse(side);
-  if (c.pay === 'gold' && p.gold < c.cost) return 'not enough gold';
-  if (c.pay === 'gem'  && p.gems < c.cost) return 'not enough gems';
+  if (!affords(p, c)) {
+    const q = priceOf(c);
+    return p.gold < q.gold && p.gems < q.gems ? 'not enough gold or gems'
+         : p.gold < q.gold ? 'not enough gold' : 'not enough gems';
+  }
+  // The traitor is cast at their hand, not at ground. It needs no target, but
+  // there must be something over there to turn.
+  if (c.mode === 'traitor')
+    return purse(side === 'you' ? 'foe' : 'you').hand.length
+           ? null : 'their hand is empty';
   // A scout is cast on your own hand. It needs no ground, but it does need
   // another card to send back -- there is nothing to dig for otherwise.
   if (c.mode === 'scout')
@@ -3042,8 +3118,9 @@ function playCard(side, code, slot, castleSide, extra) {
   // machine's, the guest's by way of the host, and a test's.
   if (c.mode === 'tactics' && slot && extra && extra.men
       && !extra.men.some(k => tacticTakes(k, slot))) return;
-  if (c.pay === 'gold') p.gold -= c.cost;
-  if (c.pay === 'gem')  p.gems -= c.cost;
+  const paid = priceOf(c);
+  p.gold -= paid.gold;
+  p.gems -= paid.gems;
 
   if (c.kind === 'field') {
     // ground is broken at once but grants nothing until the work finishes, and
@@ -3081,11 +3158,50 @@ function playCard(side, code, slot, castleSide, extra) {
       if (had) { hand.push(p.deck.shift()); turned = 2; }
     }
   }
+  // The traitor works on the other hand. Two cards are turned out at random
+  // and go to the bottom of that deck -- nothing leaves the game here, the
+  // same as a scout's card or a refreshed hand -- and two come off the top to
+  // replace them, so far as the deck can pay for it.
+  let betrayed = null, victim = null;
+  if (c.mode === 'traitor') {
+    victim = side === 'you' ? 'foe' : 'you';
+    const v = purse(victim);
+    // Two distinct places in the hand, drawn with the match's own randomness
+    // so a replay and the far end of a match agree on who deserted.
+    const spots = v.hand.map((_, at) => at), idx = [];
+    for (let n = Math.min(R.traitorTakes, spots.length); n > 0; n--)
+      idx.push(spots.splice(Math.floor(rng() * spots.length), 1)[0]);
+    idx.sort((a, b) => a - b);
+    betrayed = idx.map(at => v.hand[at]);
+    // Said before the splice, while the cards are still in the hand and still
+    // on screen: the ✕ has nothing to cover once they are gone. Only the host
+    // runs this, so it goes out as an event too -- a guest whose hand is the
+    // one being robbed learns of it no other way, since the snapshot would
+    // simply hand them a different five with no account of why.
+    if (betrayed.length) FX.betray(victim, idx, betrayed);
+    // Back to front, or the earlier places stop meaning what they said.
+    for (let k = idx.length - 1; k >= 0; k--) v.hand.splice(idx[k], 1);
+    const had = v.deck.length;
+    for (const gone of betrayed) v.deck.push(gone);
+    // Measured before the deserters hit the bottom, or an empty deck would
+    // hand the very same cards straight back.
+    const take = Math.min(betrayed.length, had);
+    for (let k = 0; k < take; k++) v.hand.push(v.deck.shift());
+    if (victim === 'you') turned = take;
+  }
   // Cosmetic only, and never read by the match: two cards arriving at once
   // in a hand of five is easy to miss, so they are dealt in rather than
   // simply being there. Nothing waits on it -- they can be played at once.
-  if (side === 'you' && turned) freshCards = turned;
-  if (side === 'you') { renderHand(); renderSlots(); }
+  // The traitor's replacements wait a beat longer, so the ✕ over the cards
+  // leaving is read before the ones arriving pull the eye away.
+  if (turned && (side === 'you' || victim === 'you')) {
+    freshCards = turned;
+    freshWait = victim === 'you' ? 120 : 90;
+  }
+  // The victim's hand is already held by the betrayal itself, so it is only
+  // the slots that want redrawing here.
+  if (victim === 'you') renderSlots();
+  else if (side === 'you') { renderHand(); renderSlots(); }
 }
 
 /* ===================================================================
@@ -4397,6 +4513,19 @@ function aiPlay() {
   ];
   for (const [code, slot] of tries)
     if (has(code) && slot && !canPlay('foe', code, slot)) { playCard('foe', code, slot); return true; }
+
+  // The traitor buys nothing on the board, so it comes after everything that
+  // does: we are only here because no square was worth a spell. Even then it
+  // wants a comfortable surplus in both purses, since a gold is a third of a
+  // tank and this puts nothing in the field -- and a hand across the way with
+  // enough in it that two leaving is a real loss.
+  const tp = priceOf(CARD.traitor);
+  if (has('traitor') && G.you.hand.length >= 3
+      && p.gold >= tp.gold + 3 && p.gems >= tp.gems + 3
+      && !canPlay('foe', 'traitor', null)) {
+    playCard('foe', 'traitor', null, null, null);
+    return true;
+  }
   // 5b. a flank: if one of your lanes is thinner than the one its men are in,
   // slide a column across rather than walk into the thick of it
   if (has('tactics') && p.gems >= CARD.tactics.cost && G.phase === 'war') {
@@ -4470,6 +4599,12 @@ const FX = {
   motes:  (x, y, z)         => { note('mote', [x, y, z]);                 moteBurst(x, y, z); },
   fell:   (tex, x, z)       => { note('fell', [TEX_KEY.get(tex) || '', x, z]); fellDeath(tex, x, z); },
   fold:   (tex, x, z)       => { note('fold', [TEX_KEY.get(tex) || '', x, z]); collapseDeath(tex, x, z); },
+  // Which side lost the cards, where they sat in that hand, and what they
+  // were. The places travel because only the hand that lost them can say
+  // where to put the marks, and the names because the other player is owed
+  // the one thing the robbed player gets for free: knowing what went.
+  betray:(side, idx, codes) => { note('betr', [side, idx.join(','), codes.join(',')]);
+                                 betrayalSeen(side, idx.join(','), codes.join(',')); },
   say:    msg               => { note('say',  [msg]);                     toast(msg); },
   slash:  (x, y, z)         => { note('slash', [x, y, z]);                slashAt(x, y, z); },
   rocks:  slot              => { note('rock', [slot.side, slot.lane]);    rockSlide(slot); },
@@ -4494,6 +4629,7 @@ function playEvents(ev) {
     else if (k === 'mend')  mendAt(slotOf(e[1], e[2]));
     else if (k === 'quick') quickenAt(slotOf(e[1], e[2]));
     else if (k === 'shift') shiftAt(slotOf(e[1], e[2]));
+    else if (k === 'betr') betrayalSeen(e[1], e[2], e[3]);
   }
 }
 
@@ -4507,7 +4643,8 @@ const CARD_ICON = {
   farmer:'farmer', miner:'miner', knight:'knight', tank:'tank',
   plains:'plains', mine:'mine', barracks:'barracks',
   fireball:'fireball', arrows:'arrows', landslide:'landslide',
-  heal:'heal', timewarp:'energize', tactics:'tactics', scout:'scout'
+  heal:'heal', timewarp:'energize', tactics:'tactics', scout:'scout',
+  traitor:'traitor'
 };
 function cardArt(code) { return iconImg(CARD_ICON[code] || 'chest'); }
 /* CARDART:BEGIN — the card faces as 32x32 images.
@@ -4527,6 +4664,7 @@ const CARD_FACE = {
   landslide: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADOElEQVR4Xu1WTU8TURR9U2bakA4tFaRJa2LiXlf+GRZlYTfudKVIQKMQRFe6c1MXdMFvcGtcshLZ4Fc1tE3rB2npQJxpO+Y8cqfvvelMhwI7TtKQlpl3zj333DvD2CUuAG/LZTfqsbGoF54Gtm2f5vKLRXlrK9SNc3MAtr8plSSy0uamW2s02crzjUARZxawtLbOD79TKGjf9muenSDHl87xMftnO4E2RxagVjcML5+saPidyB3H8cgXn60NdSGSAPSxddhhD56u+g5ZX17ipAQiB3APIZOaGio6kgDbcbiVMU3i4n1/8eq1J0odv1bH8kj/tNrjCyguLHDmjcfLkgL0nU6FS647MAj2d3s9j1QVT5BLGhOo3NB15nS7jERUqjVf+CgjIvQonGKo7haLkmia81w2y7Y/7rDZKxleveN0oxztdwAHoue//x6wh/fveanGdwC9VNM+m8kwM5lk795/YIlEnPV6fcl+wkw6xXLZOVaYn/eK8IWQyEGkjg4FSZwGTdM4eceyGNM0brvYexVYTCJ8AhA4JF4NHSUaYRJ7OTM9za9tdwYjFwSccdA+lDZj4BiKJBDV7/clUZQLVA9YR0eBxAQ403ddKZxeCMWg/aw3uM2iCHUEgbhheIdj6VCPd/a+jBRD4AIoeIBhGCxtJqXFAXFINkgomEDKNCWi27duslqjwYUELR4VvAUIngiMkj4x4fUKE4AHDfoHkFti34kcrUhPmfz+MFDAdSwRdYOhUvSc0ixWLYKvaMviOUDlIK82f7H83FWfi77KYyfxixE5LMb2QqWwD2EB1FEUHzYAjSCRYwyRIbiQiA8yooJCHcMcw+JKtc7MyUl241pOupaEUFbwF/cggPjAgXqzyUnpuQ/n4GLYNqRz9e/7VX4jggPVsFCEOAmwHKRYu4BIri6fqCHUbftkZ2NJ4EMHwb7VR4veyoT1RI5+Y6NBMCoP23yjMPJpSCEVyXc/f2WGoQfu/KhAkaECiBw9v57P88pBLubirAh9I8KEgBz7Hv3eq/w4V3I4ECgAPSdyjNr2p93Qt9txgPAHvpDQnqclg7BqIyKjvDJ6wErB/5AbjDrCC2DtX+I/OqcjMge6klYAAAAASUVORK5CYII=',
   heal: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAEBElEQVR4XrWXW0hUQRjHv7N5Ta3ES3mjKNLQIhGLRAQFCRF8iaIHCYMgqF6CInyToCCpp6DLi9AFH8LqRehBFA2JokIMUUooNHU13cVbpq7pif+03+6cc2b2rEE/WHTPmfn+33yXmVmiKHk53GNGOVSM3cz4qFEZ/XbvrMWxzYobUasHYSdO5FcaEE9L/0l+XzLtvfTIkN9FazfqgTIsLMNORCvMeDY7wS6+/fRzIYpIzD87adpT4oaYfLz2qrk0+oXitm6j7g+tjlUgtHLIGRYHEOfnckowz+5E1ZF6M/BrgZJ2F5AH4uOp+2i+5jzFZmSJl/YJKiOyOLB/Bzpx6EAPup61mUny7Mql1PpK6nh1x4BnOlBoundyBCKNg33oQA+6ogY2psbdUuUIuywoo4qEDugKB3Jnv9JSVx81nLplzswuK9OgEmEn+K+bONIL+wB6INQFsXlpNHC0jHJydopCVNWCvBFBDMUGcfxlcd1GlJ9dbcJuRmoildx+Haoz1zYsL6oz8eFOkCOBXNv7H4WHD0QgirnaHBBRjP0lKrSib9HsLkkxYGC2uJaGWi8YSZcLlIZ0BZfe3U593k4jpuqBWU5kvhlsF07NtbZQvCTqGgFUKkC3qNAdOjwe8znvKiwOoA7QmyiQg1faHSt2CyeDyCGSMlj9Sv8QmUVlQocJObA25qf1PbmUUFxIq60tltZESmBQtRL7ZoPiRaFlJaWLeSwUmFqg390vKKWuwuKYhz3FgI3eTxbvmOXAutg8YBg7pzKWNh63NRqYx6DnYzOz/6ZzzC/00P4eGEa+zK428RJRSG68RsbgW4cO9u6R/n5tKpCiiYkfYpy8egB7iQ/vCvsAemIXxhdEISc7MyTITsiUvpsz4eye4mIhoAKHWVl5NS3faBJRY7ByiKsI9TVCO+Gdpvj6c+SpOKyN8sdjOwyMhffyyYnCg3N2cTtIM2pssP+J0A4XYbDNuBZ0ILQoMDuoD19VnXYegDjsy4QcwGqQBuTGzQmAXPN2jdyjQw69d9YNw+Kwz6u3RAAgx6X7CyM60VuSYqDCcWbIIPd4rgqBTtzhAIAReKiLBFe3/eb0L+JKB5hITui2X/tzeeVyl8k4DiOZtWkvxRGJmkhQxTYCW0bGaSVYcLDTEax6O66HEQOD/4OIEQB8XVtsHxfnRCAvjZopXdyevo8MiDHYmBoKy83mPrTnKG2M+UOrd7vuaS+Z2FjQ2yogyHsBig/OYNzkko9wvVeBNh32djr0tBGA+NOL4WMTPzzCjJDf56PrPQdCj5oqPwfHhK8buC3xT7eam+oURlUDbATAKD4q5HeyuNV5KxFr4Mx9vzR6Nfj/qiUFDKJhTUF4PEBEh71Ot/8AMfd3T3UBty0AAAAASUVORK5CYII=',
   scout: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABj0lEQVR4XmNgGAUjHTDSKwCsNIT+w+w6duMd3F4mejgAZPmmC2+xWsVCKwcg+3jTgiyc1tDEASDLewosGNQMjOAWr7r2kbYhAPMxPt9iA1RJAzAf4wK3LpyjfhRgj+MTKBaBLN537B5YTMgMuxvISgPY4hgZIFtMCBDtAFLiGOZrZLAkSon8NEBMHM+YtgarBU5WSgzbTr0CFz4wjKwQZwiQGsfoAGQpCMAsxxUVWB1AaRwTshQZYM2G6IUIOsAWxzAfgwByWU8IoIRAS5zGf2SDYABfqgbFccmEE3BLRSxaCNmJAvDmAnwWExvHhADOkhCUqrEFNXLCsvEoIGQ+QYDVAdSMY0KAYF2Ano9FLFpwZilyAFbD0BMjeqpGLiOQASmpHwawOgBkASHDKkL04E2sO88+MKw59oiskMEaBYQspyYgmAawAZDvQb4GARCtIiXAEGIlBw8RUgDJDoBZjhzkHWsuMZLrCJIcgM1yGCDXEUQ7AJ/llDiCaAfQChDlAGJ8T0kokA1ADiM39cMAAI+U8FK0Uk1UAAAAAElFTkSuQmCC',
+  traitor: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAC4klEQVR4Xu1WMWgUQRT9WcSIWIhF0BzGeIqlAYugjcHCRouoIFgIWmiXgIg26WxsFBGS0kLBziKmMI1YJE0khRDBJugRlYuSQiKIGItbeT/7Jn9mx3WFXQLig+Pu9mbmvf//+39O5F9E7+7+dNPiAnn65kRaVkRSl9LWvW2blwlmoUwmassAsLbwSdov9hdmolYB3ed7/1jhWgWUQe0C5m+edjrgjbA7KhcAAtR97OqQI77UvLz+/GNT8LIiKhegONQlZ3bukJXRo9Lf96WwElvK1OlvMT98KrcFWVl7spx7XmkGkNrJIyNKwsiXPuxypN0De/QFsAyVCbDkQM/onEeOsugrA31RiYCQfPDOM1kZPyaDU9PydPXbRtoXUx1OICfUAzhg+fOSk1d0kdh1vwPIQ8TqD3SBDBdH8/oPtweGoZsBmAo1RT3Pvppw6yAmF/3UtLq/Z/ylIGILRE+AD/tdF0AEDUJyqMY4Hbj4QL7OnlMRkzLi0vpIHqY2nSSnaHxXBEIs1APezM7MouRw7GLqhGlUItrjgCUnuKYMOaACvPpkalWUcS1cjd/cwRkoxj6nCA/mLAtvEKFGNhuNfW9FOolI0tE97fcH9V17fHWrT5BB9xi0nx9w33A2gmX9NQMwAg3IBVjU2NtScnU9RHSS3OEEogcx93A93hGUmg8tmHkq5wGCpUDtcWkQEEEhsXaC65VUxK0N25UdEO73el87IfgToVFlgCi25P3X6yW4dvin+x21D9crsgEE2PQDngdYAguIsrCtRmA+0IQQyVTbjMbIATeKkTKob9747hFyNmAOINWxmw7A87Gh4/r51sQFfUdA2I/0h+cSG7dDBh3DSUdad7fLwuMr0fscLcmaggTCkAVv7ovI7ZlZPZXdFBvjOQEARaDtGDGvV5A3Tr5zpqNYRMq/XxQCAUXkQFSAFREF29Pc65wVCs4O0xnxgwoEeIcHiKXS3qC8pMrcnP/xC1jekg/Z/XDfAAAAAElFTkSuQmCC',
   tactics: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA90lEQVR4XmNgoBMQ4Zf5j80qJnrYD7K8+qYDVkfQ3AEwy3EBRpgEriCiFIB8vn/3VYZjOa8Z3nx8ArcPBlhADJDlbobMYLE0X31K7QSDWZsvgmmQ5fgAzaMABHD5HgTAIYAMTl17QZUQIBbQPATw+R4EMBLhhRMzGCQVTYj1AFbw/P4ZhqwztQSDHwTgIYAthVIKCPkexQEDBTASITI4sHEmSe5y8E+HqyfG91hzATJANpBWgOa5gBCgWRQQC/A6YDQKKMkFxILRKBjNBQNeEA0eB9CiUUqMmeAGCS0bpbvO/8Xb1hjwKBj+jVJCgOY9I1q0NYcXAABUUGIWKUHOFAAAAABJRU5ErkJggg==',
   energize: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACF0lEQVR4Xr2WsUoDQRCGT7G3EVJo3iB2msq8gCkS0CqdB3kBS0EQ7H0AhbMXhaQ4H8DYGO3MG6hFwMYniMzqf8zt7e7M5tAPwuX2lv3/nZmduySx2FjfWjzdLBZ0tZ/9ORA/GTz8m4lV7IrE86u3ZDyamCG60r0UCem5RGFgGWC6jokVEsZCPrrDZvL59W7muiLW63ecczQUi2IXFHak4DIfmP8hcaAxQRr2WkUK7AfANx6LL11ryy5E0K45FL3usFnZJS9we050EVJEqCboB+jEYExKl326og24aqJOukop+N1d0QHr5p+fLl+6KjVQV5TDN+Q7XdFFSODI8jrAuL0Bunc1KsyLMoCFOt2e9/BM8rFJoTaSpe4WgsS5cJqmlelZlhVjk3xcMsGjwM2pDHBxW3h/bzO5f/wohKfT52Q2ezX3tgkXogGXOIn6OLsYmUdaE8E+oBE/TM9LXs6O++a+1do2V0qbqwiBqhEh7K6dU5htYEKD14BddKGwu2i3d4vhUBTECLiqXYIXpYRoIJYYcUJlAOG3Cw40GjvmL8TRDzTRUxnAwrfZaSUg8/mLGYMJAsK8MflQGZC4vvs5CUcH/ha9tAFpF4gOmYCRGIKdEEcRTcU+36GCC70XOKoUoK2izboKjiNFjRP1LkAkeJOxscWlF5JogLC7Iocq3rdjSZxQGZBMuNCIRxmACboKX0RmrvaL6Bu6eFiRRWlocwAAAABJRU5ErkJggg==',
   chest: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACn0lEQVR4Xu2VTWgTQRTH/ykhDSFLtrGGCpu6aFgPag8eFEQU0YuoiCfx0Ls38VAUPAuC9OxV8NSLRSx48QNFBSt4U6RUKU3AEjVubVhiCV15b3cms9PdplaDHvKDhJ19M+973gJ9+vxjUmT/5t0Zf+HWjXWuFM5dgDk2xu+bzx/h27Onie6uZHLYf/kKy/1sDqmWB13ntmPHWW4cPIxr42fYdlrVuMPIRAx4mjldrlIu5Nlwkr5GsxXr/EDs279EumB21RTJgO5lFkBpmP6BJpAYBVGECyvcG5DFm1odg6m1DZ2IOCAo5gOjq2Y0AvE+jrho1ZIllSDiwEYGtgI51V52u2dgu1XE59Ta+hK40cNJUYgS6FS1ErTNEm8he4KeNuFmkCX46Q/IhhGl0K+hWiJKr7d7LzJvX7KdnvVA/Wvn/qpGvBPnseuAg6WP72Sg6l4aRJvuAUHcNVQRDTV4aQKYfYWlx9MYmbiKT/dmeEru1HKu90Ds7aGX5LkYkxHUa2g78MImymgTj2SFUCagqajrNJwKi7/UGnIfO0Dpyh89KV/SWh2rtDZKwzSVeI8f7nxfb2IE4FKw0lbQNeKs0Cn0iXO0FvAHgbg+eceff/FaCipHDvFz23WxfH+Kn8tWcI0o7ZQ1oVj/UHHktsN7SWe6Ogf74jg/E1PTt6VdeQs4whA6YJRO82qFfpkcjFWPIyZ+PJlF2q3L/fO17xiSqwChr2INYaGqCRX+nzlAdSNvCfJY1FFEQlkQ1B4+iIREaVTl1JD6pzk/OgqgU2KZ7eTkdKD09wrpQHNxkWtJ6F6JHvgTSH8csRlol4MOVlFT3I1Ctw0KEQfsfXukSPXYOnX2N1QCadPsnLcdWNqQinVAnQG9ojH3oVeq+/TZOr8AKk3oEuZCiFcAAAAASUVORK5CYII='
@@ -4548,16 +4686,75 @@ let handSig = null;
 function updateAfford() {
   for (const card of document.querySelectorAll('#hand .card')) {
     const c = CARD[card.dataset.code];
-    const ok = c.pay === 'free' || (c.pay === 'gold' ? G.you.gold >= c.cost : G.you.gems >= c.cost);
+    const ok = affords(G.you, c);
     card.classList.toggle('cant', !ok);
   }
 }
-let freshCards = 0;
+let freshCards = 0, freshWait = 90, handHeldUntil = 0;
+
+// Where the named places in the hand are sitting on screen right now. Read
+// before the cards are spliced out, since a rect cannot be taken from a card
+// that has already gone.
+function handRects(idx) {
+  const cards = el('hand').children;
+  return idx.map(at => cards[at] && cards[at].getBoundingClientRect())
+            .filter(Boolean).map(r => ({ x: r.left, y: r.top, w: r.width, h: r.height }));
+}
+
+// A ✕ struck over each card as it deserts. It sits in its own layer over the
+// page rather than inside the hand, so the hand can re-render underneath it
+// without the mark moving or being wiped out mid-animation.
+function stampBetrayed(marks) {
+  // Each mark clears itself when its animation ends, but that is the only
+  // thing keeping them from piling up -- and a page that is not compositing
+  // never fires it. Two betrayals cannot usefully overlap anyway, so the
+  // previous set goes before the next is laid down.
+  for (const old of document.querySelectorAll('.xmark')) old.remove();
+  for (const m of marks) {
+    const x = document.createElement('div');
+    x.className = 'xmark';
+    x.style.left = m.x + 'px'; x.style.top = m.y + 'px';
+    x.style.width = m.w + 'px'; x.style.height = m.h + 'px';
+    x.addEventListener('animationend', () => x.remove());
+    document.body.append(x);
+  }
+}
+
+// What a betrayal looks like, run the same way at both ends: on the machine
+// that worked it out, and on the far one when the event lands. The side is
+// whoever lost the cards, as this machine numbers sides, so each end reads
+// the same event differently and correctly -- the robbed player gets the
+// marks over their own hand, the other gets the names.
+function betrayalSeen(side, places, codes) {
+  const gone = String(codes || '').split(',').filter(Boolean);
+  if (!gone.length) return;
+  if (side !== 'you') {
+    toast('the traitor took their '
+          + gone.map(x => (CARD[x] ? CARD[x].name : x)).join(' and '));
+    return;
+  }
+  const idx = String(places || '').split(',').filter(x => x !== '').map(Number);
+  stampBetrayed(handRects(idx));
+  // The hand is held exactly as it is until the marks have had their moment,
+  // so what the ✕ strikes is what is leaving.
+  handHeldUntil = animT + 330;
+  el('hand').classList.add('sealed');
+  toast(gone.length > 1 ? 'two cards deserted' : 'a card deserted');
+}
+
 function renderHand() {
+  // While the traitor's marks are on screen the hand is held exactly as it
+  // was, so the ✕ strikes the cards that are leaving instead of the ones that
+  // replaced them -- which read, fairly enough, as the new cards being
+  // destroyed. The match has already moved on underneath: this is only the
+  // view waiting a beat, and the hand is sealed meanwhile so nothing can be
+  // dragged out of a picture that is no longer true.
+  if (animT < handHeldUntil) { updateAfford(); return; }
   const sig = G.you.hand.join(',');
   if (sig === handSig || drag) { updateAfford(); return; }
   handSig = sig;
   const fresh = freshCards; freshCards = 0;
+  const wait = freshWait; freshWait = 90;
   const firstFresh = G.you.hand.length - fresh;
   const hand = el('hand'); hand.innerHTML = '';
   let at = -1;
@@ -4568,23 +4765,19 @@ function renderHand() {
     card.className = 'card'; card.dataset.code = code;
     if (fresh && at >= firstFresh) {
       card.classList.add('fresh');
-      card.style.animationDelay = (90 + (at - firstFresh) * 110) + 'ms';
+      card.style.animationDelay = (wait + (at - firstFresh) * 110) + 'ms';
     }
     card.style.setProperty('--glow', GLOW[c.kind]);
     // gold frames every card; a red or green spell carries its colour just
     // inside that, so you can read what a card is allowed to touch at a glance
     card.style.setProperty('--ring', RING[c.colour] || 'transparent');
-    const affordable = c.pay === 'free' ||
-      (c.pay === 'gold' ? G.you.gold >= c.cost : G.you.gems >= c.cost);
+    const affordable = affords(G.you, c);
     if (!affordable) card.classList.add('cant');
     const art = document.createElement('div'); art.className = 'art';
     art.append(cardArt(code));
     const cost = document.createElement('div');
-    cost.className = 'cost ' + (c.pay === 'free' ? 'free' : c.pay === 'gold' ? 'gold' : 'gem');
-    cost.textContent = '';
-    if (c.pay === 'free') cost.textContent = 'free';
-    else if (c.pay === 'gold') { cost.append(String(c.cost), coinMark()); }
-    else cost.append(String(c.cost), gemMark());
+    cost.className = 'cost ' + priceClass(c);
+    priceInto(cost, c);
     const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = c.name;
     card.append(art, cost, nm);
     wireDrag(card, code);
@@ -5319,6 +5512,11 @@ function frame(now) {
   el('deckcount').textContent = G.you.deck.length;
   refreshBtn.disabled = G.refreshUsed || G.phase === 'over';
   refreshBtn.textContent = G.refreshUsed ? 'refresh used' : 'refresh hand';
+  if (handHeldUntil && animT >= handHeldUntil) {
+    handHeldUntil = 0; handSig = null;
+    el('hand').classList.remove('sealed');
+    renderHand(); renderSlots();
+  }
   if (Math.floor(animT / 400) !== frame._hud) { frame._hud = Math.floor(animT / 400); renderHand(); renderSlots(); }
 
   grainClock += dt * 1000;
@@ -5455,10 +5653,7 @@ function renderDraft() {
     const r = document.createElement('div'); r.className = 'deck-row';
     const name = document.createElement('span'); name.textContent = c ? c.name : code;
     const pay = document.createElement('em');
-    pay.textContent = '';
-    if (c && c.pay === 'gold') pay.append(String(c.cost), coinMark());
-    else if (c && c.pay === 'free') pay.textContent = 'free';
-    else if (c) pay.append(String(c.cost), gemMark());
+    priceInto(pay, c);
     const less = document.createElement('button'); less.textContent = '\u2212';
     const num = document.createElement('b'); num.textContent = String(draft[code] || 0);
     const more = document.createElement('button'); more.textContent = '+';
@@ -5617,10 +5812,11 @@ const CARD_SAY = {
   barracks: 'The one plot you pay for: fighters may stand here, and a knight who finishes his training in it comes out a general.',
   fireball: 'Kills workers outright. A knight almost never walks out; heavier armour has an even chance of surviving it, badly hurt.',
   arrows:   'A wide, shallow volley — it wounds a whole square rather than killing anything. Armour mostly shrugs it off.',
-  landslide:'Strips a square back to bare ground and buries the building on it. A quarter of the labourers beneath are killed; armoured men take a graze.',
+  landslide:'Strips a square back to bare ground and buries the building on it. Half the labourers beneath are buried outright and the rest are hurt; armoured men take two, which a knight lives through.',
   heal:     'Mends your own, wherever they are standing — cast it on their square and it picks out your raiders and ignores the defenders. On your keep it repairs the wall.',
   timewarp: 'Doubles what a square produces for a minute.',
-  tactics:  'Picks up your men inside a circle and sends them one lane across, to defend your own square or to flank theirs.'
+  tactics:  'Sends the one man you drop it on a lane across, to defend your own square or to flank theirs. Press the card twice before dragging it to take everyone in the circle instead.',
+  traitor:  'Turns two cards out of their hand at random and sends them to the bottom of their deck, and they draw two more in their place. You are told what deserted; they only see it go.'
 };
 
 // ---- what a card actually does, in sentences ------------------------------
@@ -5654,8 +5850,12 @@ function hurtWords(rank, row) {
 
 function plainly(code) {
   const c = CARD[code], out = [];
-  out.push(c.cost === 0 ? 'Costs nothing.'
-         : 'Costs ' + c.cost + (c.pay === 'gem' ? (c.cost === 1 ? ' gem.' : ' gems.') : ' gold.'));
+  const q = priceOf(c);
+  const coins = n => n + (n === 1 ? ' gold' : ' gold');
+  const stones = n => n + (n === 1 ? ' gem' : ' gems');
+  out.push(!q.gold && !q.gems ? 'Costs nothing.'
+         : q.gold && q.gems ? 'Costs ' + coins(q.gold) + ' and ' + stones(q.gems) + '.'
+         : q.gold ? 'Costs ' + coins(q.gold) + '.' : 'Costs ' + stones(q.gems) + '.');
 
   if (c.kind === 'creature') {
     const u = R.unit[code];
@@ -5703,6 +5903,13 @@ function plainly(code) {
       out.push('Two cards are drawn, one for the scout and one for the card sent back.');
       out.push('Needs a second card in hand to send; a scout alone cannot be cast.');
     }
+    if (code === 'traitor') {
+      out.push('Cast at their hand, with no target on the field.');
+      out.push(R.traitorTakes + ' cards are taken at random, not chosen.');
+      out.push('They go to the bottom of their deck, not out of the game.');
+      out.push('They draw ' + R.traitorTakes + ' back, so far as their deck can pay for it.');
+      out.push('You are told what was taken.');
+    }
     const table = R.saves[code];
     if (table) {
       out.push(hurtWords('A worker', table.worker));
@@ -5748,11 +5955,8 @@ function renderCatalog() {
     const top = document.createElement('div'); top.className = 'top';
     const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = c.name;
     const pr = document.createElement('span');
-    pr.className = 'pr ' + (c.cost === 0 ? 'free' : c.pay === 'gem' ? 'gem' : 'gold');
-    pr.textContent = '';
-    if (c.cost === 0) pr.textContent = 'free';
-    else if (c.pay === 'gem') pr.append(String(c.cost), gemMark());
-    else pr.append(String(c.cost), coinMark());
+    pr.className = 'pr ' + priceClass(c);
+    priceInto(pr, c);
     top.append(nm, pr);
 
     // The numbers, straight from the rules.
@@ -6228,6 +6432,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   attachVisual, placeVisual, dropVisual, plainly, renderCatalog, FX, stepWarp,
   tacticPick, tacticPickOne, armArea, LANE_X, PICK_ONE_R, tacticTakes,
   playCard, canPlay, CARD_SAY, aiPlay, CARD_FACE, CARD_ICON, DECK_SIZE,
+  priceOf, affords,
   landTotal, deckLegal, LAND_CAP, AI_DECKS,
   get tacticArea() { return tacticArea; },
   get tactic() { return tactic; },

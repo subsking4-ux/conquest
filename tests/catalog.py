@@ -49,10 +49,14 @@ with sync_playwright() as pw:
     }))""")
     want = p.evaluate("""() => __inner.DECK_ORDER.map(c => {
         const k = __inner.CARD[c];
+        // both purses are drawn marks now, not characters, so the text
+        // beside them is the figures alone -- two of them for the one card
+        // that is paid for out of both.
+        const q = __inner.priceOf(k);
         return { name: k.name,
-                 // both purses are drawn marks now, not characters, so the
-                 // text beside them is the figure alone
-                 price: k.cost === 0 ? 'free' : String(k.cost) };
+                 price: !q.gold && !q.gems ? 'free'
+                      : q.gold && q.gems ? q.gold + ' ' + q.gems
+                      : String(q.gold || q.gems) };
     })""")
 
     check("every card is listed", len(seen), len(want))
@@ -94,7 +98,20 @@ with sync_playwright() as pw:
     check("the guide uses the width", look['width'] >= 900, True)
     check("the prose is in two columns", look['proseColumns'], 2)
     check("the cards are two abreast", look['rows'] <= (look['n'] + 1) // 2, True)
-    check("so there is far less to scroll", look['scroll'] < 1600, True)
+    # The claim is that the wide layout packs the guide into far less scroll
+    # than the narrow one, not that it fits inside some particular number of
+    # pixels: a fixed ceiling fails the day a card is added, which says
+    # nothing about the layout. Measured against the phone, it holds however
+    # many cards there are.
+    narrow = b.new_context(viewport={'width': 420, 'height': 860}).new_page()
+    narrow.goto('http://127.0.0.1:8989/')
+    narrow.wait_for_function("() => window.__inner", timeout=30000)
+    narrow.wait_for_timeout(1200)
+    narrow.click('#home-guide')
+    narrow.wait_for_timeout(2500)
+    tall = narrow.evaluate("() => document.querySelector('.guide').scrollHeight")
+    check("so there is far less to scroll", look['scroll'] < tall * 0.62, True)
+    print(f"   (wide {look['scroll']}px against the phone's {tall}px)")
     b.close()
 
 print(f"\n{ok} passed, {fail} failed")

@@ -64,7 +64,8 @@ def main():
             " warpMult: __inner.R.warpMult, warpSec: __inner.R.warpSec,"
             " slideWorker: __inner.R.saves.landslide.worker.odds,"
             " slideArmour: __inner.R.saves.landslide.knight.better,"
-            " energize: __inner.CARD.timewarp.name })")
+            " energize: __inner.CARD.timewarp.name,"
+            " takes: __inner.R.traitorTakes })")
 
         def says(what, text):
             check(what, text in prose, True)
@@ -122,6 +123,17 @@ def main():
         says('and the prose says twice', 'twice')
         check('energize runs a minute', rules['warpSec'], 60)
         says('and the prose says a minute', 'for a minute')
+
+        # the traitor, and the dual price no other card has
+        says('the traitor', 'traitor')
+        check('it is the only card paid from both purses', page.evaluate(
+            "() => __inner.DECK_ORDER.filter(k => { const q = __inner.priceOf(__inner.CARD[k]);"
+            " return q.gold && q.gems; })"), ['traitor'])
+        says('and the prose says both purses', 'both purses')
+        check('it takes two', rules['takes'], 2)
+        says('and the prose says two desert', 'two of their cards desert')
+        says('that the pick is random', 'at random')
+        says('that nothing is destroyed', 'nothing is destroyed')
 
         check('no errors', broke, [])
         b.close()
