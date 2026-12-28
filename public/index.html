@@ -293,6 +293,7 @@
   .sheet-in h2{font-family:'Citadel',Georgia,serif;font-size:31px;line-height:1.1;
     margin:0 0 12px;color:#8e2420;text-shadow:0 1px 0 rgba(255,255,255,.4)}
   .scroll.win .sheet-in h2{color:#2f5a30}
+  .scroll.drawn .sheet-in h2{color:#6a4722}
   .sheet-in p{font-family:'Citadel',Georgia,serif;font-size:15px;line-height:1.75;
     color:#6a4722;margin:0 0 18px}
   .sheet-in p b{color:#3f2a12;font-weight:400}
@@ -968,6 +969,7 @@ const R = {
   goldPerSec: 1 / 10,          // 1 gold per 10s = 6/min
   castleGemsPerMin: 2,         // passive trickle from your keep
   wallSec: 120,                // wall drops at 2:00
+  matchSec: 300,               // and the horns sound at 5:00, whatever stands
   capacity: 3,                 // creatures per slot; fields don't count
   scoutCost: 1,                // a scout is paid for out of the body purse
   handSize: 5,
@@ -4968,7 +4970,9 @@ function endGame(winner) {
   G.phase = 'over'; G.winner = winner;
   // Each side reports its own result, so both ends of a match count it. A
   // match quit part way through never reaches here and is not counted.
-  if (me) {
+  // A draw is neither a win nor a loss, and the ledger has no third column
+  // for it, so it goes unrecorded rather than counted as something it is not.
+  if (me && winner !== 'draw') {
     api('/result', 'POST', { won: winner === 'you', pvp: NET.role !== 'solo',
                              foe: NET.role === 'solo' ? (G.foeName || '') : '' })
       .then(out => { if (out && out.record) {
@@ -4979,12 +4983,28 @@ function endGame(winner) {
   }
   const card = el('scroll');
   card.classList.toggle('win', winner === 'you');
-  card.classList.toggle('lose', winner !== 'you');
-  el('over-h').textContent = winner === 'you' ? 'castle taken' : 'your castle falls';
-  const standing = winner === 'you' ? Math.ceil(G.you.castle) : Math.ceil(G.ai.castle);
-  el('over-p').innerHTML = (winner === 'you' ? 'you broke through in ' : 'they broke through in ')
-    + `<b>${fmt(G.t)}</b><br>` + (winner === 'you' ? 'your keep held at ' : 'their keep held at ')
-    + `<b>${standing}/${R.castleHP}</b>`;
+  card.classList.toggle('lose', winner !== 'you' && winner !== 'draw');
+  card.classList.toggle('drawn', winner === 'draw');
+  // Whether the horns sounded or a keep fell. Taken from the clock rather
+  // than sent, so a guest reading the end out of a snapshot works it out
+  // the same way and needs nothing added to the wire.
+  const onTime = G.t >= R.matchSec - 0.5;
+  const mine = Math.ceil(G.you.castle), theirs = Math.ceil(G.ai.castle);
+  el('over-h').textContent = winner === 'draw' ? 'the horns sound'
+    : onTime ? (winner === 'you' ? 'you hold the field' : 'they hold the field')
+    : winner === 'you' ? 'castle taken' : 'your castle falls';
+  if (winner === 'draw') {
+    el('over-p').innerHTML = 'five minutes, and neither keep fell<br>'
+      + `both stood at <b>${mine}/${R.castleHP}</b>`;
+  } else if (onTime) {
+    el('over-p').innerHTML = 'five minutes, and neither keep fell<br>'
+      + `yours stood at <b>${mine}/${R.castleHP}</b>, theirs at <b>${theirs}/${R.castleHP}</b>`;
+  } else {
+    const standing = winner === 'you' ? mine : theirs;
+    el('over-p').innerHTML = (winner === 'you' ? 'you broke through in ' : 'they broke through in ')
+      + `<b>${fmt(G.t)}</b><br>` + (winner === 'you' ? 'your keep held at ' : 'their keep held at ')
+      + `<b>${standing}/${R.castleHP}</b>`;
+  }
   // What each side brought, now that it is no longer the same thirty-six.
   // Shown only at the end: during a match you still work it out from what
   // they play.
@@ -5077,6 +5097,13 @@ function simStep(dt) {
   aiTick(dt);
   if (G.phase === 'build' && G.t >= R.wallSec) dropWall();
   if (G.phase === 'war') combatTick(dt);
+  // A match cannot run for ever. At five minutes it is decided on what is
+  // still standing, which makes the last of the three minutes a race to do
+  // damage rather than a siege nobody can finish.
+  if (G.phase === 'war' && G.t >= R.matchSec) {
+    const mine = G.you.castle, theirs = G.ai.castle;
+    endGame(mine > theirs ? 'you' : theirs > mine ? 'foe' : 'draw');
+  }
   // where the bodies in a slot stand: a survivor holds for the verdict, then
   // closes the line up. This decides who a spell and a boar can reach, so it
   // belongs to the match and not to the drawing.
@@ -5205,7 +5232,9 @@ function frame(now) {
   el('r-gemtick').style.width   = part(G.you.gems);
   el('r-wheattick').style.width = part(Math.max(0, G.you.wheat));
   el('phase').textContent = G.phase === 'build' ? 'wall holds' : G.phase === 'war' ? 'the wall is down' : 'over';
-  el('timer').textContent = G.phase === 'build' ? fmt(R.wallSec - G.t) : fmt(G.t);
+  el('timer').textContent = G.phase === 'build' ? fmt(R.wallSec - G.t)
+                         : G.phase === 'war' ? fmt(Math.max(0, R.matchSec - G.t))
+                         : fmt(G.t);
   for (const [side, p] of [['you', G.you], ['foe', G.ai]]) {
     el('fill-' + side).style.width = (100 * p.castle / R.castleHP) + '%';
     el('num-' + side).textContent = Math.ceil(p.castle) + ' / ' + R.castleHP;
