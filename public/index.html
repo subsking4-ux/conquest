@@ -892,6 +892,13 @@
        side. Tactics is the odd one: it moves a man one lane across. It takes
        the one man you drop it on — press the card twice before you drag it and
        it takes everyone in the circle instead.</p>
+    <p>Landslide and energize are the two that need ground under them: a barren
+       slot has nothing to bury and nothing to hurry, so they will not go down
+       on one. Landslide wrecks the field and buries half the workers standing
+       on it outright; the rest take a damage, and anything armoured takes two,
+       which a knight survives and a worker does not. Energize is the opposite
+       errand — it leaves a field of yours alone and makes it produce twice as
+       much for a minute.</p>
     </section>
     <section>
     <h3>Your hand</h3>
@@ -1043,10 +1050,10 @@ const R = {
                 knight:  { odds: 0.50, worse: 2,      better: 1 },
                 general: { odds: 0.50, worse: 1,      better: 0 },
                 tank:    { odds: 0.50, worse: 1,      better: 0 } },
-    // Stone buries a quarter of the labourers caught under it and grazes the
-    // rest. Armour does not gamble with it at all — a knight simply takes the
-    // graze — which is what odds 0 says: always the kinder branch.
-    // Two in four for a worker, and two damage to anything armoured. At one
+    // Stone buries half the labourers caught under it and grazes the rest.
+    // Armour does not gamble with it at all — it always takes the damage
+    // rather than the burial — which is what odds 0 says: the kinder branch
+    // every time. Two in four for a worker, and two damage to armour. At one
     // damage a knight took five casts and ten gems to bury, so the card's
     // damage was decorative and its whole weight sat in wrecking the field.
     landslide:{ worker:  { odds: 0.5,  worse: 'kill', better: 1 },

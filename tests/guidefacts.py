@@ -60,7 +60,11 @@ def main():
             " tank: __inner.R.tankDmg, swing: __inner.R.swingSec,"
             " tankSwing: __inner.R.tankSwingSec,"
             " barracks: __inner.CARD.barracks.cost,"
-            " plains: __inner.CARD.plains.cost, mine: __inner.CARD.mine.cost })")
+            " plains: __inner.CARD.plains.cost, mine: __inner.CARD.mine.cost,"
+            " warpMult: __inner.R.warpMult, warpSec: __inner.R.warpSec,"
+            " slideWorker: __inner.R.saves.landslide.worker.odds,"
+            " slideArmour: __inner.R.saves.landslide.knight.better,"
+            " energize: __inner.CARD.timewarp.name })")
 
         def says(what, text):
             check(what, text in prose, True)
@@ -103,6 +107,21 @@ def main():
 
         # tactics takes one man unless told otherwise
         says('that tactics takes one man', 'the one man you drop it on')
+
+        # the two spells that need a field under them, named by what they do
+        says('landslide by name', 'landslide')
+        says('energize by name', rules['energize'])
+        says('that both want ground', 'need ground under them')
+        check('landslide buries half the workers it catches',
+              rules['slideWorker'], 0.5)
+        says('and the prose says half', 'buries half the workers')
+        check('armour takes two rather than being buried',
+              rules['slideArmour'], 2)
+        says('and the prose says two', 'armoured takes two')
+        check('energize doubles', rules['warpMult'], 2)
+        says('and the prose says twice', 'twice')
+        check('energize runs a minute', rules['warpSec'], 60)
+        says('and the prose says a minute', 'for a minute')
 
         check('no errors', broke, [])
         b.close()
