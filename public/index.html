@@ -4991,35 +4991,33 @@ function nextWheat(side) {
 // appetite level the line swapped clocks several times a second. Going back to
 // the larder clock wants a wheat to spare, so a harvest eaten the instant it
 // arrives does not set the readout flapping again.
-const clockShown = { you: 'empty', foe: 'empty' };
-
 // The rate and the warning are returned apart. Together they made a line
 // long enough to wrap the resource row on a phone, and a row that gains a
 // line pushes the whole board down the screen mid-match -- which looked,
 // reasonably enough, like the screen jumping when you picked up a card.
+//
+// Which of the two clocks to show is decided by the projection, not by what
+// is in the larder. The old rule only switched to the death clock once the
+// store was already below one wheat, which is the instant the man falls --
+// so the warning that matters never appeared in time to act on. Worse, two
+// quite different situations read identically: three hungry knights with
+// three wheat and the same three with two both said "empty 0:10", where the
+// first loses nobody for over a minute and the second loses a man in ten
+// seconds.
+//
+// An empty larder is not itself bad: a side living hand to mouth off its
+// farmers sits at zero forever and nobody dies. A death is the thing worth
+// knowing, so it wins whenever the projection sees one, and the emptiness
+// clock is what is left to say when it does not.
 function wheatWarn(side) {
   const seen = foresee(side);
-  const show = clockShown[side];
-  if (show === 'falls') return isFinite(seen.falls) ? 'a man falls ' + fmt(seen.falls) : '';
+  if (isFinite(seen.falls)) return 'a man falls ' + fmt(seen.falls);
   return isFinite(seen.empty) ? 'empty ' + fmt(seen.empty) : '';
 }
 
-function wheatLine(prod, eat, side) {
+function wheatLine(prod, eat) {
   const p = Math.round(prod), e = Math.round(eat), net = p - e;
-  const line = (net < 0 ? '\u2212' + Math.abs(net) : String(net)) + '/min (' + p + '/' + e + ')';
-  const stored = purse(side).wheat;
-  const show = stored >= (clockShown[side] === 'falls' ? 2 : 1) ? 'empty' : 'falls';
-  clockShown[side] = show;
-  const seen = foresee(side);
-  if (show === 'falls') {
-    // nobody left to feed, or the harvest keeps covering every meal
-    if (!isFinite(seen.falls)) return line;
-    return line;
-  }
-  // A deficit on its own is a number people ignore. What makes it a decision is
-  // knowing how long the larder holds out.
-  if (!isFinite(seen.empty)) return line;
-  return line;
+  return (net < 0 ? '\u2212' + Math.abs(net) : String(net)) + '/min (' + p + '/' + e + ')';
 }
 
 function fmt(sec) {
@@ -5285,7 +5283,7 @@ function frame(now) {
   const { wProd, wEat, gGen } = rates('you');
   el('r-goldrate').textContent = '+' + (R.goldPerSec * 60).toFixed(0) + '/min';
   el('r-gemrate').textContent  = '+' + gGen.toFixed(0) + '/min';
-  el('r-wheatrate').textContent = wheatLine(wProd, wEat, 'you');
+  el('r-wheatrate').textContent = wheatLine(wProd, wEat);
   el('r-wheatwrap').classList.toggle('short', wEat > wProd);
   const warn = wheatWarn('you');
   el('r-starve').textContent = warn ? '  \u00b7  ' + warn : '';
@@ -5308,7 +5306,7 @@ function frame(now) {
     el('e-wheat').textContent = Math.floor(G.ai.wheat);
     el('e-goldrate').textContent = '+' + (R.goldPerSec * 60).toFixed(0) + '/min';
     el('e-gemrate').textContent = '+' + e.gGen.toFixed(0) + '/min';
-    el('e-wheatrate').textContent = wheatLine(e.wProd, e.wEat, 'foe');
+    el('e-wheatrate').textContent = wheatLine(e.wProd, e.wEat);
     el('e-wheatwrap').classList.toggle('short', e.wEat > e.wProd);
     el('e-workers').textContent = e.mouths;
     el('e-starved').textContent = G.starved.foe || 0;
