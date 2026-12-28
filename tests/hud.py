@@ -95,6 +95,39 @@ def main():
             check('the row does not spill off the side', page.evaluate(
                 "() => { const r = document.querySelector('.res');"
                 " return r.scrollWidth > r.clientWidth + 1; }"), False)
+
+            # The enemy's pile, in the corner of the board. Only the count is
+            # theirs to give away: what is in it stays hidden.
+            page.evaluate("() => { const G = __game();"
+                          " G.phase = 'war'; G.you.castle = 99999; G.ai.castle = 99999;"
+                          " G.ai.deck.length = 23; }")
+            page.wait_for_timeout(600)
+            check('their pile shows what they have left',
+                  page.eval_on_selector('#foedeckcount', 'n => n.textContent'), '23')
+            # Not a number set a moment ago: the match is running and the
+            # machine draws, so the only true claim is that the figure on
+            # screen is the pile as it stands when both are read together.
+            page.evaluate("() => { __game().ai.deck.length = 7; }")
+            page.wait_for_timeout(600)
+            check('and follows it down', page.evaluate(
+                "() => { const n = +document.getElementById('foedeckcount').textContent;"
+                " return n <= 7 && n === __game().ai.deck.length; }"), True)
+            check('it is not your own count', page.evaluate(
+                "() => document.getElementById('deckcount').textContent"
+                " !== document.getElementById('foedeckcount').textContent"), True)
+
+            where = page.evaluate(
+                "() => { const d = document.getElementById('foedeck').getBoundingClientRect();"
+                " const s = document.getElementById('stage').getBoundingClientRect();"
+                " const bar = document.getElementById('cbar-foe').getBoundingClientRect();"
+                " return { left: (d.left - s.left) / s.width,"
+                "          top: (d.top - s.top) / s.height,"
+                "          clearsBar: d.right < bar.left || d.bottom < bar.top,"
+                "          inside: d.right < s.right && d.bottom < s.bottom }; }")
+            check('it sits in the top left of the board',
+                  where['left'] < 0.15 and where['top'] < 0.15, True)
+            check('clear of the enemy castle bar', where['clearsBar'], True)
+            check('and inside the board', where['inside'], True)
             ctx.close()
         b.close()
 
