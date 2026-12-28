@@ -1039,10 +1039,13 @@ const R = {
     // Stone buries a quarter of the labourers caught under it and grazes the
     // rest. Armour does not gamble with it at all — a knight simply takes the
     // graze — which is what odds 0 says: always the kinder branch.
-    landslide:{ worker:  { odds: 0.25, worse: 'kill', better: 1 },
-                knight:  { odds: 0,    worse: 'kill', better: 1 },
-                general: { odds: 0,    worse: 'kill', better: 1 },
-                tank:     { odds: 0,    worse: 'kill', better: 1 } }
+    // Two in four for a worker, and two damage to anything armoured. At one
+    // damage a knight took five casts and ten gems to bury, so the card's
+    // damage was decorative and its whole weight sat in wrecking the field.
+    landslide:{ worker:  { odds: 0.5,  worse: 'kill', better: 1 },
+                knight:  { odds: 0,    worse: 'kill', better: 2 },
+                general: { odds: 0,    worse: 'kill', better: 2 },
+                tank:     { odds: 0,    worse: 'kill', better: 2 } }
   },
   fireballCastle: 7,
   arrowsCastle: 2,

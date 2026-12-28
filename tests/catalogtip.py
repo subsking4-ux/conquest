@@ -76,7 +76,14 @@ def main():
         check('and never says 90 times in 100', '90 times in 100' in fire, False)
         check('a worker simply dies to it', 'A worker dies.' in fire, True)
         land = page.evaluate("() => __inner.plainly('landslide').join(' ')")
-        check('armour does not gamble with stone', 'A knight takes 1 damage.' in land, True)
+        # Read from the rule rather than written down here: the point is that
+        # stone is certain against armour, not what this week's figure is.
+        # Hardcoding the number meant retuning the card broke the test for
+        # saying exactly what it should have said.
+        stone = page.evaluate("() => __inner.R.saves.landslide.knight")
+        check('armour does not gamble with stone', stone['odds'], 0)
+        check('and the panel quotes the rule',
+              'A knight takes ' + str(stone['better']) + ' damage.' in land, True)
 
         # Both purses are drawn marks now, built from one base so they read
         # as a pair. The coin was a circle sized in em while the row it sat
