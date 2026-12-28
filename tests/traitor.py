@@ -3,8 +3,8 @@
 It is the only card that opens both purses, so about half of this suite is
 really about the price: that both are charged, that neither alone is enough
 to cast it, and that every readout quotes both. The rest is the effect --
-taken at random, sent to the bottom rather than out of the game, replaced
-only so far as the deck can pay for it.
+taken at random and destroyed -- the only cards in this game that leave it
+for good -- replaced only so far as the deck can still pay for it.
 """
 import os
 import re
@@ -114,10 +114,11 @@ def main():
         check('their hand is the same size again', len(after), len(before))
         gone = [c for c in before if before.count(c) > after.count(c)]
         check('two of their cards left', len(gone), R['takes'])
-        check('and both are at the bottom of their deck',
-              all(g in deck[-R['takes']:] for g in gone), True)
-        check('nothing left the game', sorted(after + deck),
-              sorted(before + page.evaluate("() => ['arrows','arrows','arrows']")))
+        check('and neither is anywhere in their deck',
+              [g for g in gone if g in deck], [])
+        check('they really left the game', len(after) + len(deck),
+              len(before) + 3 - R['takes'])
+        check('their deck is shorter by what was burned', len(deck), 3 - R['takes'])
         check('they drew off the top', after[-R['takes']:], ['arrows', 'arrows'])
 
         # it is their hand that suffers, not yours
@@ -133,8 +134,8 @@ def main():
         page.evaluate(SETUP, {'foedeck': []})
         page.evaluate("() => __inner.playCard('you','traitor',null,null,null)")
         check('no deck, no replacements', page.evaluate("() => __game().ai.hand.length"), 3)
-        check('but the cards are still at the bottom', page.evaluate(
-            "() => __game().ai.deck.length"), R['takes'])
+        check('and nothing comes back to it either', page.evaluate(
+            "() => __game().ai.deck.length"), 0)
 
         # a deck with one card pays back one
         page.evaluate(SETUP, {'foedeck': ['tank']})
@@ -251,7 +252,8 @@ def main():
         check('the panel quotes both purses',
               'Costs 1 gold and 1 gem.' in said, True)
         check('and says they are taken at random', 'at random' in said, True)
-        check('and that nothing leaves the game', 'not out of the game' in said, True)
+        check('and that they leave the game', 'out of the game' in said, True)
+        check('and that the deck ends shorter', 'shorter' in said, True)
         check('the blurb exists', len(page.evaluate(
             "() => __inner.CARD_SAY.traitor || ''")) > 40, True)
         check('it has a face of its own', page.evaluate(

@@ -119,9 +119,9 @@ def main():
         check('the host keeps five cards', len(after), len(before))
         gone = [c for c in before if before.count(c) > after.count(c)]
         check('two of the host\'s cards left', len(gone), 2)
-        check('and they are at the bottom of the host\'s deck', host.evaluate(
+        check('and neither is anywhere in the host\'s deck', host.evaluate(
             "(g) => { const d = __game().you.deck;"
-            " return g.every(c => d.slice(-2).indexOf(c) >= 0); }", gone), True)
+            " return g.every(c => d.indexOf(c) < 0); }", gone), True)
 
         # the marks must be struck on the robbed hand, which is the host's
         print('\n  and the host is the one who sees it')

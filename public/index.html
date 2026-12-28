@@ -914,9 +914,12 @@
     <section>
     <h3>Spells</h3>
     <p>Red spells reach anywhere on the field. Green spells only reach your own
-       side. Tactics is the odd one: it moves a man one lane across. It takes
-       the one man you drop it on — press the card twice before you drag it and
-       it takes everyone in the circle instead.</p>
+       side. Tactics is the odd one: it moves men one lane across, and it is
+       asked in two gestures rather than one. Tap the card to arm it, tap the
+       men you want — they light up, and tapping one again puts him back —
+       then drag the card to the lane they are going to. Everyone you pick
+       must come from the same lane, since the order moves one lane across and
+       the card has only one destination.</p>
     <p>Landslide and energize are the two that need ground under them: a barren
        slot has nothing to bury and nothing to hurry, so they will not go down
        on one. Landslide wrecks the field and buries half the workers standing
@@ -933,10 +936,10 @@
        to the bottom of the deck and two come off the top.</p>
     <p>A traitor does the same to the other hand, and is the one card that opens
        both purses: a gold and a gem together. Two of their cards desert at
-       random — you are told which, they only see them go — and go to the
-       bottom of their deck, with two more drawn in their place if their deck
-       can pay for it. Nothing is destroyed; it is all only moved behind the
-       rest.</p>
+       random — you are told which, they only see them go — and those two are
+       burned: they are the only cards in this game that leave it for good,
+       and that deck is two shorter for the rest of the match. Two more are
+       drawn in their place if the deck can still pay for it.</p>
     </section>
   </div>
 
@@ -3263,11 +3266,14 @@ function playCard(side, code, slot, castleSide, extra) {
     if (betrayed.length) FX.betray(victim, idx, betrayed);
     // Back to front, or the earlier places stop meaning what they said.
     for (let k = idx.length - 1; k >= 0; k--) v.hand.splice(idx[k], 1);
-    const had = v.deck.length;
-    for (const gone of betrayed) v.deck.push(gone);
-    // Measured before the deserters hit the bottom, or an empty deck would
-    // hand the very same cards straight back.
-    const take = Math.min(betrayed.length, had);
+    // The deserters are gone for good. Everything else in this game only ever
+    // moves -- a scout's card goes behind the rest, a refreshed hand is
+    // shuffled back in -- so the traitor is the one card that takes anything
+    // off the board permanently, and the deck is two shorter for the rest of
+    // the match. That is the whole weight of the card: against a fifty-card
+    // deck in five minutes, burying two and burning two look much the same in
+    // what you draw, and differ entirely in what you have left.
+    const take = Math.min(betrayed.length, v.deck.length);
     for (let k = 0; k < take; k++) v.hand.push(v.deck.shift());
     if (victim === 'you') turned = take;
   }
@@ -5947,8 +5953,8 @@ const CARD_SAY = {
   landslide:'Strips a square back to bare ground and buries the building on it. Half the labourers beneath are buried outright and the rest are hurt; armoured men take two, which a knight lives through.',
   heal:     'Mends your own, wherever they are standing — cast it on their square and it picks out your raiders and ignores the defenders. On your keep it repairs the wall.',
   timewarp: 'Doubles what a square produces for a minute.',
-  tactics:  'Sends the one man you drop it on a lane across, to defend your own square or to flank theirs. Press the card twice before dragging it to take everyone in the circle instead.',
-  traitor:  'Turns two cards out of their hand at random and sends them to the bottom of their deck, and they draw two more in their place. You are told what deserted; they only see it go.'
+  tactics:  'Sends the men you pick one lane across, to defend your own square or to flank theirs. Tap the card, tap the men you want, then drag it to the lane they are going to.',
+  traitor:  'Burns two cards out of their hand at random \u2014 the only cards in this game that leave it for good \u2014 and they draw two more in their place, leaving their deck two shorter for the rest of the match. You are told what deserted; they only see it go.'
 };
 
 // ---- what a card actually does, in sentences ------------------------------
@@ -6017,7 +6023,12 @@ function plainly(code) {
     if (code === 'barracks') out.push('Knights trained here come out generals.');
     out.push('Goes on one of your own squares.');
   } else {
-    if (code !== 'scout')
+    // A card cast at a hand has no reach across the field to describe, and
+    // the lines below say where it is cast. "Your own men only" was the
+    // fallback for anything colourless, which was true while Tactics was the
+    // only one -- the scout was already excused by name, and the traitor
+    // arrived to be told it reached your own men.
+    if (!c.mode || c.mode === 'tactics')
       out.push(c.colour === 'red' ? 'Reaches any square, yours or theirs.'
              : c.colour === 'green' ? 'Your side of the field only.' : 'Your own men only.');
     if (code === 'heal') {
@@ -6028,18 +6039,23 @@ function plainly(code) {
     if (code === 'timewarp')
       out.push('The square produces ' + R.warpMult + ' times as much for '
              + R.warpSec + ' seconds.');
-    if (code === 'tactics') out.push('Sends your men in the square one lane across.');
+    if (code === 'tactics') {
+      out.push('Tap the card, then tap the men you want to send.');
+      out.push('Dragging it to a lane one across sends them there.');
+      out.push('Everyone picked must come from the same lane.');
+    }
     if (code === 'scout') {
       out.push('Cast on your own hand, with no target on the field.');
-      out.push('Pick another card: it goes to the bottom of the deck, not out of the game.');
+      out.push('Pick another card: it goes to the bottom of the deck, not out of the game \u2014 only a traitor destroys.');
       out.push('Two cards are drawn, one for the scout and one for the card sent back.');
       out.push('Needs a second card in hand to send; a scout alone cannot be cast.');
     }
     if (code === 'traitor') {
       out.push('Cast at their hand, with no target on the field.');
       out.push(R.traitorTakes + ' cards are taken at random, not chosen.');
-      out.push('They go to the bottom of their deck, not out of the game.');
+      out.push('They are destroyed \u2014 out of the game, not shuffled back.');
       out.push('They draw ' + R.traitorTakes + ' back, so far as their deck can pay for it.');
+      out.push('Their deck ends the match ' + R.traitorTakes + ' cards shorter.');
       out.push('You are told what was taken.');
     }
     const table = R.saves[code];
@@ -6108,7 +6124,9 @@ function renderCatalog() {
       bits.push(R.buildSec[code] + 's to raise');
       if (code === 'plains' || code === 'mine') bits.push('\u00d7' + R.fieldMult[code] + ' to its worker');
     } else {
-      bits.push(c.colour === 'red' ? 'reaches anywhere'
+      bits.push(c.mode === 'scout' ? 'cast on your hand'
+              : c.mode === 'traitor' ? 'cast at their hand'
+              : c.colour === 'red' ? 'reaches anywhere'
               : c.colour === 'green' ? 'your side only' : 'your own men');
       if (code === 'heal') bits.push('+' + R.healAmount + ' to a man, +' + R.castleHeal + ' to the keep');
       if (code === 'timewarp') bits.push('\u00d7' + R.warpMult + ' for ' + R.warpSec + 's');

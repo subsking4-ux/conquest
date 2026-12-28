@@ -107,7 +107,9 @@ def main():
               'barracks are free' in prose, False)
 
         # tactics takes one man unless told otherwise
-        says('that tactics takes one man', 'the one man you drop it on')
+        says('that tactics is tapped, not dropped', 'tap the card to arm it')
+        says('and that the men are tapped too', 'tap the men you want')
+        says('and that they come from one lane', 'same lane')
 
         # the two spells that need a field under them, named by what they do
         says('landslide by name', 'landslide')
@@ -133,7 +135,8 @@ def main():
         check('it takes two', rules['takes'], 2)
         says('and the prose says two desert', 'two of their cards desert')
         says('that the pick is random', 'at random')
-        says('that nothing is destroyed', 'nothing is destroyed')
+        says('that the cards are burned', 'burned')
+        says('and leave the game for good', 'for good')
 
         check('no errors', broke, [])
         b.close()
