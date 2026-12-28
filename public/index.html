@@ -2965,6 +2965,14 @@ function applyPlay(m) {
 
 function playCard(side, code, slot, castleSide, extra) {
   const c = CARD[code], p = purse(side);
+  // An order nobody can answer is not played at all. A tank refuses a square
+  // across the field and a square with no room, and he was refused inside
+  // the order -- after it had been paid for, so two gems bought nothing and
+  // the board did not move. The same rule the hand is shown, applied before
+  // the purse is opened, so every road in agrees: the player's, the
+  // machine's, the guest's by way of the host, and a test's.
+  if (c.mode === 'tactics' && slot && extra && extra.men
+      && !extra.men.some(k => tacticTakes(k, slot))) return;
   if (c.pay === 'gold') p.gold -= c.cost;
   if (c.pay === 'gem')  p.gems -= c.cost;
 
@@ -3171,14 +3179,23 @@ function castSpell(side, code, slot, castleSide, extra) {
 // with a different destination — go to (lane, slot), fight whatever is standing
 // in it, then carry on forward as normal, which the march below resumes by
 // itself once the order is spent.
+// Whether this man would actually go. A Tank answers an order to your own
+// ground and ignores one across the field -- marching him out is not a thing
+// he does, whoever gives the order -- and he will not stand in a square with
+// no room for him. One predicate, used by the order and by the hand that
+// gives it, so what you are told and what happens cannot disagree.
+function tacticTakes(k, destSlot) {
+  if (!k.isTank) return true;
+  if (destSlot.side !== k.side) return false;
+  if (destSlot === slotOf(k.side, k.lane)) return true;
+  return capLeft(destSlot) > 0;
+}
+
 function orderTactic(men, destSlot) {
   const destZ = destSlot.side === 'you' ? YOU_Z : FOE_Z;
   const seqKey = men[0].side + destSlot.lane;
   for (const k of men) {
-    // a Tank answers an order to your own ground and ignores one across the
-    // field: marching him out is not a thing he does, whoever gives the order
-    if (k.isTank && destSlot.side !== k.side) continue;
-    if (k.isTank && destSlot !== slotOf(k.side, k.lane) && capLeft(destSlot) <= 0) continue;
+    if (!tacticTakes(k, destSlot)) continue;
     k.lane = destSlot.lane;                  // the rules move at once; the body catches up
     if (k.isTank) {
       k.station = tankStation(k.side, destSlot.lane, k);   // a free patch in the new square
@@ -4612,6 +4629,13 @@ view.addEventListener('pointerdown', ev => {
   if (G.you.gems < CARD[tactic.code].cost) return cancelTactic('not enough gems');
   const men = G.knights.filter(k => tactic.ids.indexOf(k.id) >= 0 && !k.dead && !k.gone);
   if (!men.length) return cancelTactic('those men are gone');
+  // An order nobody can answer used to cost two gems and move no one: the
+  // tank was refused inside the order, long after it had been paid for.
+  if (!men.some(k => tacticTakes(k, slot))) {
+    const why = men.every(k => k.isTank && slot.side !== k.side)
+      ? 'a tank holds his own ground' : 'that square is full';
+    return cancelTactic(why);
+  }
   const code = tactic.code;
   tactic = null; hideRing(); highlight(null); armArea(false);
   queuePlay('you', code, slot, null, { men });
@@ -5997,7 +6021,7 @@ window.__sprites = { UNIT_SRC, UNIT_IMG, SW, SH };
 // the pieces the test harness cannot reach from outside the script scope
 window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, orderTactic,
   attachVisual, placeVisual, dropVisual, plainly, renderCatalog, FX, stepWarp,
-  tacticPick, tacticPickOne, armArea, LANE_X, PICK_ONE_R,
+  tacticPick, tacticPickOne, armArea, LANE_X, PICK_ONE_R, tacticTakes,
   get tacticArea() { return tacticArea; },
   get tactic() { return tactic; },
   tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf,

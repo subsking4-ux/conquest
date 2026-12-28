@@ -136,6 +136,55 @@ def main():
             " window.__tactic('you', t.lane, 'foe', was === 2 ? 1 : was + 1);"
             " return t.lane === was && t.side === 'you'; }"), True)
 
+        # ---- a square with no room for him ----
+        # The tank was refused inside the order, which is after it had been
+        # paid for: two gems bought nothing and the board did not move.
+        full = page.evaluate(
+            "() => { const G = __inner.G;"
+            " G.phase = 'war'; G.you.gems = 40; G.you.wheat = 999;"
+            " G.knights.length = 0;"
+            " for (let i = 0; i < __inner.R.capacity; i++)"
+            "   __inner.launchKnight('you', 1, false, false, true);"
+            " __inner.launchKnight('you', 0, false, false, true);"
+            " const dest = __inner.slotOf('you', 1);"
+            " const gems = G.you.gems;"
+            " window.__tactic('you', 0, 'you', 1);"
+            " const stray = G.knights.find(k => k.isTank && k.lane === 0);"
+            " return { room: __inner.capLeft(dest), stayed: !!stray,"
+            "          spent: gems - G.you.gems,"
+            "          inLane1: G.knights.filter(k => k.isTank && k.lane === 1).length }; }")
+        check('the square really was full', full['room'], 0)
+        check('the tank stays where he is', full['stayed'], True)
+        check('he does not squeeze in', full['inLane1'], 3)
+        check('and the order costs nothing, having moved nobody', full['spent'], 0)
+
+        # one of two tanks can still go if there is room for one
+        pair = page.evaluate(
+            "() => { const G = __inner.G;"
+            " G.phase = 'war'; G.you.gems = 40; G.you.wheat = 999;"
+            " G.knights.length = 0;"
+            " for (let i = 0; i < __inner.R.capacity - 1; i++)"
+            "   __inner.launchKnight('you', 1, false, false, true);"
+            " __inner.launchKnight('you', 0, false, false, true);"
+            " __inner.launchKnight('you', 0, false, false, true);"
+            " const gems = G.you.gems;"
+            " window.__tactic('you', 0, 'you', 1);"
+            " return { moved: G.knights.filter(k => k.isTank && k.lane === 1).length,"
+            "          left: G.knights.filter(k => k.isTank && k.lane === 0).length,"
+            "          spent: gems - G.you.gems }; }")
+        check('one goes where there is room for one', pair['moved'],
+              page.evaluate('() => __inner.R.capacity'))
+        check('the other stays behind', pair['left'], 1)
+        check('and that order is paid for, having moved someone',
+              pair['spent'] > 0, True)
+
+        # the predicate the hand is shown is the one the order obeys
+        check('what you are told is what happens', page.evaluate(
+            "() => { const G = __inner.G;"
+            " const t = G.knights.find(k => k.isTank && k.lane === 0);"
+            " return __inner.tacticTakes(t, __inner.slotOf('you', 1)) === false"
+            "     && __inner.tacticTakes(t, __inner.slotOf('foe', 1)) === false; }"), True)
+
         check('no errors', broke, [])
         b.close()
 
