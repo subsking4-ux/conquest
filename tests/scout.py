@@ -150,6 +150,32 @@ def main():
             " __inner.aiPlay();"
             " return a.hand.includes('scout'); }"), True)
 
+        # ---- the two new cards arrive rather than simply being there ----
+        # Two at once in a hand of five is easy to miss. They are dealt in,
+        # briefly and without anything waiting on it.
+        page.evaluate(
+            "() => { const G = __inner.G; G.you.gold = 20;"
+            " G.you.hand = ['scout', 'fireball', 'knight', 'farmer', 'mine'];"
+            " G.you.deck = ['tank', 'plains', 'heal', 'arrows'];"
+            " __inner.renderHand(); }")
+        page.wait_for_timeout(250)
+        page.evaluate("() => __inner.playCard('you', 'scout', null, null,"
+                      " { discard: 'fireball' })")
+        page.wait_for_timeout(40)
+        dealt = page.evaluate(
+            "() => [...document.querySelectorAll('.hand .card')].map(c =>"
+            " ({ code: c.dataset.code, fresh: c.classList.contains('fresh'),"
+            "    delay: c.style.animationDelay }))")
+        check('the two that arrived are dealt in',
+              [c['code'] for c in dealt if c['fresh']], ['tank', 'plains'])
+        check('the cards you kept are not', len([c for c in dealt if c['fresh']]), 2)
+        check('one after the other', [c['delay'] for c in dealt if c['fresh']],
+              ['90ms', '200ms'])
+        page.wait_for_timeout(600)
+        check('and all of them settle', page.evaluate(
+            "() => [...document.querySelectorAll('.hand .card')]"
+            ".every(c => +getComputedStyle(c).opacity === 1)"), True)
+
         check('no errors', broke, [])
         b.close()
 

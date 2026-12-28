@@ -42,7 +42,15 @@ def state(page):
         "() => ({ sum: document.getElementById('deck-sum').textContent,"
         " land: document.getElementById('deck-land').textContent,"
         " over: document.getElementById('deck-land').classList.contains('over'),"
+        " why: document.getElementById('deck-why').textContent,"
         " canSave: !document.getElementById('deck-save').disabled })")
+
+
+def try_save(page):
+    """Press Save and report what the screen says about it."""
+    page.evaluate("() => document.getElementById('deck-save').click()")
+    page.wait_for_timeout(250)
+    return page.evaluate("() => document.getElementById('deck-why').textContent")
 
 
 def main():
@@ -89,23 +97,29 @@ def main():
 
         at_start = state(page)
         check('the ground is counted from the first moment',
-              at_start['land'], '10 of 10 ground')
+              at_start['land'], '10 of 10 lands')
         check('and a legal deck can be saved', at_start['canSave'], True)
 
         nudge(page, 'plains', '+', 3)
         nudge(page, 'knight', '-', 3)
         broken = state(page)
         check('going over is said plainly',
-              broken['land'], '13 of 10 ground — 3 too many')
+              broken['land'], '13 of 10 lands — 3 too many')
         check('and marked', broken['over'], True)
-        check('saving is barred', broken['canSave'], False)
+        # The button stays live on purpose: a dead one explains nothing, and
+        # the question a builder has at that moment is why.
+        check('pressing save says why it will not',
+              try_save(page), '3 lands too many — at most 10 in a deck')
+        check('and it is not saved', page.evaluate(
+            "() => __inner.landTotal(__inner.myDecks[0] ? __inner.myDecks[0].cards"
+            " : __inner.STANDARD) <= __inner.LAND_CAP"), True)
         # fifty cards with too much ground must not also claim to be ready
         check('the screen does not call it ready', 'ready' in broken['sum'], False)
 
         nudge(page, 'plains', '-', 3)
         nudge(page, 'knight', '+', 3)
         mended = state(page)
-        check('coming back under lets it save again', mended['canSave'], True)
+        check('coming back under clears the complaint', mended['why'], '')
         check('and the warning goes', mended['over'], False)
 
         check('no errors', broke, [])

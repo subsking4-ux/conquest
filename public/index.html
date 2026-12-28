@@ -96,6 +96,7 @@
   .deck-sum.full{color:var(--you)} .deck-sum.over{color:var(--ember)}
   .deck-land{margin:-6px 0 12px;font-size:11.5px;color:var(--slate);opacity:.8}
   .deck-land.over{color:var(--ember);opacity:1}
+  .deck-why{margin:0 0 12px;font-size:12px;color:var(--ember);min-height:1em}
   .lobby{position:fixed;inset:0;display:grid;place-items:center;z-index:40;
     background:rgba(16,18,15,.82);backdrop-filter:blur(2px)}
   .lobby[hidden]{display:none}
@@ -401,6 +402,10 @@
   .card:hover{transform:translateY(-6px)}
   .card.dragging{opacity:.28}
   .card.cant{filter:grayscale(.75) brightness(.78);cursor:not-allowed}
+  /* a card arriving, so two at once are not simply there */
+  @keyframes dealt{from{opacity:0;transform:translateY(9px) scale(.95)}
+                   to{opacity:1;transform:none}}
+  .card.fresh{animation:dealt .22s ease-out backwards}
   /* waiting to be told which card the scout sends back */
   .hand.scouting .card{--ring:#c6a45a}
   .hand.scouting .card.sending{filter:brightness(.72) saturate(.6)}
@@ -930,6 +935,7 @@
           <div class="deck-rows" id="deck-rows"></div>
           <p class="deck-sum" id="deck-sum"></p>
           <p class="deck-land" id="deck-land"></p>
+          <p class="deck-why" id="deck-why"></p>
           <div class="lob-btns">
             <button class="restart" id="deck-save">Save</button>
             <button class="restart" id="deck-reset">Start from the standard</button>
@@ -1104,7 +1110,18 @@ const deckTotal = c => DECK_ORDER.reduce((t, k) => t + (c[k] || 0), 0);
 const LAND_CAP = 10;
 const landTotal = c => DECK_ORDER.reduce(
   (t, k) => t + (CARD[k].kind === 'field' ? (c[k] || 0) : 0), 0);
-const deckLegal = c => deckTotal(c) === DECK_SIZE && landTotal(c) <= LAND_CAP;
+const deckLegal = c => !deckWhyNot(c);
+// Why a deck cannot take the field, in the words to show whoever built it.
+// A dead button explains nothing; this is what it would have said.
+function deckWhyNot(c) {
+  const n = deckTotal(c), land = landTotal(c);
+  if (n < DECK_SIZE) return (DECK_SIZE - n) + ' more cards to pick before this can be saved';
+  if (n > DECK_SIZE) return (n - DECK_SIZE) + ' cards too many \u2014 a deck is exactly '
+                            + DECK_SIZE;
+  if (land > LAND_CAP) return (land - LAND_CAP) + ' lands too many \u2014 at most '
+                              + LAND_CAP + ' in a deck';
+  return null;
+}
 function spread(counts) {
   const out = [];
   for (const code of DECK_ORDER)
@@ -3037,15 +3054,20 @@ function playCard(side, code, slot, castleSide, extra) {
   // rather than out of the game, so nothing is lost for good -- you have
   // only moved it behind the rest. Two cards turn over for one gold: the
   // scout's own replacement above, and this one.
+  let turned = 0;
   if (c.mode === 'scout' && extra && extra.discard) {
     const at = hand.indexOf(extra.discard);
     if (at >= 0) {
       hand.splice(at, 1);
       const had = p.deck.length;
       p.deck.push(extra.discard);
-      if (had) hand.push(p.deck.shift());
+      if (had) { hand.push(p.deck.shift()); turned = 2; }
     }
   }
+  // Cosmetic only, and never read by the match: two cards arriving at once
+  // in a hand of five is easy to miss, so they are dealt in rather than
+  // simply being there. Nothing waits on it -- they can be played at once.
+  if (side === 'you' && turned) freshCards = turned;
   if (side === 'you') { renderHand(); renderSlots(); }
 }
 
@@ -4513,15 +4535,24 @@ function updateAfford() {
     card.classList.toggle('cant', !ok);
   }
 }
+let freshCards = 0;
 function renderHand() {
   const sig = G.you.hand.join(',');
   if (sig === handSig || drag) { updateAfford(); return; }
   handSig = sig;
+  const fresh = freshCards; freshCards = 0;
+  const firstFresh = G.you.hand.length - fresh;
   const hand = el('hand'); hand.innerHTML = '';
+  let at = -1;
   for (const code of G.you.hand) {
+    at++;
     const c = CARD[code];
     const card = document.createElement('div');
     card.className = 'card'; card.dataset.code = code;
+    if (fresh && at >= firstFresh) {
+      card.classList.add('fresh');
+      card.style.animationDelay = (90 + (at - firstFresh) * 110) + 'ms';
+    }
     card.style.setProperty('--glow', GLOW[c.kind]);
     // gold frames every card; a red or green spell carries its colour just
     // inside that, so you can read what a card is allowed to touch at a glance
@@ -5437,10 +5468,13 @@ function renderDraft() {
   const lands = el('deck-land');
   if (lands) {
     lands.className = 'deck-land' + (overLand ? ' over' : '');
-    lands.textContent = land + ' of ' + LAND_CAP + ' ground'
+    lands.textContent = land + ' of ' + LAND_CAP + ' lands'
       + (overLand ? ' \u2014 ' + (land - LAND_CAP) + ' too many' : '');
   }
-  el('deck-save').disabled = !deckLegal(draft);
+  // The button stays live so that pressing it can answer the question.
+  el('deck-save').disabled = false;
+  const why = el('deck-why');
+  if (why && deckLegal(draft)) why.textContent = '';
 }
 function showDecks() {
   el('deckwrap').hidden = false;
@@ -5449,14 +5483,16 @@ function showDecks() {
   // Signed out there is nowhere to keep one, and saying so beforehand is
   // kinder than letting someone build fifty cards and then telling them.
   el('deck-say').textContent = me
-    ? 'Fifty cards, and at most ten of them ground. Beyond that it is yours \u2014 but an army eats, and spells want miners.'
+    ? 'Fifty cards, and at most ten lands among them. Beyond that it is yours \u2014 but an army eats, and spells want miners.'
     : 'Decks live on your account. You can build one now, but it will not outlast this visit unless you sign in.';
 }
 el('deck-close').addEventListener('click', () => { el('deckwrap').hidden = true; });
 el('deck-cancel').addEventListener('click', closeEdit);
 el('deck-reset').addEventListener('click', () => { draft = Object.assign({}, STANDARD); renderDraft(); });
 el('deck-save').addEventListener('click', async () => {
-  if (editing < 0 || !deckLegal(draft)) return;
+  if (editing < 0) return;
+  const wrong = deckWhyNot(draft);
+  if (wrong) { const why = el('deck-why'); if (why) why.textContent = wrong; return; }
   const name = (el('deck-name').value || '').trim().slice(0, 28) || 'untitled';
   const slot = editing, cards = draft;
   closeEdit();
