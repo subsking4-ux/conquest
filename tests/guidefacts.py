@@ -1,0 +1,115 @@
+"""The written guide has to agree with the rules.
+
+The card panels generate themselves out of R, so they cannot drift. The
+prose above them is hand-written, and it did drift: it said all three
+fields were free when barracks cost a gold, it described Tactics as
+picking up every man when it takes one, and it had nothing at all about
+the five-minute limit, the draw, the ten-land cap or the scout.
+
+So the figures in the prose are checked against the rules here. The prose
+spells its numbers out, which is right for prose, so the check spells the
+rules' numbers out too and looks for those words. Change DECK_SIZE and
+this fails until the sentence that says "fifty" is seen to.
+"""
+import sys
+
+from playwright.sync_api import sync_playwright
+
+BASE = 'http://127.0.0.1:8787'
+passed = failed = 0
+
+WORDS = {1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six',
+         7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten', 11: 'eleven',
+         12: 'twelve', 20: 'twenty', 30: 'thirty', 40: 'forty', 50: 'fifty',
+         60: 'sixty'}
+
+
+def check(what, got, want):
+    global passed, failed
+    ok = got == want
+    passed, failed = passed + ok, failed + (not ok)
+    print(('  PASS  ' if ok else '  FAIL  ') + what + ': ' + repr(got)
+          + ('' if ok else ' (wanted ' + repr(want) + ')'))
+
+
+def main():
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader',
+                                     '--enable-unsafe-swiftshader'])
+        page = b.new_page()
+        broke = []
+        page.on('pageerror', lambda e: broke.append(str(e)[:160]))
+        page.goto(BASE + '/')
+        page.wait_for_function('() => window.__inner', timeout=30000)
+        page.wait_for_timeout(500)
+        page.click('#home-guide')
+        page.wait_for_timeout(1300)
+
+        # the prose only, with the generated card panels taken out
+        prose = page.evaluate(
+            "() => { const g = document.querySelector('.guide').cloneNode(true);"
+            " for (const e of g.querySelectorAll('.catalog')) e.remove();"
+            " return g.innerText.replace(/\\s+/g, ' '); }").lower()
+        rules = page.evaluate(
+            "() => ({ castleHP: __inner.R.castleHP, wallMin: __inner.R.wallSec / 60,"
+            " matchMin: __inner.R.matchSec / 60, capacity: __inner.R.capacity,"
+            " deck: __inner.DECK_SIZE, landCap: __inner.LAND_CAP,"
+            " gold: Math.round(__inner.R.goldPerSec * 60),"
+            " gems: __inner.R.castleGemsPerMin, eat: __inner.R.eatPerMin,"
+            " knight: __inner.R.swingDmg, general: __inner.R.generalDmg,"
+            " tank: __inner.R.tankDmg, swing: __inner.R.swingSec,"
+            " tankSwing: __inner.R.tankSwingSec,"
+            " barracks: __inner.CARD.barracks.cost,"
+            " plains: __inner.CARD.plains.cost, mine: __inner.CARD.mine.cost })")
+
+        def says(what, text):
+            check(what, text in prose, True)
+
+        # how long a match is, and how it can end
+        says('the keep\'s health', str(rules['castleHP']))
+        says('how long the wall holds', WORDS[int(rules['wallMin'])] + ' minutes')
+        says('how long a match lasts', WORDS[int(rules['matchMin'])] + ' minutes')
+        says('that level keeps draw', 'draw')
+
+        # the deck, and what may be in it
+        says('the size of a deck', WORDS[rules['deck']])
+        says('the cap on lands', WORDS[rules['landCap']])
+        says('that lands are what is capped', 'lands')
+        says('the scout', 'scout')
+
+        # the purses
+        says('what gold comes in at', str(rules['gold']) + ' a minute')
+        says('what gems come in at', str(rules['gems']) + ' a minute')
+
+        # the board
+        says('how many stand in a slot', WORDS[rules['capacity']])
+
+        # fighting
+        says('what a knight deals', str(rules['knight']) + ' every '
+             + str(rules['swing']) + ' seconds')
+        says('what a general deals', 'a general ' + str(rules['general']))
+        says('what a tank deals', 'tank ' + str(rules['tank']) + ' every '
+             + str(rules['tankSwing']))
+
+        # fields: the one that costs, and the two that do not
+        check('barracks is the field you pay for', rules['barracks'] > 0, True)
+        says('that barracks cost something', 'barracks cost a gold')
+        check('plains and a mine are free',
+              rules['plains'] == 0 and rules['mine'] == 0, True)
+        says('and the prose says so', 'cost nothing')
+        # the old sentence said all three were free, which was simply untrue
+        check('no sweeping claim that fields are free',
+              'barracks are free' in prose, False)
+
+        # tactics takes one man unless told otherwise
+        says('that tactics takes one man', 'the one man you drop it on')
+
+        check('no errors', broke, [])
+        b.close()
+
+    print('\n' + str(passed) + ' passed, ' + str(failed) + ' failed')
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
