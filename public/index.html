@@ -427,8 +427,9 @@
   .hand.scouting .card{--ring:#c6a45a}
   .hand.scouting .card.sending{filter:brightness(.72) saturate(.6)}
   /* armed to take the whole circle rather than one man */
+  /* armed: the card is waiting to be told which men are coming */
   .card.area{--ring:#9bdcff}
-  .card.area::after{content:'circle';position:absolute;left:4px;top:4px;
+  .card.area::after{content:'pick men';position:absolute;left:4px;top:4px;
     font-size:7.5px;letter-spacing:.08em;padding:2px 5px 2px calc(5px + .08em);
     border-radius:999px;background:rgba(16,13,24,.82);color:#9bdcff}
   .hand.held-hand .card{filter:grayscale(.85) brightness(.7);cursor:not-allowed}
@@ -2127,12 +2128,67 @@ function tacticPickOne(side, x, z) {
   return { lane, men: best ? [best] : [] };
 }
 
-// Armed by a double press on the card, spent by the cast that follows.
-let tacticArea = false;
-function armArea(on) {
-  tacticArea = on;
+// Tactics is picked first and sent second. Tap the card to arm it, tap the
+// men you want, then drag the card to the lane they are going to. The old
+// order asked you to choose the men with the same gesture that chose the
+// ground, which meant the circle had to guess who you meant from where you
+// let go; this way the choosing is explicit and the drag only says where.
+let tacticArmed = false;
+let tacticChosen = [];                 // ids, in the order they were tapped
+
+function armTactic(on) {
+  tacticArmed = on;
+  if (!on) clearChosen();
   for (const c of document.querySelectorAll('.card[data-code="tactics"]'))
     c.classList.toggle('area', on);
+}
+
+const CHOSEN_TINT = 0xffd98a;
+function tintChosen(k, on) {
+  const m = k && k.sprite && k.sprite.material;
+  if (!m || !m.color) return;
+  m.color.setHex(on ? CHOSEN_TINT : 0xffffff);
+}
+
+function chosenMen() {
+  return G.knights.filter(k => !k.dead && !k.gone && tacticChosen.indexOf(k.id) >= 0);
+}
+
+function clearChosen() {
+  for (const k of chosenMen()) tintChosen(k, false);
+  tacticChosen = [];
+  hideRing();
+}
+
+// A tap on the field while the card is armed takes a man in or puts him back.
+function toggleChosen(x, z) {
+  const { men } = tacticPickOne('you', x, z);
+  const k = men[0];
+  if (!k) return 'no man of yours there';
+  // Everyone must come from the same lane: the order moves a lane across, so
+  // two lanes' worth of men have two different destinations and the card has
+  // only one.
+  const held = chosenMen();
+  if (held.length && held[0].lane !== k.lane && tacticChosen.indexOf(k.id) < 0)
+    return 'all from one lane';
+  const at = tacticChosen.indexOf(k.id);
+  if (at >= 0) { tacticChosen.splice(at, 1); tintChosen(k, false); }
+  else { tacticChosen.push(k.id); tintChosen(k, true); }
+  showChosenRing();
+  return null;
+}
+
+// The circle sits over the men who are coming, so what is drawn is what will
+// move rather than wherever the pointer happens to be.
+function showChosenRing() {
+  const men = chosenMen();
+  if (!men.length) return hideRing();
+  let cx = 0, cz = 0, far = 0;
+  for (const k of men) { cx += k.x; cz += k.z; }
+  cx /= men.length; cz /= men.length;
+  for (const k of men)
+    far = Math.max(far, Math.hypot(k.x - cx, k.z - cz));
+  showRing(cx, cz, true, Math.max(PICK_ONE_R * .9, far + PICK_ONE_R * .7));
 }
 
 const shadowTex = softTex(32, 32, (x, w, h) => {
@@ -4878,15 +4934,12 @@ function wireDrag(card, code) {
   card.addEventListener('pointerdown', ev => {
     if (G.phase === 'over' || G.paused || playHeld()) return;
     ev.preventDefault();
-    // Tactics takes one man. A second press on the card, straight after the
-    // first, arms it for the whole circle instead -- so the common order
-    // costs no extra gesture and the sweeping one costs a tap.
-    if (CARD[code].mode === 'tactics') {
-      const quick = Date.now() - pressedAt < 350;
-      pressedAt = Date.now();
-      if (quick) { armArea(!tacticArea); toast(tacticArea ? 'the whole circle' : 'one man'); }
-    }
-    if (tactic) cancelTactic();          // reaching for another card drops the order
+    if (CARD[code].mode === 'tactics') pressedAt = Date.now();
+    // Reaching for any other card drops an order in progress, the armed
+    // tactics card included -- men picked for a move you walked away from
+    // would otherwise still be lit when you came back to something else.
+    if (CARD[code].mode !== 'tactics' && tacticArmed) armTactic(false);
+    if (tactic) cancelTactic();
     // ...unless a scout is waiting to be told what to send back, in which
     // case this press is the answer rather than a new card being played
     if (scouting) {
@@ -4916,17 +4969,10 @@ function wireDrag(card, code) {
     if (!drag || drag.card !== card) return;
     moveGhost(ev.clientX, ev.clientY);
     if (CARD[code].mode === 'tactics') {
-      const g = pickGround(ev.clientX, ev.clientY);
-      if (!g) { hideRing(); return; }
-      if (tacticArea) {
-        showRing(g.x, g.z, tacticPick('you', g.x, g.z).men.length > 0, R.tacticsRadius);
-      } else {
-        // the ring closes on the one man it would take, so you can see
-        // which before you let go
-        const one = tacticPickOne('you', g.x, g.z).men[0];
-        if (one) showRing(one.x, one.z, true, PICK_ONE_R * .85);
-        else showRing(g.x, g.z, false, PICK_ONE_R * .85);
-      }
+      // the circle stays on the men who are coming; the drag only says where
+      const { slot } = pickTarget(ev.clientX, ev.clientY);
+      const men = chosenMen();
+      highlight(men.length && slot && Math.abs(slot.lane - men[0].lane) === 1 ? slot : null);
       return;
     }
     const { slot } = pickTarget(ev.clientX, ev.clientY);
@@ -4946,27 +4992,33 @@ function wireDrag(card, code) {
       toast('pick a card to send to the bottom');
       return;
     }
-    // Tactics takes two gestures: the circle picks the men, then a slot one lane
-    // over says where they go. Nothing is spent until the second.
+    // Tactics takes two gestures, but in the other order now: the men are
+    // picked by tapping them, and the drag says only where they go. A release
+    // back over the hand is the tap that arms or disarms the card.
     if (CARD[code].mode === 'tactics') {
-      const g = pickGround(ev.clientX, ev.clientY);
-      endDrag(true);
-      if (!g) return hideRing();
-      const why = canPlay('you', code, null);
-      if (why && why !== 'pick a target') { hideRing(); return toast(why); }
-      if (G.phase !== 'war') { hideRing(); return toast('your men are still behind the wall'); }
-      const area = tacticArea;
-      const { lane, men } = area ? tacticPick('you', g.x, g.z)
-                                 : tacticPickOne('you', g.x, g.z);
-      if (lane < 0 || !men.length) {
-        hideRing();
-        return toast(area ? 'no men of yours in that circle' : 'no man of yours there');
+      const { slot } = pickTarget(ev.clientX, ev.clientY);
+      endDrag(true); highlight(null);
+      if (!slot) {
+        if (tacticArmed) { armTactic(false); return toast('order dropped'); }
+        const why = canPlay('you', code, null);
+        if (why && why !== 'pick a target') return toast(why);
+        if (G.phase !== 'war') return toast('your men are still behind the wall');
+        armTactic(true);
+        return toast('tap your men, then drag this to their new lane');
       }
-      tactic = { code, lane, ids: men.map(m => m.id) };
-      if (area) showRing(g.x, g.z, true, R.tacticsRadius);
-      else showRing(men[0].x, men[0].z, true, PICK_ONE_R * .85);
-      highlight(G.slots.filter(s => Math.abs(s.lane - lane) === 1));
-      toast(men.length + (men.length > 1 ? ' men' : ' man') + ' \u2014 now pick a slot one lane over');
+      if (!tacticArmed) return toast('tap the card first, then your men');
+      const men = chosenMen();
+      if (!men.length) return toast('tap the men you want to move');
+      if (Math.abs(slot.lane - men[0].lane) !== 1) return toast('one lane over only');
+      if (G.you.gems < CARD[code].cost) { armTactic(false); return toast('not enough gems'); }
+      if (!men.some(k => tacticTakes(k, slot))) {
+        const why = men.every(k => k.isTank && slot.side !== k.side)
+          ? 'a tank holds his own ground' : 'that square is full';
+        armTactic(false);
+        return toast(why);
+      }
+      armTactic(false);
+      queuePlay('you', code, slot, null, { men });
       return;
     }
     const { slot, castleSide } = pickTarget(ev.clientX, ev.clientY);
@@ -5003,11 +5055,23 @@ function endDrag(keep) {
   if (!keep) highlight(null);
 }
 function cancelTactic(msg) {
-  tactic = null; hideRing(); highlight(null); armArea(false);
+  tactic = null; hideRing(); highlight(null); armTactic(false);
   if (msg) toast(msg);
 }
-// second gesture of a Tactics order: the destination slot
+// While the card is armed, a press on the field takes a man into the order
+// or puts him back. The destination is the card's own drop, not this.
 view.addEventListener('pointerdown', ev => {
+  if (tacticArmed && !drag && G.phase !== 'over' && !G.paused) {
+    ev.preventDefault();
+    const g = pickGround(ev.clientX, ev.clientY);
+    if (!g) return;
+    const why = toggleChosen(g.x, g.z);
+    const n = chosenMen().length;
+    if (why) toast(why);
+    else toast(n ? n + (n > 1 ? ' men picked' : ' man picked') + ' \u2014 now drag the card'
+                 : 'nobody picked');
+    return;
+  }
   if (!tactic || G.phase === 'over' || G.paused) return;
   ev.preventDefault();
   const { slot } = pickTarget(ev.clientX, ev.clientY);
@@ -5024,11 +5088,12 @@ view.addEventListener('pointerdown', ev => {
     return cancelTactic(why);
   }
   const code = tactic.code;
-  tactic = null; hideRing(); highlight(null); armArea(false);
+  tactic = null; hideRing(); highlight(null); armTactic(false);
   queuePlay('you', code, slot, null, { men });
 });
 window.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && tactic) cancelTactic('order dropped');
+  else if (ev.key === 'Escape' && tacticArmed) { armTactic(false); toast('order dropped'); }
   if (ev.key === 'Escape' && scouting) cancelScout('order dropped');
 });
 function moveGhost(x, y) { ghost.style.left = x + 'px'; ghost.style.top = (y - 26) + 'px'; }
@@ -6492,11 +6557,13 @@ window.__sprites = { UNIT_SRC, UNIT_IMG, SW, SH };
 window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, orderTactic,
   attachVisual, placeVisual, dropVisual, plainly, renderCatalog, FX, stepWarp,
   WARP_TEX, markColumn,
-  tacticPick, tacticPickOne, armArea, LANE_X, PICK_ONE_R, tacticTakes,
+  tacticPick, tacticPickOne, armTactic, toggleChosen, chosenMen,
+  LANE_X, PICK_ONE_R, tacticTakes,
   playCard, canPlay, CARD_SAY, aiPlay, CARD_FACE, CARD_ICON, DECK_SIZE,
   priceOf, affords,
   landTotal, deckLegal, LAND_CAP, AI_DECKS,
-  get tacticArea() { return tacticArea; },
+  get tacticArmed() { return tacticArmed; },
+  get tacticChosen() { return tacticChosen.slice(); },
   get tactic() { return tactic; },
   tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf, slotRoster,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,

@@ -36,6 +36,15 @@ def ground(page, x, z):
         "         r.top + (-p.y * 0.5 + 0.5) * r.height]; }", [x, z])
 
 
+def live_men(page):
+    """Where our men are right now. They are marching, so a position read a
+    moment ago is a position they have already left -- which is how a tap
+    meant for the second man landed on the first and took him back out."""
+    return page.evaluate(
+        "() => __inner.G.knights.filter(k => k.side === 'you' && !k.dead && !k.gone)"
+        " .map(k => ({ id: k.id, x: k.x, z: k.z })).sort((a, b) => a.z - b.z)")
+
+
 def three_men(page):
     """Three of ours in the near lane, with a Tactics card to hand."""
     return page.evaluate(
@@ -73,53 +82,102 @@ def main():
         check('and theirs are never ours to move', page.evaluate(
             "([x, z]) => __inner.tacticPickOne('foe', x, z).men.length", list(at)), 0)
 
-        # ---- the gesture: a plain drag takes one ----
+        # ---- the gesture: tap the card, tap the men, drag to the lane ----
+        # The order changed: the men are chosen by tapping them, and the drag
+        # says only where they go. Picking used to be guessed from wherever
+        # the drag was released, which is why it needed a circle at all.
         men = three_men(page)
         page.wait_for_timeout(150)
         card = page.locator('.hand .card').first.bounding_box()
         cx, cy = card['x'] + card['width'] / 2, card['y'] + card['height'] / 2
-        tx, ty = ground(page, men[1]['x'], men[1]['z'])
+
+        # a tap on the card, released over the hand, arms it
         page.mouse.move(cx, cy)
         page.mouse.down()
-        page.mouse.move(tx, ty, steps=10)
         page.mouse.up()
-        page.wait_for_timeout(300)
-        check('dragging the card onto a man takes that man alone', page.evaluate(
-            "() => __inner.tactic ? __inner.tactic.ids.length : 0"), 1)
-        page.keyboard.press('Escape')
-        page.wait_for_timeout(200)
-        check('escape drops the order', page.evaluate("() => !!__inner.tactic"), False)
-
-        # ---- a second press arms the circle ----
-        men = three_men(page)
         page.wait_for_timeout(150)
-        tx, ty = ground(page, men[1]['x'], men[1]['z'])
+        check('tapping the card arms it', page.evaluate("() => __inner.tacticArmed"), True)
+        check('and nobody is picked yet', page.evaluate("() => __inner.tacticChosen.length"), 0)
+
+        # tapping a man takes him into the order
+        def tap_man(want=None):
+            """Tap whichever of our men is furthest from the ones already
+            picked, reading his place at the moment of the tap."""
+            picked = page.evaluate("() => __inner.tacticChosen.slice()")
+            here = live_men(page)
+            if want == 'again':
+                pool = [m for m in here if m['id'] in picked]
+            else:
+                pool = [m for m in here if m['id'] not in picked]
+            if not pool:
+                return None
+            m = pool[0] if want == 'again' else pool[-1]
+            gx, gy = ground(page, m['x'], m['z'])
+            page.mouse.move(gx, gy)
+            page.mouse.down()
+            page.mouse.up()
+            page.wait_for_timeout(150)
+            return m['id']
+
+        first = tap_man()
+        check('tapping a man picks him', page.evaluate("() => __inner.tacticChosen.length"), 1)
+
+        second = tap_man()
+        check('and a second joins him', page.evaluate("() => __inner.tacticChosen.length"), 2)
+
+        # tapping one again puts him back
+        tap_man('again')
+        check('tapping him again puts him back',
+              page.evaluate("() => __inner.tacticChosen.length"), 1)
+        tap_man()
+        chosen = page.evaluate("() => __inner.tacticChosen.slice()")
+        check('two are going', len(chosen), 2)
+
+        # and the drag to the next lane sends exactly those
+        gems = page.evaluate("() => __inner.G.you.gems")
+        sx, sy = ground(page, page.evaluate("() => __inner.LANE_X[1]"), 4.5)
         page.mouse.move(cx, cy)
         page.mouse.down()
+        page.mouse.move(sx, sy, steps=10)
         page.mouse.up()
-        page.wait_for_timeout(60)
-        page.mouse.down()
-        check('a second press arms it', page.evaluate("() => __inner.tacticArea"), True)
-        page.mouse.move(tx, ty, steps=10)
-        page.mouse.up()
-        page.wait_for_timeout(300)
-        # not an exact count: they are marching, so the spread moves
-        check('an armed drag takes more than one', page.evaluate(
-            "() => __inner.tactic ? __inner.tactic.ids.length : 0") > 1, True)
-
-        # ---- and the order carries them a lane over ----
-        taken = page.evaluate("() => __inner.tactic.ids.slice()")
-        sx, sy = ground(page, page.evaluate("() => __inner.LANE_X[1]"), 4.5)
-        page.mouse.move(sx, sy)
-        page.mouse.down()
-        page.mouse.up()
-        page.wait_for_timeout(450)
-        check('everyone taken went one lane over', page.evaluate(
+        page.wait_for_timeout(500)
+        check('the men picked went one lane over', page.evaluate(
             "(ids) => { const G = __inner.G;"
             " return G.knights.filter(k => ids.indexOf(k.id) >= 0)"
-            " .every(k => k.lane === 1); }", taken), True)
+            " .every(k => k.lane === 1); }", chosen), True)
+        check('and the one left behind stayed', page.evaluate(
+            "(ids) => { const G = __inner.G;"
+            " return G.knights.filter(k => k.side === 'you' && !k.dead && !k.gone"
+            " && ids.indexOf(k.id) < 0).every(k => k.lane === 0); }", chosen), True)
+        check('it was paid for', page.evaluate("() => __inner.G.you.gems") < gems, True)
         check('and the arming is spent, not sticky',
-              page.evaluate("() => __inner.tacticArea"), False)
+              page.evaluate("() => __inner.tacticArmed"), False)
+        check('with nobody left lit', page.evaluate("() => __inner.tacticChosen.length"), 0)
+
+        # ---- dropping the order ----
+        men = three_men(page)
+        page.wait_for_timeout(150)
+        page.mouse.move(cx, cy); page.mouse.down(); page.mouse.up()
+        page.wait_for_timeout(120)
+        m0 = live_men(page)[0]
+        ax, ay = ground(page, m0['x'], m0['z'])
+        page.mouse.move(ax, ay); page.mouse.down(); page.mouse.up()
+        page.wait_for_timeout(120)
+        check('armed with a man picked', page.evaluate(
+            "() => __inner.tacticArmed && __inner.tacticChosen.length"), 1)
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(200)
+        check('escape drops the whole order', page.evaluate(
+            "() => __inner.tacticArmed || __inner.tacticChosen.length"), 0)
+
+        # a tap on the card while armed puts it away again
+        page.mouse.move(cx, cy); page.mouse.down(); page.mouse.up()
+        page.wait_for_timeout(120)
+        check('armed again', page.evaluate("() => __inner.tacticArmed"), True)
+        page.mouse.move(cx, cy); page.mouse.down(); page.mouse.up()
+        page.wait_for_timeout(120)
+        check('and tapping the card again disarms it',
+              page.evaluate("() => __inner.tacticArmed"), False)
 
         # ---- the tank (item 13) ----
         check('a tank answers an order to your own ground', page.evaluate(
