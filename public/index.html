@@ -94,6 +94,8 @@
   .deck-row button:hover{background:#353d2e}
   .deck-sum{margin:12px 0;font-size:12.5px;color:var(--slate)}
   .deck-sum.full{color:var(--you)} .deck-sum.over{color:var(--ember)}
+  .deck-land{margin:-6px 0 12px;font-size:11.5px;color:var(--slate);opacity:.8}
+  .deck-land.over{color:var(--ember);opacity:1}
   .lobby{position:fixed;inset:0;display:grid;place-items:center;z-index:40;
     background:rgba(16,18,15,.82);backdrop-filter:blur(2px)}
   .lobby[hidden]{display:none}
@@ -927,6 +929,7 @@
                  placeholder="name this deck">
           <div class="deck-rows" id="deck-rows"></div>
           <p class="deck-sum" id="deck-sum"></p>
+          <p class="deck-land" id="deck-land"></p>
           <div class="lob-btns">
             <button class="restart" id="deck-save">Save</button>
             <button class="restart" id="deck-reset">Start from the standard</button>
@@ -1093,6 +1096,15 @@ const AI_DECKS = [
 const DECK_ORDER = ['knight','tank','farmer','miner','plains','mine','barracks',
                     'fireball','arrows','landslide','tactics','heal','timewarp','scout'];
 const deckTotal = c => DECK_ORDER.reduce((t, k) => t + (c[k] || 0), 0);
+// Ground is the quiet way to win: every field laid is production that
+// compounds for the rest of the match, and a deck that is half ground out-
+// earns one that fights. Ten is the ceiling, and the standard muster sits
+// exactly on it, so the limit describes the game as it is rather than
+// forbidding something that was working.
+const LAND_CAP = 10;
+const landTotal = c => DECK_ORDER.reduce(
+  (t, k) => t + (CARD[k].kind === 'field' ? (c[k] || 0) : 0), 0);
+const deckLegal = c => deckTotal(c) === DECK_SIZE && landTotal(c) <= LAND_CAP;
 function spread(counts) {
   const out = [];
   for (const code of DECK_ORDER)
@@ -2352,7 +2364,9 @@ let deckPick = -1;                       // -1 is the standard muster
 
 function myDeck() {
   const d = deckPick >= 0 && myDecks[deckPick];
-  return d && deckTotal(d.cards) === DECK_SIZE ? d.cards : STANDARD;
+  // An account saved before the limit existed, or edited elsewhere, falls
+  // back to the standard muster rather than taking the field over-ground.
+  return d && deckLegal(d.cards) ? d.cards : STANDARD;
 }
 function myDeckName() {
   const d = deckPick >= 0 && myDecks[deckPick];
@@ -2569,7 +2583,7 @@ const NET = {
 NET.on('hello', body => {
   // their deck first, then deal: the host shuffles both, so it cannot lay a
   // card until it knows what the other player brought
-  if (body && body.deck && deckTotal(body.deck) === DECK_SIZE) NET.theirDeck = body.deck;
+  if (body && body.deck && deckLegal(body.deck)) NET.theirDeck = body.deck;
   NET.theirName = (body && body.who) ? String(body.who).slice(0, 40) : 'their deck';
   if (NET.role === 'host') {
     NET.send('hello', { role: 'host', deck: myDeck(), who: myDeckName() });
@@ -5407,12 +5421,26 @@ function renderDraft() {
     r.append(name, pay, less, num, more);
     rows.append(r);
   }
-  const n = deckTotal(draft), sum = el('deck-sum');
-  sum.className = 'deck-sum' + (n === DECK_SIZE ? ' full' : n > DECK_SIZE ? ' over' : '');
-  sum.textContent = n === DECK_SIZE ? n + ' of ' + DECK_SIZE + ' \u2014 ready'
+  const n = deckTotal(draft), land = landTotal(draft), sum = el('deck-sum');
+  const overLand = land > LAND_CAP;
+  sum.className = 'deck-sum'
+    + (overLand || n > DECK_SIZE ? ' over' : n === DECK_SIZE ? ' full' : '');
+  // "ready" only when it really is: fifty cards with too much ground among
+  // them is a deck that cannot be saved, and saying ready beside a dead
+  // Save button is the screen arguing with itself.
+  sum.textContent = n === DECK_SIZE ? n + ' of ' + DECK_SIZE + (overLand ? '' : ' \u2014 ready')
     : n > DECK_SIZE ? n + ' of ' + DECK_SIZE + ' \u2014 ' + (n - DECK_SIZE) + ' too many'
     : n + ' of ' + DECK_SIZE + ' \u2014 ' + (DECK_SIZE - n) + ' still to pick';
-  el('deck-save').disabled = n !== DECK_SIZE;
+  // The ground count is shown always, not only when it is broken: a limit
+  // you meet by surprise at the end of building fifty cards is a worse
+  // limit than one you can see coming.
+  const lands = el('deck-land');
+  if (lands) {
+    lands.className = 'deck-land' + (overLand ? ' over' : '');
+    lands.textContent = land + ' of ' + LAND_CAP + ' ground'
+      + (overLand ? ' \u2014 ' + (land - LAND_CAP) + ' too many' : '');
+  }
+  el('deck-save').disabled = !deckLegal(draft);
 }
 function showDecks() {
   el('deckwrap').hidden = false;
@@ -5421,14 +5449,14 @@ function showDecks() {
   // Signed out there is nowhere to keep one, and saying so beforehand is
   // kinder than letting someone build fifty cards and then telling them.
   el('deck-say').textContent = me
-    ? 'Fifty cards, in whatever shape you like. Nothing is barred \u2014 but an army eats, and spells want miners.'
+    ? 'Fifty cards, and at most ten of them ground. Beyond that it is yours \u2014 but an army eats, and spells want miners.'
     : 'Decks live on your account. You can build one now, but it will not outlast this visit unless you sign in.';
 }
 el('deck-close').addEventListener('click', () => { el('deckwrap').hidden = true; });
 el('deck-cancel').addEventListener('click', closeEdit);
 el('deck-reset').addEventListener('click', () => { draft = Object.assign({}, STANDARD); renderDraft(); });
 el('deck-save').addEventListener('click', async () => {
-  if (editing < 0 || deckTotal(draft) !== DECK_SIZE) return;
+  if (editing < 0 || !deckLegal(draft)) return;
   const name = (el('deck-name').value || '').trim().slice(0, 28) || 'untitled';
   const slot = editing, cards = draft;
   closeEdit();
@@ -6149,6 +6177,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   attachVisual, placeVisual, dropVisual, plainly, renderCatalog, FX, stepWarp,
   tacticPick, tacticPickOne, armArea, LANE_X, PICK_ONE_R, tacticTakes,
   playCard, canPlay, CARD_SAY, aiPlay, CARD_FACE, CARD_ICON, DECK_SIZE,
+  landTotal, deckLegal, LAND_CAP, AI_DECKS,
   get tacticArea() { return tacticArea; },
   get tactic() { return tactic; },
   tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf,
