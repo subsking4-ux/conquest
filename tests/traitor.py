@@ -330,6 +330,45 @@ def main():
         check('and the places survive the crossing', turned[2], ev[0][2])
         check('and so do the names', turned[3], ev[0][3])
 
+        # ---- the mark never outlives the hand it is drawn on -----------------
+        # These were two numbers, 620ms of mark against 330ms of hold, so for
+        # the last three hundred the hand had re-rendered underneath and the ✕
+        # sat over whatever had moved into those places: a card that was never
+        # taken, and a gap where one was still dealing in. They are one number
+        # now, and this walks the whole beat to see that they never disagree.
+        print('\n  the mark and the hand end together')
+        page.evaluate("""() => { const G = __game();
+            G.phase = 'war'; G.you.castle = 99999; G.ai.castle = 99999;
+            G.you.wheat = 999;
+            G.you.hand = ['knight','tank','fireball','plains','heal'];
+            G.you.deck = ['miner','arrows','farmer'];
+            __inner.renderHand(); __pump(2);
+            G.ai.gold = 9; G.ai.gems = 9; G.ai.hand = ['traitor'];
+            G.ai.deck = ['knight'];
+            __inner.playCard('foe','traitor',null,null,null); }""")
+        walk = page.evaluate("""() => {
+            const seen = [];
+            for (let i = 0; i < 20; i++) {
+              const hand = document.getElementById('hand');
+              seen.push({ marks: document.querySelectorAll('.xmark').length,
+                          shown: [...hand.children].map(n => n.dataset.code).join(','),
+                          sealed: hand.classList.contains('sealed') });
+              __pump(1);
+            }
+            return seen; }""")
+        start = walk[0]['shown']
+        check('it starts marked and held', walk[0]['marks'] > 0 and walk[0]['sealed'], True)
+        check('no mark is ever over a changed hand',
+              [w for w in walk if w['marks'] and w['shown'] != start], [])
+        check('and once the hand turns over, no mark is left',
+              [w for w in walk if w['shown'] != start and w['marks']], [])
+        check('the hand does turn over within the beat',
+              any(w['shown'] != start for w in walk), True)
+        check('and is let go when it does',
+              all(not w['sealed'] for w in walk if w['shown'] != start), True)
+        held = sum(1 for w in walk if w['shown'] == start)
+        print('        held for ' + str(held * 50) + 'ms, then the new cards')
+
         check('no errors', broke, [])
         b.close()
 

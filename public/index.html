@@ -4802,6 +4802,14 @@ function handRects(idx) {
 // A ✕ struck over each card as it deserts. It sits in its own layer over the
 // page rather than inside the hand, so the hand can re-render underneath it
 // without the mark moving or being wiped out mid-animation.
+// How long a betrayal is on screen. The mark and the hold are the same
+// number on purpose: they used to be 620ms and 330ms, so for the last three
+// hundred the hand had already re-rendered underneath and the ✕ sat over
+// whatever had moved into those places -- a card that was never taken, and
+// an empty gap where one was still dealing in. The marks are set from here
+// rather than from the style sheet so the two can only ever agree.
+const BETRAY_MS = 520;
+
 function stampBetrayed(marks) {
   // Each mark clears itself when its animation ends, but that is the only
   // thing keeping them from piling up -- and a page that is not compositing
@@ -4813,6 +4821,7 @@ function stampBetrayed(marks) {
     x.className = 'xmark';
     x.style.left = m.x + 'px'; x.style.top = m.y + 'px';
     x.style.width = m.w + 'px'; x.style.height = m.h + 'px';
+    x.style.animationDuration = BETRAY_MS + 'ms';
     x.addEventListener('animationend', () => x.remove());
     document.body.append(x);
   }
@@ -4835,7 +4844,7 @@ function betrayalSeen(side, places, codes) {
   stampBetrayed(handRects(idx));
   // The hand is held exactly as it is until the marks have had their moment,
   // so what the ✕ strikes is what is leaving.
-  handHeldUntil = animT + 330;
+  handHeldUntil = animT + BETRAY_MS;      // animT is already in milliseconds
   el('hand').classList.add('sealed');
   toast(gone.length > 1 ? 'two cards deserted' : 'a card deserted');
 }
@@ -5635,6 +5644,9 @@ function frame(now) {
   if (handHeldUntil && animT >= handHeldUntil) {
     handHeldUntil = 0; handSig = null;
     el('hand').classList.remove('sealed');
+    // the marks go with the hold: a mark outliving it is a mark over a card
+    // that was never taken
+    for (const x of document.querySelectorAll('.xmark')) x.remove();
     renderHand(); renderSlots();
   }
   if (Math.floor(animT / 400) !== frame._hud) { frame._hud = Math.floor(animT / 400); renderHand(); renderSlots(); }
