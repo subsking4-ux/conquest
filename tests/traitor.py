@@ -252,7 +252,7 @@ def main():
         check('the panel quotes both purses',
               'Costs 1 gold and 1 gem.' in said, True)
         check('and says they are taken at random', 'at random' in said, True)
-        check('and that they leave the game', 'out of the game' in said, True)
+        check('and that they are lost unspent', 'unspent' in said, True)
         check('and that the deck ends shorter', 'shorter' in said, True)
         check('the blurb exists', len(page.evaluate(
             "() => __inner.CARD_SAY.traitor || ''")) > 40, True)

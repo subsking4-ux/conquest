@@ -957,9 +957,12 @@
     <p>A traitor does the same to the other hand, and is the one card that opens
        both purses: a gold and a gem together. Two of their cards desert at
        random — you are told which, they only see them go — and those two are
-       burned: they are the only cards in this game that leave it for good,
-       and that deck is two shorter for the rest of the match. Two more are
-       drawn in their place if the deck can still pay for it.</p>
+       burned. Every card you play is spent and gone — nothing ever returns
+       to a deck but a hand you refresh — so what is unusual here is not that
+       the two are lost, it is that they are lost unspent: taken before they
+       could be used, by a player who was not holding them. Two more are drawn
+       in their place if the deck can still pay for it, and that deck is two
+       shorter for the rest of the match.</p>
     </section>
   </div>
 
@@ -5976,7 +5979,7 @@ const CARD_SAY = {
   heal:     'Mends your own, wherever they are standing — cast it on their square and it picks out your raiders and ignores the defenders. On your keep it repairs the wall.',
   timewarp: 'Doubles what a square produces for a minute.',
   tactics:  'Sends the men you pick one lane across, to defend your own square or to flank theirs. Tap the card, tap the men you want, then drag it to the lane they are going to.',
-  traitor:  'Burns two cards out of their hand at random \u2014 the only cards in this game that leave it for good \u2014 and they draw two more in their place, leaving their deck two shorter for the rest of the match. You are told what deserted; they only see it go.'
+  traitor:  'Burns two cards out of their hand at random. Every played card is spent, but these are lost unspent \u2014 taken before their owner could use them \u2014 and the deck stays two shorter for the rest of the match. They draw two in their place. You are told what deserted; they only see it go.'
 };
 
 // ---- what a card actually does, in sentences ------------------------------
@@ -6075,7 +6078,7 @@ function plainly(code) {
     if (code === 'traitor') {
       out.push('Cast at their hand, with no target on the field.');
       out.push(R.traitorTakes + ' cards are taken at random, not chosen.');
-      out.push('They are destroyed \u2014 out of the game, not shuffled back.');
+      out.push('They are destroyed unspent, not shuffled back.');
       out.push('They draw ' + R.traitorTakes + ' back, so far as their deck can pay for it.');
       out.push('Their deck ends the match ' + R.traitorTakes + ' cards shorter.');
       out.push('You are told what was taken.');

@@ -136,7 +136,9 @@ def main():
         says('and the prose says two desert', 'two of their cards desert')
         says('that the pick is random', 'at random')
         says('that the cards are burned', 'burned')
-        says('and leave the game for good', 'for good')
+        # the distinction worth teaching: every played card is spent and gone
+        # too, so what sets these apart is being lost before they could be used
+        says('and that the loss is of unspent cards', 'unspent')
 
         check('no errors', broke, [])
         b.close()
