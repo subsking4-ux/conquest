@@ -285,7 +285,7 @@ def main():
                                return Math.round(r.x + r.width / 2); };
             const at = [...document.querySelectorAll('.xmark')].map(mid);
             const want = gone.map(c => mid(hand.children[before.indexOf(c)]));
-            __pump(10);                                 // past it
+            __pump(Math.ceil(__inner.BETRAY_MS / 50) + 4);   // past it, however long it is
             return { shown, before, marks, gone,
                      onTheRightCards: JSON.stringify(at.sort()) === JSON.stringify(want.sort()),
                      sealedDuring: true,
@@ -346,9 +346,12 @@ def main():
             G.ai.gold = 9; G.ai.gems = 9; G.ai.hand = ['traitor'];
             G.ai.deck = ['knight'];
             __inner.playCard('foe','traitor',null,null,null); }""")
+        # walk a little past the beat, however long the beat is set to be --
+        # a fixed count of steps stops covering it the moment the number moves
         walk = page.evaluate("""() => {
             const seen = [];
-            for (let i = 0; i < 20; i++) {
+            const steps = Math.ceil(__inner.BETRAY_MS / 50) + 6;
+            for (let i = 0; i < steps; i++) {
               const hand = document.getElementById('hand');
               seen.push({ marks: document.querySelectorAll('.xmark').length,
                           shown: [...hand.children].map(n => n.dataset.code).join(','),

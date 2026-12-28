@@ -4808,7 +4808,7 @@ function handRects(idx) {
 // whatever had moved into those places -- a card that was never taken, and
 // an empty gap where one was still dealing in. The marks are set from here
 // rather than from the style sheet so the two can only ever agree.
-const BETRAY_MS = 520;
+const BETRAY_MS = 1040;
 
 function stampBetrayed(marks) {
   // Each mark clears itself when its animation ends, but that is the only
@@ -6572,7 +6572,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   tacticPick, tacticPickOne, armTactic, toggleChosen, chosenMen,
   LANE_X, PICK_ONE_R, tacticTakes,
   playCard, canPlay, CARD_SAY, aiPlay, CARD_FACE, CARD_ICON, DECK_SIZE,
-  priceOf, affords,
+  priceOf, affords, BETRAY_MS,
   landTotal, deckLegal, LAND_CAP, AI_DECKS,
   get tacticArmed() { return tacticArmed; },
   get tacticChosen() { return tacticChosen.slice(); },
