@@ -11,7 +11,7 @@
 // outright rather than half-used.
 //
 // BUMP THIS on any release that changes a cached file.
-const VERSION = 'conquest-d36a118f41a8';
+const VERSION = 'conquest-674b0268c442';
 
 // Everything needed to play a match alone. three.js is the heavy one, and it
 // is what makes the difference between a working game and a blank screen on

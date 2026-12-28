@@ -398,6 +398,9 @@
   .card:hover{transform:translateY(-6px)}
   .card.dragging{opacity:.28}
   .card.cant{filter:grayscale(.75) brightness(.78);cursor:not-allowed}
+  /* waiting to be told which card the scout sends back */
+  .hand.scouting .card{--ring:#c6a45a}
+  .hand.scouting .card.sending{filter:brightness(.72) saturate(.6)}
   /* armed to take the whole circle rather than one man */
   .card.area{--ring:#9bdcff}
   .card.area::after{content:'circle';position:absolute;left:4px;top:4px;
@@ -966,6 +969,7 @@ const R = {
   castleGemsPerMin: 2,         // passive trickle from your keep
   wallSec: 120,                // wall drops at 2:00
   capacity: 3,                 // creatures per slot; fields don't count
+  scoutCost: 1,                // a scout is paid for out of the body purse
   handSize: 5,
   crossSec: 20,                // slot-to-slot march time
   swingSec: 3,
@@ -1052,8 +1056,12 @@ const R = {
 const DECK_SIZE = 50;
 // Scaled from the thirty-six it grew up as, holding the same shape: bodies to
 // fields to spells in the proportions that were already playing well.
-const STANDARD = { farmer: 8, miner: 6, knight: 10, tank: 1, plains: 4, mine: 3, barracks: 3,
-                   fireball: 3, arrows: 3, heal: 1, landslide: 4, timewarp: 1, tactics: 3 };
+// Fifty cards. The two scouts come out of the two commonest cards rather
+// than out of any one of them, so neither the muster nor the harvest takes
+// the whole cost of making room.
+const STANDARD = { farmer: 7, miner: 6, knight: 9, tank: 1, plains: 4, mine: 3, barracks: 3,
+                   fireball: 3, arrows: 3, heal: 1, landslide: 4, timewarp: 1, tactics: 3,
+                   scout: 2 };
 // Written for when the AI gets decks of its own. It plays the standard muster
 // today; these are here so the shapes are settled when that work starts, and
 // nothing reads them yet.
@@ -1081,7 +1089,7 @@ const AI_DECKS = [
     way: { miners: 5, farmers: 4, stack: 3, hunger: 1, spells: 0.7 } }
 ];
 const DECK_ORDER = ['knight','tank','farmer','miner','plains','mine','barracks',
-                    'fireball','arrows','landslide','tactics','heal','timewarp'];
+                    'fireball','arrows','landslide','tactics','heal','timewarp','scout'];
 const deckTotal = c => DECK_ORDER.reduce((t, k) => t + (c[k] || 0), 0);
 function spread(counts) {
   const out = [];
@@ -1115,7 +1123,10 @@ const CARD = {
   timewarp: { kind:'spell', name:'energize',  pay:'gem', cost:R.spell.timewarp.cost,  colour:'green' },
   // Targets your own knights, not a square, so it answers to neither colour.
   // Its own two-step aiming bypasses the usual drop-on-a-slot path.
-  tactics:  { kind:'spell', name:'tactics',   pay:'gem', cost:R.spell.tactics.cost, colour:'none', mode:'tactics' }
+  tactics:  { kind:'spell', name:'tactics',   pay:'gem', cost:R.spell.tactics.cost, colour:'none', mode:'tactics' },
+  // Paid for in gold rather than gems: digging for a card costs you a body,
+  // not a spell, which is the trade worth making the player feel.
+  scout:    { kind:'spell', name:'scout',     pay:'gold', cost:R.scoutCost, colour:'none', mode:'scout' }
 };
 
 /* ===================================================================
@@ -2591,6 +2602,9 @@ NET.on('play', body => {
     if (!men.length) return;
     extra = { men: men };
   }
+  // the card they say they are sending back, believed only if they hold it
+  if (body.discard && CARD[body.discard] && G.ai.hand.includes(body.discard))
+    extra = Object.assign(extra || {}, { discard: body.discard });
   G.inbox.push({ side: 'foe', code: body.code, slot: slot, castleSide: cs, extra: extra });
 });
 
@@ -2898,6 +2912,10 @@ function canPlay(side, code, slot) {
   const c = CARD[code], p = purse(side);
   if (c.pay === 'gold' && p.gold < c.cost) return 'not enough gold';
   if (c.pay === 'gem'  && p.gems < c.cost) return 'not enough gems';
+  // A scout is cast on your own hand. It needs no ground, but it does need
+  // another card to send back -- there is nothing to dig for otherwise.
+  if (c.mode === 'scout')
+    return p.hand.length >= 2 ? null : 'no other card to send back';
   if (!slot) return 'pick a target';
   const own = slot.side === side;
   if (c.kind === 'field')  return own ? null : 'that land is theirs';
@@ -2934,7 +2952,8 @@ function queuePlay(side, code, slot, castleSide, extra) {
     NET.send('play', { code: code, lane: slot ? slot.lane : null,
                        at: slot ? slot.side : null,
                        castleSide: castleSide || null,
-                       men: extra && extra.men ? extra.men.map(k => k.id) : null });
+                       men: extra && extra.men ? extra.men.map(k => k.id) : null,
+                       discard: extra && extra.discard ? extra.discard : null });
     // Take it out of the hand at once. The answer is a snapshot away, and
     // until it lands the card sat there looking unplayed and invited a second
     // press — which is how one farmer became two. The next snapshot is the
@@ -2998,6 +3017,19 @@ function playCard(side, code, slot, castleSide, extra) {
   const hand = p.hand, i = hand.indexOf(code);
   if (i >= 0) hand.splice(i, 1);
   if (p.deck.length) hand.push(p.deck.shift());
+  // A scout digs. The card you send back goes to the bottom of the deck
+  // rather than out of the game, so nothing is lost for good -- you have
+  // only moved it behind the rest. Two cards turn over for one gold: the
+  // scout's own replacement above, and this one.
+  if (c.mode === 'scout' && extra && extra.discard) {
+    const at = hand.indexOf(extra.discard);
+    if (at >= 0) {
+      hand.splice(at, 1);
+      const had = p.deck.length;
+      p.deck.push(extra.discard);
+      if (had) hand.push(p.deck.shift());
+    }
+  }
   if (side === 'you') { renderHand(); renderSlots(); }
 }
 
@@ -4082,6 +4114,22 @@ function aiPlay() {
   const has = code => p.hand.includes(code);
   const freeSlot = f => mine.find(s => s.field === f && capLeft(s) > 0);
 
+  // 0. A hand of cards it cannot use is a hand of four, so the machine digs
+  // before it does anything else -- but only with gold it can spare, and
+  // only when something in hand is genuinely dead to it: a spell it cannot
+  // afford, or ground it has nowhere to lay. Sending back a card it simply
+  // has not got round to would thin its own deck for nothing.
+  if (has('scout') && p.gold >= R.scoutCost + 2 && p.hand.length >= 2) {
+    const dead = p.hand.find(c => c !== 'scout' && CARD[c].pay === 'gem'
+                                  && p.gems < CARD[c].cost)
+              || p.hand.find(c => c !== 'scout' && CARD[c].kind === 'field'
+                                  && !mine.some(s => !s.field));
+    if (dead && !canPlay('foe', 'scout', null)) {
+      playCard('foe', 'scout', null, null, { discard: dead });
+      return true;
+    }
+  }
+
   // 1. lay fields: bare ground first, mine before plains before barracks. With
   // no bare ground left the AI used to hold the card for the rest of the game —
   // the rules let a field be laid over a worked one, and holding three plots
@@ -4404,7 +4452,7 @@ const CARD_ICON = {
   farmer:'farmer', miner:'miner', knight:'knight', tank:'tank',
   plains:'plains', mine:'mine', barracks:'barracks',
   fireball:'fireball', arrows:'arrows', landslide:'landslide',
-  heal:'heal', timewarp:'energize', tactics:'tactics'
+  heal:'heal', timewarp:'energize', tactics:'tactics', scout:'scout'
 };
 function cardArt(code) { return iconImg(CARD_ICON[code] || 'chest'); }
 /* CARDART:BEGIN — the card faces as 32x32 images.
@@ -4423,6 +4471,7 @@ const CARD_FACE = {
   arrows: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAEdElEQVR4XsVXbUxbVRh+ipW4bnxUhRQWoh3pgBWmw6BLhhn7iO7H3IZZYDFqgst+bMEYNXHROMzUkPhDF0J1iUQXDSrsx6aLyTJ1hR+SaAigExDWzP4gg6XgymSUpRk75jl3h9zbe9vb4tQnaXJz7znnfc77Pu9Hgf8ZjvVVfjEf+0vSKCnxoLe33/FfcNq0wSce3XQfnDT+fesD0magIwzU1Yh/k8TurX4xE43j285ynOlzw7nSlYue3jCebq7GkTY3Xjt60ZJEaWmJSOWZS5cmbD1X7CkQOza70HRoJxYio/j15Hk4L/w24vjU6RPAoCTR/uEefNHSibwsv+gfjUib+yqz4XvcA1dRxRKH2NTv8jn7yiRGQsDPuT4RnprF5JXplER4Bo2fCgyiaziOpcV0za6yWUmCWFG4Dt2np+RzY32R4fI8IBHR4aj0ZNuP+eClrLz1yvbVYu7eVRgN3ZKf+4ZCDsPCuroaUe2cRPMBL9yVbsMZNFD70njSKLxTny3Jc92ed6MmEjTOzYM3i1MLnVkBQDBe+p+dBrj2+NEacWP6sPiju1bQo4rtgYYy8cnB1YIXTLyBM/EF3UcS3gJgzbocHAv8ZCsugrE/+NY0H8W+vR7sKgtjJqqlGrE/MO4ALps8mPRwsvUVavWh4yQ3pwcVRoLxttuflexY1oJQJBe12x+Th6ZnHnIf46yM51y9rsJqiaQECB729ns9aHqmIiMSeVkxVPtzEZlxSkF//aY7JQlbUGCfffy8pYgSQcFxLd9TSxRfdOQpwSy4LXADUnpAgQJ7v31AeoIGkjF+uXmj4M1PfKkVKQq69TvNxEMN20BhJyItAuqwU10DWFXotiRB41zX3aOFThliiWZ5ZzErzZpdPgHim+CIY2h4UQqL3UydpowzZa0aWXAgJpeK8hKTlkx1wA40cLXKL1598RHMtWeLHGcclYsT2H/8sm2qPrx+LY4FPjesSzsEejC2r7ecBUncnZcv678d2D9+uXDR5IFlESAa95aCJDZU3oVtm3Ps7EvQU8sWoR6M+fVIFGvLHwQ1QSgd2CFRIxlrQHa1sQmEDF2tRmjFajHjaSqjELDD+X3mlspbsU48VzEp1+i9wC76xhNa/+fgkklZN4A3Z1WzqmYK/MaWrC9WJMBKmNiiFZKGQN//d3u1G2ipZm6pCsyOTqdPvLAxBjSUCdVFOV11jQURlt3aCMsQ8CY0yl/L4S2ys33wg32eExyzzozny2JFry3M35Dv9fOkHiYCNM7udaStGq1fPSvXqkqWLlgx2ZKplxUr75HbWIqteoEhBGowPTfmguuaG431wM2h81iYj6drewmyYv7pFwvz2mRNcOi9dsv4v8PkgbineIkxx3PCW2Rf6axATdxfUIgTHwXl5y11XnDo1fcRgwf4P6D/9sT9ZHmf3MR49g1Zj9npQAkTCKLp0FY0c1NHGHNVfpFsfJcDCNNGz/SfgvnPQUWlJG0kPZMpeCeNK5AEM4OXUwRsW+idBi/H1GR2cFj5G7u+IqL9gHNhAAAAAElFTkSuQmCC',
   landslide: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADOElEQVR4Xu1WTU8TURR9U2bakA4tFaRJa2LiXlf+GRZlYTfudKVIQKMQRFe6c1MXdMFvcGtcshLZ4Fc1tE3rB2npQJxpO+Y8cqfvvelMhwI7TtKQlpl3zj333DvD2CUuAG/LZTfqsbGoF54Gtm2f5vKLRXlrK9SNc3MAtr8plSSy0uamW2s02crzjUARZxawtLbOD79TKGjf9muenSDHl87xMftnO4E2RxagVjcML5+saPidyB3H8cgXn60NdSGSAPSxddhhD56u+g5ZX17ipAQiB3APIZOaGio6kgDbcbiVMU3i4n1/8eq1J0odv1bH8kj/tNrjCyguLHDmjcfLkgL0nU6FS647MAj2d3s9j1QVT5BLGhOo3NB15nS7jERUqjVf+CgjIvQonGKo7haLkmia81w2y7Y/7rDZKxleveN0oxztdwAHoue//x6wh/fveanGdwC9VNM+m8kwM5lk795/YIlEnPV6fcl+wkw6xXLZOVaYn/eK8IWQyEGkjg4FSZwGTdM4eceyGNM0brvYexVYTCJ8AhA4JF4NHSUaYRJ7OTM9za9tdwYjFwSccdA+lDZj4BiKJBDV7/clUZQLVA9YR0eBxAQ403ddKZxeCMWg/aw3uM2iCHUEgbhheIdj6VCPd/a+jBRD4AIoeIBhGCxtJqXFAXFINkgomEDKNCWi27duslqjwYUELR4VvAUIngiMkj4x4fUKE4AHDfoHkFti34kcrUhPmfz+MFDAdSwRdYOhUvSc0ixWLYKvaMviOUDlIK82f7H83FWfi77KYyfxixE5LMb2QqWwD2EB1FEUHzYAjSCRYwyRIbiQiA8yooJCHcMcw+JKtc7MyUl241pOupaEUFbwF/cggPjAgXqzyUnpuQ/n4GLYNqRz9e/7VX4jggPVsFCEOAmwHKRYu4BIri6fqCHUbftkZ2NJ4EMHwb7VR4veyoT1RI5+Y6NBMCoP23yjMPJpSCEVyXc/f2WGoQfu/KhAkaECiBw9v57P88pBLubirAh9I8KEgBz7Hv3eq/w4V3I4ECgAPSdyjNr2p93Qt9txgPAHvpDQnqclg7BqIyKjvDJ6wErB/5AbjDrCC2DtX+I/OqcjMge6klYAAAAASUVORK5CYII=',
   heal: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAEBElEQVR4XrWXW0hUQRjHv7N5Ta3ES3mjKNLQIhGLRAQFCRF8iaIHCYMgqF6CInyToCCpp6DLi9AFH8LqRehBFA2JokIMUUooNHU13cVbpq7pif+03+6cc2b2rEE/WHTPmfn+33yXmVmiKHk53GNGOVSM3cz4qFEZ/XbvrMWxzYobUasHYSdO5FcaEE9L/0l+XzLtvfTIkN9FazfqgTIsLMNORCvMeDY7wS6+/fRzIYpIzD87adpT4oaYfLz2qrk0+oXitm6j7g+tjlUgtHLIGRYHEOfnckowz+5E1ZF6M/BrgZJ2F5AH4uOp+2i+5jzFZmSJl/YJKiOyOLB/Bzpx6EAPup61mUny7Mql1PpK6nh1x4BnOlBoundyBCKNg33oQA+6ogY2psbdUuUIuywoo4qEDugKB3Jnv9JSVx81nLplzswuK9OgEmEn+K+bONIL+wB6INQFsXlpNHC0jHJydopCVNWCvBFBDMUGcfxlcd1GlJ9dbcJuRmoildx+Haoz1zYsL6oz8eFOkCOBXNv7H4WHD0QgirnaHBBRjP0lKrSib9HsLkkxYGC2uJaGWi8YSZcLlIZ0BZfe3U593k4jpuqBWU5kvhlsF07NtbZQvCTqGgFUKkC3qNAdOjwe8znvKiwOoA7QmyiQg1faHSt2CyeDyCGSMlj9Sv8QmUVlQocJObA25qf1PbmUUFxIq60tltZESmBQtRL7ZoPiRaFlJaWLeSwUmFqg390vKKWuwuKYhz3FgI3eTxbvmOXAutg8YBg7pzKWNh63NRqYx6DnYzOz/6ZzzC/00P4eGEa+zK428RJRSG68RsbgW4cO9u6R/n5tKpCiiYkfYpy8egB7iQ/vCvsAemIXxhdEISc7MyTITsiUvpsz4eye4mIhoAKHWVl5NS3faBJRY7ByiKsI9TVCO+Gdpvj6c+SpOKyN8sdjOwyMhffyyYnCg3N2cTtIM2pssP+J0A4XYbDNuBZ0ILQoMDuoD19VnXYegDjsy4QcwGqQBuTGzQmAXPN2jdyjQw69d9YNw+Kwz6u3RAAgx6X7CyM60VuSYqDCcWbIIPd4rgqBTtzhAIAReKiLBFe3/eb0L+JKB5hITui2X/tzeeVyl8k4DiOZtWkvxRGJmkhQxTYCW0bGaSVYcLDTEax6O66HEQOD/4OIEQB8XVtsHxfnRCAvjZopXdyevo8MiDHYmBoKy83mPrTnKG2M+UOrd7vuaS+Z2FjQ2yogyHsBig/OYNzkko9wvVeBNh32djr0tBGA+NOL4WMTPzzCjJDf56PrPQdCj5oqPwfHhK8buC3xT7eam+oURlUDbATAKD4q5HeyuNV5KxFr4Mx9vzR6Nfj/qiUFDKJhTUF4PEBEh71Ot/8AMfd3T3UBty0AAAAASUVORK5CYII=',
+  scout: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA+ElEQVR4XmNgGAUDDBjpYb+Xidh/XPaw0MMBILDoyEu4VauufQSzt6SpMTDRywG4wIA7gKpRgC+u6ZoG5vUloNiXVLQAHu/oYHhFAQzcu3aF6LQ94CEw6oABDwGiywFy8jgyABW72ADRDoAB9DyODED5HQSOnXmEIu5kIIbC33fhFcO2M6/AFeHQiQJS8jjIh8QCkqMAH6hJMQFLt8w5Aw9iQmDAo2DAHQCPAmKzGXoKpxSgpAFishi1AQuyz0H5GJ8jQICUFE4MAIcArKAAGY6rKiUnhRMDBk8ihAFqJzJCYPCFALUTGSGAURTDail6AbAD6O1rZAAA8e9McgIr0hgAAAAASUVORK5CYII=',
   tactics: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA90lEQVR4XmNgoBMQ4Zf5j80qJnrYD7K8+qYDVkfQ3AEwy3EBRpgEriCiFIB8vn/3VYZjOa8Z3nx8ArcPBlhADJDlbobMYLE0X31K7QSDWZsvgmmQ5fgAzaMABHD5HgTAIYAMTl17QZUQIBbQPATw+R4EMBLhhRMzGCQVTYj1AFbw/P4ZhqwztQSDHwTgIYAthVIKCPkexQEDBTASITI4sHEmSe5y8E+HqyfG91hzATJANpBWgOa5gBCgWRQQC/A6YDQKKMkFxILRKBjNBQNeEA0eB9CiUUqMmeAGCS0bpbvO/8Xb1hjwKBj+jVJCgOY9I1q0NYcXAABUUGIWKUHOFAAAAABJRU5ErkJggg==',
   energize: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACF0lEQVR4Xr2WsUoDQRCGT7G3EVJo3iB2msq8gCkS0CqdB3kBS0EQ7H0AhbMXhaQ4H8DYGO3MG6hFwMYniMzqf8zt7e7M5tAPwuX2lv3/nZmduySx2FjfWjzdLBZ0tZ/9ORA/GTz8m4lV7IrE86u3ZDyamCG60r0UCem5RGFgGWC6jokVEsZCPrrDZvL59W7muiLW63ecczQUi2IXFHak4DIfmP8hcaAxQRr2WkUK7AfANx6LL11ryy5E0K45FL3usFnZJS9we050EVJEqCboB+jEYExKl326og24aqJOukop+N1d0QHr5p+fLl+6KjVQV5TDN+Q7XdFFSODI8jrAuL0Bunc1KsyLMoCFOt2e9/BM8rFJoTaSpe4WgsS5cJqmlelZlhVjk3xcMsGjwM2pDHBxW3h/bzO5f/wohKfT52Q2ezX3tgkXogGXOIn6OLsYmUdaE8E+oBE/TM9LXs6O++a+1do2V0qbqwiBqhEh7K6dU5htYEKD14BddKGwu2i3d4vhUBTECLiqXYIXpYRoIJYYcUJlAOG3Cw40GjvmL8TRDzTRUxnAwrfZaSUg8/mLGYMJAsK8MflQGZC4vvs5CUcH/ha9tAFpF4gOmYCRGIKdEEcRTcU+36GCC70XOKoUoK2izboKjiNFjRP1LkAkeJOxscWlF5JogLC7Iocq3rdjSZxQGZBMuNCIRxmACboKX0RmrvaL6Bu6eFiRRWlocwAAAABJRU5ErkJggg==',
   chest: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACn0lEQVR4Xu2VTWgTQRTH/ykhDSFLtrGGCpu6aFgPag8eFEQU0YuoiCfx0Ls38VAUPAuC9OxV8NSLRSx48QNFBSt4U6RUKU3AEjVubVhiCV15b3cms9PdplaDHvKDhJ19M+973gJ9+vxjUmT/5t0Zf+HWjXWuFM5dgDk2xu+bzx/h27Onie6uZHLYf/kKy/1sDqmWB13ntmPHWW4cPIxr42fYdlrVuMPIRAx4mjldrlIu5Nlwkr5GsxXr/EDs279EumB21RTJgO5lFkBpmP6BJpAYBVGECyvcG5DFm1odg6m1DZ2IOCAo5gOjq2Y0AvE+jrho1ZIllSDiwEYGtgI51V52u2dgu1XE59Ta+hK40cNJUYgS6FS1ErTNEm8he4KeNuFmkCX46Q/IhhGl0K+hWiJKr7d7LzJvX7KdnvVA/Wvn/qpGvBPnseuAg6WP72Sg6l4aRJvuAUHcNVQRDTV4aQKYfYWlx9MYmbiKT/dmeEru1HKu90Ds7aGX5LkYkxHUa2g78MImymgTj2SFUCagqajrNJwKi7/UGnIfO0Dpyh89KV/SWh2rtDZKwzSVeI8f7nxfb2IE4FKw0lbQNeKs0Cn0iXO0FvAHgbg+eceff/FaCipHDvFz23WxfH+Kn8tWcI0o7ZQ1oVj/UHHktsN7SWe6Ogf74jg/E1PTt6VdeQs4whA6YJRO82qFfpkcjFWPIyZ+PJlF2q3L/fO17xiSqwChr2INYaGqCRX+nzlAdSNvCfJY1FFEQlkQ1B4+iIREaVTl1JD6pzk/OgqgU2KZ7eTkdKD09wrpQHNxkWtJ6F6JHvgTSH8csRlol4MOVlFT3I1Ctw0KEQfsfXukSPXYOnX2N1QCadPsnLcdWNqQinVAnQG9ojH3oVeq+/TZOr8AKk3oEuZCiFcAAAAASUVORK5CYII='
@@ -4490,7 +4539,20 @@ function renderSlots() { const l = el('slotlist'); if (l) l.innerHTML = slotRows
 /* --- dragging --- */
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 const ghost = el('ghost');
-let drag = null, tactic = null;
+let drag = null, tactic = null, scouting = null;
+
+// The scout's second gesture. Reaching for anything else drops it, the same
+// way reaching for another card drops a tactics order.
+const playableCount = code => G.you.hand.filter(c => c === code).length;
+// The cue goes on the hand itself rather than through renderHand, which runs
+// during start-up before this state exists -- reading it there would throw
+// before the page had drawn a thing.
+function showScouting(on) { el('hand').classList.toggle('scouting', !!on); }
+function cancelScout(msg) {
+  if (!scouting) return;
+  scouting = null; showScouting(false);
+  if (msg) toast(msg);
+}
 function pickGround(cx, cy) {
   const b = view.getBoundingClientRect();
   if (cx < b.left || cx > b.right || cy < b.top || cy > b.bottom) return null;
@@ -4526,6 +4588,20 @@ function wireDrag(card, code) {
       if (quick) { armArea(!tacticArea); toast(tacticArea ? 'the whole circle' : 'one man'); }
     }
     if (tactic) cancelTactic();          // reaching for another card drops the order
+    // ...unless a scout is waiting to be told what to send back, in which
+    // case this press is the answer rather than a new card being played
+    if (scouting) {
+      if (code === scouting.code && playableCount(code) < 2) {
+        ev.preventDefault();
+        return cancelScout('order dropped');
+      }
+      const want = code, spell = scouting.code;
+      ev.preventDefault();
+      scouting = null;
+      showScouting(false);
+      queuePlay('you', spell, null, null, { discard: want });
+      return;
+    }
     drag = { card, code };
     card.classList.add('dragging');
     const g = ghost.querySelector('canvas'); const gx = g.getContext('2d');
@@ -4559,6 +4635,18 @@ function wireDrag(card, code) {
   });
   card.addEventListener('pointerup', ev => {
     if (!drag || drag.card !== card) return;
+    // A scout is cast on your own hand, so it asks for the other card rather
+    // than for a patch of ground: let it go anywhere, then pick what to send
+    // back. Nothing is spent until that second card is chosen.
+    if (CARD[code].mode === 'scout') {
+      endDrag(true); highlight(null);
+      const why = canPlay('you', code, null);
+      if (why) return toast(why);
+      scouting = { code };
+      showScouting(true);
+      toast('pick a card to send to the bottom');
+      return;
+    }
     // Tactics takes two gestures: the circle picks the men, then a slot one lane
     // over says where they go. Nothing is spent until the second.
     if (CARD[code].mode === 'tactics') {
@@ -4642,6 +4730,7 @@ view.addEventListener('pointerdown', ev => {
 });
 window.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && tactic) cancelTactic('order dropped');
+  if (ev.key === 'Escape' && scouting) cancelScout('order dropped');
 });
 function moveGhost(x, y) { ghost.style.left = x + 'px'; ghost.style.top = (y - 26) + 'px'; }
 
@@ -5410,6 +5499,7 @@ function renderHubDecks() {
    out of R at the moment the page is opened, so the catalog cannot quietly
    disagree with the game -- change a cost and this changes with it. */
 const CARD_SAY = {
+  scout:    'Sends a card you do not want to the bottom of the deck and draws two in its place, so a hand of the wrong cards need not be the hand you fight with.',
   farmer:   'Grows wheat. Worth far more standing on plains, where his crop is doubled and he feeds three soldiers besides himself.',
   miner:    'Cuts gems, and three times as fast down a mine. Gems are the only thing spells are bought with.',
   knight:   'The ordinary soldier. Crosses when the wall falls and walks straight up his own lane.',
@@ -5487,8 +5577,9 @@ function plainly(code) {
     if (code === 'barracks') out.push('Knights trained here come out generals.');
     out.push('Goes on one of your own squares.');
   } else {
-    out.push(c.colour === 'red' ? 'Reaches any square, yours or theirs.'
-           : c.colour === 'green' ? 'Your side of the field only.' : 'Your own men only.');
+    if (code !== 'scout')
+      out.push(c.colour === 'red' ? 'Reaches any square, yours or theirs.'
+             : c.colour === 'green' ? 'Your side of the field only.' : 'Your own men only.');
     if (code === 'heal') {
       out.push('Gives ' + R.healAmount + ' health back to each of your men in the square.');
       out.push('On your own keep it repairs ' + R.castleHeal + '.');
@@ -5498,6 +5589,12 @@ function plainly(code) {
       out.push('The square produces ' + R.warpMult + ' times as much for '
              + R.warpSec + ' seconds.');
     if (code === 'tactics') out.push('Sends your men in the square one lane across.');
+    if (code === 'scout') {
+      out.push('Cast on your own hand, with no target on the field.');
+      out.push('Pick another card: it goes to the bottom of the deck, not out of the game.');
+      out.push('Two cards are drawn, one for the scout and one for the card sent back.');
+      out.push('Needs a second card in hand to send; a scout alone cannot be cast.');
+    }
     const table = R.saves[code];
     if (table) {
       out.push(hurtWords('A worker', table.worker));
@@ -6022,6 +6119,7 @@ window.__sprites = { UNIT_SRC, UNIT_IMG, SW, SH };
 window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, orderTactic,
   attachVisual, placeVisual, dropVisual, plainly, renderCatalog, FX, stepWarp,
   tacticPick, tacticPickOne, armArea, LANE_X, PICK_ONE_R, tacticTakes,
+  playCard, canPlay, CARD_SAY, aiPlay, CARD_FACE, CARD_ICON, DECK_SIZE,
   get tacticArea() { return tacticArea; },
   get tactic() { return tactic; },
   tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf,
