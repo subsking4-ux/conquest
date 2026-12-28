@@ -398,6 +398,11 @@
   .card:hover{transform:translateY(-6px)}
   .card.dragging{opacity:.28}
   .card.cant{filter:grayscale(.75) brightness(.78);cursor:not-allowed}
+  /* armed to take the whole circle rather than one man */
+  .card.area{--ring:#9bdcff}
+  .card.area::after{content:'circle';position:absolute;left:4px;top:4px;
+    font-size:7.5px;letter-spacing:.08em;padding:2px 5px 2px calc(5px + .08em);
+    border-radius:999px;background:rgba(16,13,24,.82);color:#9bdcff}
   .hand.held-hand .card{filter:grayscale(.85) brightness(.7);cursor:not-allowed}
   .card .art{position:relative;aspect-ratio:1;border-radius:6px;overflow:hidden;
     background:radial-gradient(130% 130% at 30% 15%,#413d63,#1f1c31);display:grid;place-items:center}
@@ -1959,7 +1964,8 @@ tacticRing.scale.setScalar(R.tacticsRadius * 2);
 tacticRing.visible = false;
 scene.add(tacticRing);
 
-function showRing(x, z, live) {
+function showRing(x, z, live, radius) {
+  tacticRing.scale.setScalar((radius === undefined ? R.tacticsRadius : radius) * 2);
   tacticRing.position.x = x; tacticRing.position.z = z;
   tacticRing.material.color.setHex(live ? 0x9bdcff : 0x5e636e);
   tacticRing.visible = true;
@@ -1975,6 +1981,32 @@ function tacticPick(side, x, z) {
   const men = G.knights.filter(k => !k.dead && !k.gone && k.side === side && k.lane === lane &&
     (k.x - x) * (k.x - x) + (k.z - z) * (k.z - z) <= r2);
   return { lane, men };
+}
+
+// The nearest of your men to the point, in the lane the point sits in, and
+// only if he is close enough to have been meant. Tactics takes one man now
+// unless the card has been armed for the whole circle, because moving one
+// is the common case and taking three when you wanted one is worse than
+// the reverse.
+const PICK_ONE_R = 1.6;
+function tacticPickOne(side, x, z) {
+  const lane = laneAt(x);
+  if (lane < 0) return { lane: -1, men: [] };
+  let best = null, bestD = PICK_ONE_R * PICK_ONE_R;
+  for (const k of G.knights) {
+    if (k.dead || k.gone || k.side !== side || k.lane !== lane) continue;
+    const d = (k.x - x) * (k.x - x) + (k.z - z) * (k.z - z);
+    if (d <= bestD) { bestD = d; best = k; }
+  }
+  return { lane, men: best ? [best] : [] };
+}
+
+// Armed by a double press on the card, spent by the cast that follows.
+let tacticArea = false;
+function armArea(on) {
+  tacticArea = on;
+  for (const c of document.querySelectorAll('.card[data-code="tactics"]'))
+    c.classList.toggle('area', on);
 }
 
 const shadowTex = softTex(32, 32, (x, w, h) => {
@@ -4464,9 +4496,18 @@ function pickTarget(cx, cy) {
   return side ? { slot: slotOf(side, lane) } : {};
 }
 function wireDrag(card, code) {
+  let pressedAt = 0;
   card.addEventListener('pointerdown', ev => {
     if (G.phase === 'over' || G.paused || playHeld()) return;
     ev.preventDefault();
+    // Tactics takes one man. A second press on the card, straight after the
+    // first, arms it for the whole circle instead -- so the common order
+    // costs no extra gesture and the sweeping one costs a tap.
+    if (CARD[code].mode === 'tactics') {
+      const quick = Date.now() - pressedAt < 350;
+      pressedAt = Date.now();
+      if (quick) { armArea(!tacticArea); toast(tacticArea ? 'the whole circle' : 'one man'); }
+    }
     if (tactic) cancelTactic();          // reaching for another card drops the order
     drag = { card, code };
     card.classList.add('dragging');
@@ -4484,8 +4525,16 @@ function wireDrag(card, code) {
     moveGhost(ev.clientX, ev.clientY);
     if (CARD[code].mode === 'tactics') {
       const g = pickGround(ev.clientX, ev.clientY);
-      if (g) showRing(g.x, g.z, tacticPick('you', g.x, g.z).men.length > 0);
-      else hideRing();
+      if (!g) { hideRing(); return; }
+      if (tacticArea) {
+        showRing(g.x, g.z, tacticPick('you', g.x, g.z).men.length > 0, R.tacticsRadius);
+      } else {
+        // the ring closes on the one man it would take, so you can see
+        // which before you let go
+        const one = tacticPickOne('you', g.x, g.z).men[0];
+        if (one) showRing(one.x, one.z, true, PICK_ONE_R * .85);
+        else showRing(g.x, g.z, false, PICK_ONE_R * .85);
+      }
       return;
     }
     const { slot } = pickTarget(ev.clientX, ev.clientY);
@@ -4502,12 +4551,18 @@ function wireDrag(card, code) {
       const why = canPlay('you', code, null);
       if (why && why !== 'pick a target') { hideRing(); return toast(why); }
       if (G.phase !== 'war') { hideRing(); return toast('your men are still behind the wall'); }
-      const { lane, men } = tacticPick('you', g.x, g.z);
-      if (lane < 0 || !men.length) { hideRing(); return toast('no men of yours in that circle'); }
+      const area = tacticArea;
+      const { lane, men } = area ? tacticPick('you', g.x, g.z)
+                                 : tacticPickOne('you', g.x, g.z);
+      if (lane < 0 || !men.length) {
+        hideRing();
+        return toast(area ? 'no men of yours in that circle' : 'no man of yours there');
+      }
       tactic = { code, lane, ids: men.map(m => m.id) };
-      showRing(g.x, g.z, true);
+      if (area) showRing(g.x, g.z, true, R.tacticsRadius);
+      else showRing(men[0].x, men[0].z, true, PICK_ONE_R * .85);
       highlight(G.slots.filter(s => Math.abs(s.lane - lane) === 1));
-      toast(men.length + (men.length > 1 ? ' men' : ' man') + ' — now pick a slot one lane over');
+      toast(men.length + (men.length > 1 ? ' men' : ' man') + ' \u2014 now pick a slot one lane over');
       return;
     }
     const { slot, castleSide } = pickTarget(ev.clientX, ev.clientY);
@@ -4544,7 +4599,7 @@ function endDrag(keep) {
   if (!keep) highlight(null);
 }
 function cancelTactic(msg) {
-  tactic = null; hideRing(); highlight(null);
+  tactic = null; hideRing(); highlight(null); armArea(false);
   if (msg) toast(msg);
 }
 // second gesture of a Tactics order: the destination slot
@@ -4558,7 +4613,7 @@ view.addEventListener('pointerdown', ev => {
   const men = G.knights.filter(k => tactic.ids.indexOf(k.id) >= 0 && !k.dead && !k.gone);
   if (!men.length) return cancelTactic('those men are gone');
   const code = tactic.code;
-  tactic = null; hideRing(); highlight(null);
+  tactic = null; hideRing(); highlight(null); armArea(false);
   queuePlay('you', code, slot, null, { men });
 });
 window.addEventListener('keydown', ev => {
@@ -5942,6 +5997,9 @@ window.__sprites = { UNIT_SRC, UNIT_IMG, SW, SH };
 // the pieces the test harness cannot reach from outside the script scope
 window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, orderTactic,
   attachVisual, placeVisual, dropVisual, plainly, renderCatalog, FX, stepWarp,
+  tacticPick, tacticPickOne, armArea, LANE_X, PICK_ONE_R,
+  get tacticArea() { return tacticArea; },
+  get tactic() { return tactic; },
   tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,
   larder, nextMeal, nextWheat, wheatLine, eachMouth, production, fallsIn, foresee,
