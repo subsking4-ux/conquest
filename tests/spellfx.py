@@ -81,8 +81,13 @@ def main():
         page.evaluate("""() => { const G = __inner.G;
             for (const s of G.slots) s.warpUntil = -1; G.pops.length = 0; }""")
         page.wait_for_timeout(1600)
-        check('and stop when it runs out',
-              page.evaluate('() => __inner.G.pops.length'), 0)
+        # Count the arrows, not everything in the air. The match is running
+        # while this test watches, and harvests and deaths push their own
+        # marks into the same list -- counting all of them made this assert
+        # that nothing at all was animating, which is a different and untrue
+        # claim.
+        check('and stop when it runs out', page.evaluate(
+            "() => __inner.G.pops.filter(p => p.s.material.map === __inner.WARP_TEX).length"), 0)
 
         check('no errors', broke, [])
         b.close()

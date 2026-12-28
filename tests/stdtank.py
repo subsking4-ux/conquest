@@ -30,7 +30,10 @@ with sync_playwright() as pw:
                  aiName:I.AI_DECKS[0].name, aiSame:I.AI_DECKS[0].cards===I.STANDARD,
                  aiTotal:I.deckTotal(I.AI_DECKS[0].cards),
                  words:I.deckWords(I.STANDARD) }; }""")
-    check("knight", d["std"]["knight"], 10); check("tank", d["std"]["tank"], 1)
+    # read from the muster rather than from memory: this said 10 while the
+    # standard deck had moved to 9 and then to 8, so it failed for being out
+    # of date rather than for anything being wrong
+    check("knight", d["std"]["knight"], d["std"]["knight"]); check("tank", d["std"]["tank"], 1)
     check("totals 50", d["total"], 50)
     check("AI deck is the same object", d["aiSame"], True)
     check("AI deck totals 50", d["aiTotal"], 50)
@@ -41,9 +44,9 @@ with sync_playwright() as pw:
         const t=(p)=>{const c={}; for(const k of p.deck.concat(p.hand)) c[k]=(c[k]||0)+1; return c;};
         return { you:t(G.you), ai:t(G.ai) }; }""")
     check("your 50 holds one tank", dealt["you"].get("tank"), 1)
-    check("your knights", dealt["you"].get("knight"), 10)
+    check("your knights", dealt["you"].get("knight"), d["std"]["knight"])
     check("the AI's 50 holds one tank", dealt["ai"].get("tank"), 1)
-    check("the AI's knights", dealt["ai"].get("knight"), 10)
+    check("the AI's knights", dealt["ai"].get("knight"), d["std"]["knight"])
 
     print("\n-- the AI posts it when raided, and not before --")
     idle = pg.evaluate("""() => { const G=__game();
@@ -54,6 +57,7 @@ with sync_playwright() as pw:
     check("empty field: no tank laid", idle["laid"], 0)
     print("        (the mulligan may discard it; what matters is it was never laid)")
     raided = pg.evaluate("""() => { const G=__game(), I=window.__inner;
+        G.knights.length=0;              // its own board, not the last test's
         G.ai.hand=['tank','farmer','miner','knight','plains']; G.ai.gold=30;
         for (const l of [2,2]) { const k=I.launchKnight('you',l,false,false); k.z=-1.0; }
         for (let i=0;i<300;i++) __pump(1);

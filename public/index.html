@@ -204,7 +204,7 @@
         <span class="tick"><span id="r-wheattick"></span></span></span>
     </div>
     <div class="right">
-      <div class="clock"><span id="phase">wall holds</span> · <b id="timer">2:00</b><span class="starve" id="r-starve"></span></div>
+      <div class="clock"><span id="phase">wall holds ·</span> <b id="timer">2:00</b><span class="starve" id="r-starve"></span></div>
       <button class="restart" id="quit">quit</button>
       <button class="restart" id="spytoggle">enemy</button>
       <button class="restart" id="pause">pause</button>
@@ -2745,8 +2745,10 @@ function showCountIn() {
   box.hidden = !show;
   if (!show) return;
   el('bigcount-n').textContent = G.cd > 0 ? String(Math.ceil(G.cd)) : '\u2026';
+  const withSomeone = NET.role === 'host' || NET.role === 'guest';
   el('bigcount-say').textContent = G.cd > 0
-    ? (NET.role === 'host' ? 'they are in' : 'the host is ready')
+    ? (!withSomeone ? 'the match begins'
+       : NET.role === 'host' ? 'they are in' : 'the host is ready')
     : (NET.role === 'host' ? 'waiting for the other player' : 'waiting for the host');
 }
 
@@ -2787,8 +2789,12 @@ function unitSlotPos(slot, index) {
 // loop, so a death reads as die, verdict, then the line closing up — rather
 // than the survivors teleporting the instant a man falls.
 function restack(slot) {
-  slot.units.forEach((u, i) => {
-    if (u.x === undefined) { const p = unitSlotPos(slot, i); u.x = p.x; u.z = p.z; }
+  const roster = slotRoster(slot.side, slot.lane);
+  slot.units.forEach(u => {
+    if (u.x === undefined) {
+      const p = unitSlotPos(slot, Math.max(0, roster.indexOf(u)));
+      u.x = p.x; u.z = p.z;
+    }
   });
 }
 const SLOT_HOLD = .85;     // let the dice be read before the line closes up
@@ -2957,12 +2963,32 @@ function tankStation(side, lane, skip) {
 // station so the answer does not depend on the order of a list. Without this a
 // Tank and a worker both took the middle of the square and stood inside each
 // other -- the three the capacity rule counts were never three real places.
+// Everyone who holds a place in a square, in the order they took it. A tank
+// lives loose in G.knights and a worker in slot.units, and each numbered the
+// square's three places without consulting the other: the workers counted
+// their own index in slot.units, the tanks counted the workers and then
+// themselves. Placed tank-first, the tank took place nought and the farmer
+// who followed took place nought as well, and the two stood inside one
+// another -- exactly, to the decimal. Ids run in the order men are made, so
+// one list sorted by id is one agreed set of places.
+function slotRoster(side, lane) {
+  const slot = slotOf(side, lane);
+  const out = slot ? slot.units.slice() : [];
+  for (const k of G.knights)
+    if (k.isTank && !k.dead && !k.gone && k.side === side && k.lane === lane) out.push(k);
+  return out.sort((a, b) => a.id - b.id);
+}
+
 function tankSpot(k) {
-  const slot = slotOf(k.side, k.lane);
-  let n = slot ? slot.units.length : 0;
-  for (const o of G.knights)
-    if (o.isTank && !o.dead && !o.gone && o.side === k.side && o.lane === k.lane
-        && (o.station || 0) < (k.station || 0)) n++;
+  const roster = slotRoster(k.side, k.lane);
+  const at = roster.indexOf(k);
+  if (at >= 0) return at;
+  // Asked for his place while he is still being made, before he has joined
+  // the list -- which is exactly when it is first wanted, to seat him. His
+  // id is already struck, so the place he is about to take is the number of
+  // men in the square who were made before him.
+  let n = 0;
+  for (const o of roster) if (o.id < k.id) n++;
   return n;
 }
 function tankHome(k) {
@@ -3805,7 +3831,13 @@ function markRise(slot, tex, many) {
                    .06 + Math.random() * .3,
                    z0 + (Math.random() - .5) * ZONE_D * .82);
     scene.add(s);
-    const life = 1100 + Math.random() * 700;
+    let life = 1100 + Math.random() * 700;
+    // An arrow says "this square is running hot". One still climbing after the
+    // boost has lapsed says it of a square that has gone cold, so a warp arrow
+    // never outlives the thing it reports: an arrow thrown in the last half
+    // second gets a short life rather than a full one.
+    if (tex === WARP_TEX && slot.warpUntil)
+      life = Math.max(0, Math.min(life, (slot.warpUntil - G.t) * 1000));
     G.pops.push({ s, life, max: life, rise: .0026 + Math.random() * .0016,
                   base: big, grow: .06 });
   }
@@ -3836,12 +3868,21 @@ function stepHalos(dt) {
 
 // Marks keep coming for as long as the pillar stands, rather than all
 // arriving in the first instant.
-function markColumn(slot, tex, secs, perSec) {
-  G.emits.push({ slot, tex, left: secs, acc: 0, every: 1 / perSec });
+//
+// `holds` is what the column is illustrating, asked every frame. Without it a
+// column ran for its own fixed stretch no matter what became of the thing it
+// was drawn for, so energize's arrows went on rising out of a square whose
+// boost had already lapsed -- the one picture in the game that says "this
+// square is running hot", still saying it after it had gone cold. A flash
+// that illustrates an instant, like a mend, passes nothing and simply burns
+// down.
+function markColumn(slot, tex, secs, perSec, holds) {
+  G.emits.push({ slot, tex, left: secs, acc: 0, every: 1 / perSec, holds });
 }
 
 function stepEmits(dt) {
   for (const e of G.emits) {
+    if (e.holds && !e.holds(e.slot)) { e.left = 0; continue; }
     e.left -= dt; e.acc += dt;
     let guard = 0;
     while (e.acc >= e.every && guard++ < 12) { e.acc -= e.every; markRise(e.slot, e.tex, 1); }
@@ -3857,7 +3898,8 @@ function mendAt(slot) {
 function quickenAt(slot) {
   slotHalo(slot, 0xb493ff);
   markRise(slot, WARP_TEX, 10);
-  markColumn(slot, WARP_TEX, HALO_SEC, 14);
+  // only while the square is actually quickened
+  markColumn(slot, WARP_TEX, HALO_SEC, 14, s => G.t < s.warpUntil);
 }
 function shiftAt(slot) { firePop(slot, '#9bdcff'); }
 
@@ -5360,10 +5402,12 @@ function simStep(dt) {
   // where the bodies in a slot stand: a survivor holds for the verdict, then
   // closes the line up. This decides who a spell and a boar can reach, so it
   // belongs to the match and not to the drawing.
-  for (const slot of G.slots)
-    slot.units.forEach((u, i) => {
+  for (const slot of G.slots) {
+    // the square's places, counting the tanks standing in it as well
+    const roster = slotRoster(slot.side, slot.lane);
+    slot.units.forEach(u => {
       if (u.actT > 0) u.actT -= dt;
-      const pos = unitSlotPos(slot, i);
+      const pos = unitSlotPos(slot, Math.max(0, roster.indexOf(u)));
       if (u.x === undefined) { u.x = pos.x; u.z = pos.z; }
       else if (G.t >= (slot.reflowAt || 0)) {
         const k = 1 - Math.pow(SLOT_EASE, dt);
@@ -5371,6 +5415,7 @@ function simStep(dt) {
         u.z += (pos.z - u.z) * k;
       }
     });
+  }
   stepBoars(dt);
 }
 
@@ -5395,6 +5440,8 @@ function frame(now) {
     else if (G.hold) { G.hold = false; G.cd = COUNT_IN; }
     if (G.cd > 0) { G.cd = Math.max(0, G.cd - raw); }
   }
+  // A guest is told the count by the host; everyone else keeps their own.
+  else if (NET.role !== 'guest' && G.cd > 0) G.cd = Math.max(0, G.cd - raw);
   pushSnap(false); netBeat();
   const away = NET.quiet();
   if (away !== G.away) { G.away = away; el('waitbar').hidden = !away; }
@@ -5484,7 +5531,15 @@ function frame(now) {
   el('r-goldtick').style.width  = part(G.you.gold);
   el('r-gemtick').style.width   = part(G.you.gems);
   el('r-wheattick').style.width = part(Math.max(0, G.you.wheat));
-  el('phase').textContent = G.phase === 'build' ? 'wall holds' : G.phase === 'war' ? 'the wall is down' : 'over';
+  // The separator belongs to the label, because the war phase wants a colon
+  // where the others want a dot: "ceasefire in: 2:59" rather than
+  // "ceasefire in · 2:59". What the clock counts has not changed -- it was
+  // already the time left in the match -- only what it is called. A ceasefire
+  // is what the five-minute limit actually imposes: the fighting stops and
+  // the fuller keep takes it.
+  el('phase').textContent = G.phase === 'build' ? 'wall holds \u00b7'
+                          : G.phase === 'war' ? 'ceasefire in:'
+                          : 'over \u00b7';
   el('timer').textContent = G.phase === 'build' ? fmt(R.wallSec - G.t)
                          : G.phase === 'war' ? fmt(Math.max(0, R.matchSec - G.t))
                          : fmt(G.t);
@@ -6212,6 +6267,12 @@ el('hub-go').addEventListener('click', () => {
   if (pending === 'pvp') return showLobby(true);   // the lobby starts the match
   if (NET.role !== 'solo') { NET.close(); G.mirror = false; G.away = false; }
   newGame();
+  // The same three beats the other player gets. It was wired to the host's
+  // wait for a partner, so a match against the machine simply began -- the
+  // one entrance in the game with no moment to brace for it. The gates are
+  // already there: simStep stands still and the hand takes nothing while the
+  // count runs, so the machine cannot open while you are still reading it.
+  G.cd = COUNT_IN;
   go('match');
 });
 
@@ -6430,13 +6491,14 @@ window.__sprites = { UNIT_SRC, UNIT_IMG, SW, SH };
 // the pieces the test harness cannot reach from outside the script scope
 window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, orderTactic,
   attachVisual, placeVisual, dropVisual, plainly, renderCatalog, FX, stepWarp,
+  WARP_TEX, markColumn,
   tacticPick, tacticPickOne, armArea, LANE_X, PICK_ONE_R, tacticTakes,
   playCard, canPlay, CARD_SAY, aiPlay, CARD_FACE, CARD_ICON, DECK_SIZE,
   priceOf, affords,
   landTotal, deckLegal, LAND_CAP, AI_DECKS,
   get tacticArea() { return tacticArea; },
   get tactic() { return tactic; },
-  tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf,
+  tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf, slotRoster,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,
   larder, nextMeal, nextWheat, wheatLine, eachMouth, production, fallsIn, foresee,
   mealSecOf, dmgOf, CARD, ZONE_D, YOU_Z, FOE_Z, YOU_HIT_Z, FOE_HIT_Z, CONTACT,
