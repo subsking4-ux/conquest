@@ -5035,11 +5035,34 @@ function aiPlay() {
   // A square's worth is everyone standing in it, loose men included. Counting
   // only the rostered workers meant a volley was never once aimed at marching
   // knights, however thick they were on the ground.
+  // A warded square swallows the next fire or volley whole: the men in it
+  // cannot be touched while the warder stands. Stone is the exception and the
+  // whole answer to him -- a landslide goes through him as though he were not
+  // there -- so nothing here applies to it, and it wins the comparison against
+  // a warded square by simply still scoring.
+  const stoppedByWard = { fireball: 1, arrows: 1 };
+  const wardOn = (s, code) => stoppedByWard[code] ? mageIn(s) : null;
+  // What ending him is worth on its own: the square opens up to everything
+  // after. Fire ends him outright; a volley only wounds him, and buys little.
+  // Kept below the worth of a single labourer on purpose -- four gems spent to
+  // remove one two-hit body is a poor trade, and rating it higher had it
+  // throwing fire into a shield that was standing there to eat it.
+  const WARDER_WORTH = { fireball: .7, arrows: .35 };
+
   const aim = (code, ground) => {
     const table = R.saves[code];
     let pick = null, n = 0;
     for (const s of yours) {
-      let score = squareTargets(s).reduce((t, e) => t + killChance(table, e.u), 0);
+      const ward = wardOn(s, code);
+      let score = 0;
+      // Its own men standing in your square count against the cast exactly as
+      // they do at home. Without this it was scoring its own raiders as though
+      // they were targets, and burning a square it had men in to spoil the
+      // ground under them.
+      if (!ward)
+        for (const e of squareTargets(s))
+          score += (e.u.side === 'foe' ? -2 : 1) * killChance(table, e.u);
+      else score += WARDER_WORTH[code] || 0;
       if (ground) score += groundWorth(s) * ground;
       if (score > n) { n = score; pick = s; }
     }
@@ -5053,7 +5076,9 @@ function aiPlay() {
     const table = R.saves[code];
     let pick = null, n = 0;
     for (const s of mine) {
+      const ward = wardOn(s, code);
       let score = 0;
+      if (ward) continue;                    // its own warder would eat it
       for (const e of squareTargets(s))
         score += e.u.side === 'foe' ? -2 * killChance(table, e.u) : killChance(table, e.u);
       if (score > n) { n = score; pick = s; }
@@ -5069,12 +5094,18 @@ function aiPlay() {
   // eight gems with arrows in hand, having never found a target good enough
   // for a bar that never moved.
   const keen = way.spells * (p.gems >= 8 ? 0.5 : p.gems >= 6 ? 0.7 : 1);
+  // Fire is weighed before stone, which is right everywhere except against a
+  // warder: there the shield eats the fire and the stone walks through him.
+  // Left in its usual place it spent four gems to kill one warder while a
+  // landslide sat in hand that would have taken him and the square with him.
+  const awayFire  = ['fireball',  fire.n  >= 1.5 * keen ? fire.pick  : null];
+  const awayStone = ['landslide', slide.n >= 1.0 * keen ? slide.pick : null];
+  const stoneFirst = fire.pick && wardOn(fire.pick, 'fireball') && slide.n > fire.n;
   const tries = [
     // a siege at its own gate comes before anything it might do elsewhere
     ['fireball', homeFire.n >= 1.2 * keen ? homeFire.pick : null],
     ['arrows',   homeRain.n >= 1.2 * keen ? homeRain.pick : null],
-    ['fireball', fire.n >= 1.5 * keen ? fire.pick : null],   // four gems wants two bodies
-    ['landslide', slide.n >= 1.0 * keen ? slide.pick : null],
+    ...(stoneFirst ? [awayStone, awayFire] : [awayFire, awayStone]),
     ['arrows',   rain.n >= 1.2 * keen ? rain.pick : null],   // the labourers' scourge
     ['heal',     wounded],
     ['timewarp', best && best.units.length >= 2 ? best : null]

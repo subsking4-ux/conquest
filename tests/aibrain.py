@@ -135,6 +135,70 @@ with sync_playwright() as pw:
     print(f"        first card of each deck drawn: {sorted(kinds)}")
     check("different seeds bring different decks", len(set(decks)) > 1, True)
 
+    # ---------------------------------------------------------------------
+    # Spells thrown into its own ranks, and spells thrown into a shield.
+    # Aiming at your squares counted every body standing there as a target,
+    # its own raiders included, so it would burn a field to spoil the ground
+    # under men it had just marched in. And it weighed fire before stone
+    # everywhere, which is right until the square is warded: there the shield
+    # eats the fire and the stone walks through the warder untouched.
+    # ---------------------------------------------------------------------
+    page = b.new_page(viewport={"width": 900, "height": 620})
+    page.add_init_script(BOOT)
+    page.goto("http://127.0.0.1:8986/?play=1&seed=5")
+    page.wait_for_timeout(2500)
+
+    SETUP = """(opts) => { const G = __game(), I = window.__inner;
+        G.phase='war'; G.t=60; G.you.castle=99999; G.ai.castle=99999;
+        G.you.wheat=9999; G.ai.wheat=9999; G.you.gold=99; G.you.gems=99;
+        G.ai.gold=0; G.ai.gems=9;
+        G.knights.length=0; G.boars.length=0;
+        for (const s of G.slots) { s.units.length=0; s.building=null;
+                                   s.field = s.side==='you' ? 'plains' : 'barren'; }
+        const sl = I.slotOf('you', 1);
+        for (const c of ['farmer','farmer','farmer']) {
+          G.you.hand.push(c); I.queuePlay('you', c, sl); __pump(3); }
+        if (opts.mage) I.launchKnight('you',1,false,false,false,true);
+        if (opts.ownMen) for (let i=0;i<3;i++) {
+          const k = I.launchKnight('foe',1,false,false,false,false); k.z = 5.6; }
+        __pump(2);
+        G.ai.hand = opts.hand.slice(); G.ai.deck = [];
+        const held = G.ai.hand.slice();
+        I.aiPlay();
+        const cast = held.filter(c => G.ai.hand.indexOf(c) < 0);   // read before pumping:
+        G.ai.hand.length = 0; G.ai.gems = 0;                        // pumping gives it more turns
+        for (let i=0;i<45;i++) __pump(1);
+        return { cast,
+                 burned: G.slots.filter(s => s.side==='you' && s.field!=='plains').map(s => s.lane),
+                 workers: sl.units.length,
+                 warder: !!I.mageIn(sl) }; }"""
+
+    print("\n-- it does not burn the ground under its own men --")
+    own = page.evaluate(SETUP, {"hand": ["fireball"], "ownMen": True, "mage": False})
+    print(f"        cast {own['cast']}, scorched lanes {own['burned']} (its men stand in lane 1)")
+    check("it spares the square its own men are in", 1 in own["burned"], False)
+
+    free = page.evaluate(SETUP, {"hand": ["fireball"], "ownMen": False, "mage": False})
+    check("with nobody of its own there it burns it", 1 in free["burned"], True)
+    check("  and the men in it die", free["workers"], 0)
+
+    print("\n-- it answers a warder with stone, not with fire --")
+    both = page.evaluate(SETUP, {"hand": ["fireball", "landslide"], "ownMen": False, "mage": True})
+    print(f"        warded square, fire and stone in hand: cast {both['cast']}")
+    check("it reaches for the landslide", both["cast"], ["landslide"])
+    # Whether the warder is actually buried is a coin flip -- stone rates him
+    # a labourer, which is the whole counterplay. What must be true every time
+    # is that the stone was thrown at the square he was shielding.
+    check("and throws it at the warded square", 1 in both["burned"], True)
+
+    plain = page.evaluate(SETUP, {"hand": ["fireball", "landslide"], "ownMen": False, "mage": False})
+    check("unwarded, it still opens with fire", plain["cast"], ["fireball"])
+
+    volley = page.evaluate(SETUP, {"hand": ["arrows"], "ownMen": False, "mage": True})
+    print(f"        warded square, only a volley in hand: cast {volley['cast']}")
+    check("it will not spend a volley on a shield", volley["cast"], [])
+    check("so the men behind it are untouched", volley["workers"], 3)
+
     b.close()
 
 print(f"\n{ok} passed, {fail} failed")
