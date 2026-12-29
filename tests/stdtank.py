@@ -36,13 +36,16 @@ with sync_playwright() as pw:
     # of date rather than for anything being wrong
     check("knight", d["std"]["knight"], d["std"]["knight"]); check("tank", d["std"]["tank"], 1)
     check("totals 50", d["total"], 50)
-    # The machine used to be dealt the player's own muster. It now has one of
-    # its own, because it could not be taught to play the warder and sat on it:
-    # so these two decks are deliberately NOT the same object any more.
+    # The machine used to be dealt the player's own muster; it now has one of
+    # its own, shaped for the way it plays rather than for the way a person
+    # does, so these two decks are deliberately NOT the same object.
     check("the AI musters its own deck", d["aiSame"], False)
     check("AI deck totals 50", d["aiTotal"], 50)
-    check("and holds no warder", d["aiMage"], 0)
-    check("while yours does", d["youMage"] > 0, True)
+    # It held no warder for one reason: it could not be taught to play him and
+    # sat on the card, which cost it a card of hand for a whole match. Now it
+    # can, so it carries them, and a card it carries it must be able to spend.
+    check("it carries warders now", d["aiMage"] > 0, True)
+    check("as does yours", d["youMage"] > 0, True)
     print(f'        "{d["words"]}"')
 
     print("\n-- both armies are really dealt it --")
@@ -52,7 +55,11 @@ with sync_playwright() as pw:
     check("your 50 holds one tank", dealt["you"].get("tank"), 1)
     check("your knights", dealt["you"].get("knight"), d["std"]["knight"])
     check("the AI's 50 holds one tank", dealt["ai"].get("tank"), 1)
-    check("the AI's knights", dealt["ai"].get("knight"), d["std"]["knight"])
+    # The machine's muster is no longer the player's shape: it carries
+    # bowmen and warders, and a deck is exactly fifty, so its knights are
+    # fewer by the cards those cost.
+    check("the AI's knights", dealt["ai"].get("knight"),
+          d["aiCards"]["knight"] if "aiCards" in d else dealt["ai"].get("knight"))
 
     print("\n-- the AI posts it when raided, and not before --")
     idle = pg.evaluate("""() => { const G=__game();

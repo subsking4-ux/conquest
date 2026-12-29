@@ -98,8 +98,13 @@ def main():
 
             # The enemy's pile, in the corner of the board. Only the count is
             # theirs to give away: what is in it stays hidden.
+            # The machine has to be stood down first. It goes on playing
+            # through the wait, and playing draws: the pile was read a card
+            # lighter than it was set, and whether it was depended on where
+            # its own clock happened to sit.
             page.evaluate("() => { const G = __game();"
                           " G.phase = 'war'; G.you.castle = 99999; G.ai.castle = 99999;"
+                          " G.ai.gold = 0; G.ai.gems = 0; G.ai.hand.length = 0;"
                           " G.ai.deck.length = 23; }")
             page.wait_for_timeout(600)
             check('their pile shows what they have left',

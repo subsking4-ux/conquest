@@ -248,11 +248,15 @@ def main():
         for d in decks:
             check(d['name'] + ' is still fifty', d['total'], 50)
             check(d['name'] + ' is inside the land cap', d['lands'] <= 10, True)
-        # He is the player's card for now. Knowing when the machine should
-        # post one costs it either its army or its tempo, and that is a
-        # tuning job rather than a condition of the card working.
+        # He was the player's card alone while the machine could not be
+        # taught when to post one. It can now, and the tuning that took is
+        # worth naming: the branch was gated on not starving, which an army
+        # still growing nearly always is, and it sat below the muster, which
+        # plays a knight and returns on nearly every tick it can afford one.
+        # So every muster carries him, and every muster must be able to.
         check('the player draws him', decks[0]['mage'] > 0, True)
-        check('and the machine does not', [d['name'] for d in decks[1:] if d['mage']], [])
+        check('and so does every muster the machine has',
+              [d['name'] for d in decks[1:] if not d['mage']], [])
 
         played = page.evaluate("""() => { const G = __game(), I = window.__inner;
             G.phase='war'; G.you.castle=99999; G.ai.castle=99999;

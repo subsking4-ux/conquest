@@ -1870,10 +1870,12 @@ const R = {
   igrisSwingSec: 1.5,    // Igris: 2 damage every 1.5s = 80/min, four times a knight
   mageDmg: 2, mageSwingSec: 4,   // 30 a minute, and nothing at all to Igris
   mageEatSec: 60,                // one wheat a minute, like any other man
-  // The bowman shoots at the warder's strength and twice his pace -- 60 a
-  // minute at range -- and falls back to a knight's arm when something
-  // closes: 1 every 3s, which is 20 a minute. Coming to him is the answer.
-  archerDmg: 2, archerSwingSec: 2,
+  // The bowman shoots at twice the warder's pace for half his sting -- 30 a
+  // minute at range, the warder's own rate spread over twice the shots --
+  // and falls back to a knight's arm when something closes: 1 every 3s,
+  // which is 20 a minute. Coming to him is the answer. A keep takes the
+  // arrow at the same strength, since both go through the one number.
+  archerDmg: 1, archerSwingSec: 2,
   // A true circle, not a lane's depth: lanes stand 5.4 apart, so at six he
   // reaches a neighbouring lane's men when they are roughly level with him,
   // and he reaches behind himself as readily as in front.
@@ -2003,9 +2005,23 @@ const STANDARD = { farmer: 6, miner: 6, knight: 8, tank: 1, mage: 2, plains: 4, 
 // out, the warder is the player's alone for now and the machine's armies are
 // exactly what they were. Giving it back is a change to this table and the
 // branch in aiPlay, which is already written and waiting.
-const AI_MUSTER = { farmer: 6, miner: 6, knight: 8, tank: 1, plains: 4, mine: 3, barracks: 3,
-                    fireball: 3, arrows: 3, heal: 1, landslide: 4, timewarp: 1, tactics: 3,
-                    scout: 2, traitor: 2 };
+// One bowman and one warder, bought with a landslide, a scout and a traitor,
+// and a seventh farmer to feed them: a deck is exactly fifty, so every card
+// added is a card taken, and where it is taken from matters twice over.
+// Out of the spells and the larder goes short -- two more mouths against the
+// same six farmers, and the machine starved itself through the build. Out of
+// the knights and it starves no one, but it is two fewer bodies it can lay
+// the moment it can afford one, and the quiet between its purchases grew
+// past the twenty-odd seconds the economy alone explains. Both were measured
+// and both were wrong. The farmer answers the first and keeping all eight
+// knights answers the second. The
+// warder was kept out of here for one reason only -- the machine could not be
+// taught to play him and sat on the card -- and that reason is gone, so the
+// machine's muster is the player's shape again rather than a hole where a
+// card should be.
+const AI_MUSTER = { farmer: 7, miner: 6, knight: 8, tank: 1, mage: 1, archer: 1, plains: 4,
+                    mine: 3, barracks: 3, fireball: 3, arrows: 3, heal: 1, landslide: 3,
+                    timewarp: 1, tactics: 3, scout: 1, traitor: 1 };
 // Written for when the AI gets decks of its own. It plays the standard muster
 // today; these are here so the shapes are settled when that work starts, and
 // nothing reads them yet.
@@ -2021,15 +2037,20 @@ const AI_DECKS = [
   // Bodies, early, and few spells to buy them with. It keeps barely enough
   // miners to throw the odd volley and spends everything else on men.
   { name: 'warband',
-    cards: { knight: 15, tank: 2, farmer: 9, miner: 3, plains: 5, mine: 1,
-             barracks: 4, arrows: 3, landslide: 1, tactics: 4, heal: 2, traitor: 1 },
+    // one warder only: he wants a gem, and this deck keeps barely enough
+    // miners to throw the odd volley
+    cards: { knight: 13, tank: 2, mage: 1, archer: 1, farmer: 9, miner: 3, plains: 5,
+             mine: 1, barracks: 4, arrows: 3, landslide: 1, tactics: 4, heal: 2, traitor: 1 },
     way: { miners: 2, farmers: 4, stack: 2, hunger: 0, spells: 1.3 } },
 
   // Burns your board instead of out-fighting it: gems first, then fire. Few
   // men, so it lets a square stand thicker than the others would.
   { name: 'pyre',
-    cards: { knight: 9, tank: 2, farmer: 7, miner: 8, plains: 3, mine: 4,
-             barracks: 2, fireball: 4, arrows: 4, landslide: 3, timewarp: 2, traitor: 2 },
+    // three: it digs more gems than anyone and has the fewest men to lose,
+    // so a square it does hold is worth warding
+    cards: { knight: 7, tank: 2, mage: 1, archer: 1, farmer: 7, miner: 8, plains: 3,
+             mine: 4, barracks: 2, fireball: 4, arrows: 4, landslide: 3, timewarp: 2,
+             traitor: 2 },
     way: { miners: 5, farmers: 4, stack: 3, hunger: 1, spells: 0.7 } }
 ];
 const DECK_ORDER = ['knight','tank','mage','archer','farmer','miner','plains','mine','barracks',
@@ -2223,6 +2244,21 @@ function softTex(w, h, draw) {
 // cell and stood on its floor, centred on its own ink rather than on its
 // canvas. Without this a replacement either hangs off the edge or floats in the
 // top-left corner, and the man appears to stand beside his own feet.
+// Build, not frame. Every figure is drawn in the same 44x36 and stands on
+// its bottom row, so the frame says nothing about how big the man inside it
+// is: measured on bulk rather than on outline -- a staff and a bow are one
+// or two pixels thick and never reach a quarter of the fullest row -- a
+// knight is 30 tall, the warder 28 and the bowman 34. Side by side the
+// warder read as a boy and the bowman as a giant. These bring both to a
+// knight's build, and they scale the quad rather than resampling the art,
+// so no pixel is thrown away to get there. The sprite is anchored at its
+// feet, so a figure stays on the ground whichever way this goes.
+const ART_SCALE = { mage: 30 / 28, archer_l: 30 / 34, archer_r: 30 / 34 };
+// a death effect is handed a texture, not a body, so it reads the build back
+// out of the texture's own name
+const scaleOfTex = tex => ART_SCALE[(TEX_KEY.get(tex) || '')
+                                    .replace(/_(fa|ba|f|b)$/, '')] || 1;
+
 function fitFrame(x, img, dy) {
   if (img.width === SW && img.height === SH) { x.drawImage(img, 0, dy); return; }
   const iw = img.width, ih = img.height;
@@ -2919,9 +2955,10 @@ const mageIn = s => (G.knights || []).find(k =>
 // snapshot, and nothing to get out of step with where he actually is.
 const atBackPost = k => !k.isArcher
   || Math.abs(k.z - magePos({ side: k.side, lane: k.lane }).z) < .4;
-const backIn = s => (G.knights || []).find(k =>
+const backTaken = (side, lane) => (G.knights || []).find(k =>
   (k.isMage || k.isArcher) && !k.dead && !k.gone
-  && k.side === s.side && k.lane === s.lane && atBackPost(k)) || null;
+  && k.side === side && k.lane === lane && atBackPost(k)) || null;
+const backIn = s => backTaken(s.side, s.lane);
 // A posted Tank stands on the field rather than in the roster, so that he can
 // walk his square, but he takes up a place in that square like anyone else.
 const capLeft = s => R.capacity - s.units.length - tanksIn(s);
@@ -3251,13 +3288,14 @@ function placeVisual(u, x, z) {
   // a short squash on the beat they work or swing — reads as effort at this size
   const act = u.actT > 0 ? Math.sin((1 - u.actT / .42) * Math.PI) : 0;
   const lean = act * (u.facing === 'b' ? -.22 : .22);
-  u.sprite.scale.set(UNIT_W * (1 + act * .1), UNIT_H * (1 - act * .13), 1);
+  const sc = ART_SCALE[u.art] || 1;
+  u.sprite.scale.set(UNIT_W * sc * (1 + act * .1), UNIT_H * sc * (1 - act * .13), 1);
   u.sprite.position.set(x, 0, z + lean);
 
   // a swing bar only means something while he is swinging
   const showBar = u.type !== 'knight' || u.state === 'fight';
   u.barBg.visible = u.barFg.visible = showBar;
-  const topY = UNIT_H + .42;
+  const topY = UNIT_H * sc + .42;     // his bars sit above his own head
   const bx = x + (ART_DX[u.art] || 0);       // over the body, not the frame
   u.barBg.position.set(bx, topY, z);
   u.barFg.position.set(bx - .58 + .04, topY, z + .01);
@@ -4626,12 +4664,20 @@ function tacticTakes(k, destSlot) {
   // but what he needs at the far end is the fourth place, not one of the
   // three. A square with a full rank will take him; a square that already
   // has a warder will not.
-  // The bowman answers it on the same terms, and against the same seat: the
-  // square he is sent to must have its back rank free, whoever is in it.
-  if (k.isMage || k.isArcher) {
+  // The warder holds his own ground and will not be sent across the field.
+  if (k.isMage) {
     if (destSlot.side !== k.side) return false;
     if (destSlot === slotOf(k.side, k.lane)) return true;
     return !backIn(destSlot);
+  }
+  // The bowman will. He is the one back-rank body that advances, so an order
+  // that could only pull him between his own squares could not follow him
+  // once he had left them: he takes a square on either side of the field,
+  // and what must be free is his own back place in that lane, not the one
+  // the enemy keeps there.
+  if (k.isArcher) {
+    if (destSlot.lane === k.lane) return true;
+    return !backTaken(k.side, destSlot.lane);
   }
   if (!k.isTank) return true;
   if (destSlot.side !== k.side) return false;
@@ -5086,7 +5132,8 @@ function collapseDeath(tex, x, z) { foldDown(tex, x, z, .70); }
 
 function foldDown(tex, x, z, dur) {
   if (!tex) return;
-  const s = billboard(tex, UNIT_W, UNIT_H, true, { depthWrite: false });
+  const d = scaleOfTex(tex);
+  const s = billboard(tex, UNIT_W * d, UNIT_H * d, true, { depthWrite: false });
   s.position.set(x, 0, z);
   scene.add(s);
   G.deaths.push({ s, t: 0, dur });
@@ -5394,7 +5441,8 @@ function moteBurst(x, y, z) {
 // the stones.
 function fellDeath(tex, x, z) {
   if (tex) {
-    const s = billboard(tex, UNIT_W, UNIT_H, true, { depthWrite: false });
+    const d = scaleOfTex(tex);
+    const s = billboard(tex, UNIT_W * d, UNIT_H * d, true, { depthWrite: false });
     s.position.set(x, 0, z);
     scene.add(s);
     G.deaths.push({ s, t: 0, dur: .62, kind: 'fell',
@@ -5572,10 +5620,14 @@ function faceToward(u, z) {
 // flick between two men a hair apart in distance and finish neither, and it
 // is also what the player is promised: the closest, and then that one.
 function archerMark(c) {
-  const live = c.foes.filter(f => !f.gone && !f.dead);
-  if (!(c.mark && live.indexOf(c.mark) >= 0)) {
+  // He holds his mark until it is dead, whether or not it is still inside
+  // his circle. A man who steps back out of range does not get to make the
+  // bowman forget him: the shots stop, the choice does not. Only when the
+  // mark falls does he look around again, and then he takes the nearest.
+  if (!(c.mark && !c.mark.gone && !c.mark.dead)) {
     let near = null, best = Infinity;
-    for (const f of live) {
+    for (const f of c.foes) {
+      if (f.gone || f.dead) continue;
       const d = Math.hypot(worldX(f) - worldX(c), f.z - c.z);
       if (d < best) { best = d; near = f; }
     }
@@ -5592,6 +5644,12 @@ function archerMark(c) {
     if (c.art !== want) c.art = want;
   }
 }
+
+// The mark is his until it dies; the shot is only there while it stands in
+// the circle. Standing still is tied to this and not to "anything in range",
+// so he does not freeze in front of a man he has refused to switch to.
+const archerInRange = c => !!(c.mark && !c.mark.gone && !c.mark.dead
+  && Math.hypot(worldX(c.mark) - worldX(c), c.mark.z - c.z) <= R.archerRange);
 
 function combatTick(dt) {
   const speed = Math.abs(YOU_Z - FOE_Z) / R.crossSec;
@@ -5641,10 +5699,11 @@ function combatTick(dt) {
   for (const c of list) {
     if (c.gone) continue;
     if (c.actT > 0) c.actT -= dt;
-    if (!c.foes.length) { c.engaged = false; c.mark = null; continue; }
-    c.engaged = true;
-    // before the swing clock is read: which arm he uses depends on his mark
+    // before anything else, and before the swing clock, which reads his mark:
+    // he keeps his even on a tick where nothing at all is in reach
     if (c.isArcher) archerMark(c);
+    if (!c.foes.length) { c.engaged = false; continue; }
+    c.engaged = true;
     if (c.type === 'knight') {
       c.state = 'fight';
       // a besieger at the gate must come about when a defender reaches him
@@ -5664,7 +5723,10 @@ function combatTick(dt) {
     if (!live.length) continue;
     // the bowman finishes what he started rather than the weakest thing in
     // reach, which is the whole of what locking on means
-    if (c.isArcher && c.mark && !c.mark.gone) { blows.push([c, c.mark]); continue; }
+    if (c.isArcher) {
+      if (archerInRange(c)) blows.push([c, c.mark]);
+      continue;                                   // his mark or nobody
+    }
     live.sort((a, b) => a.hp - b.hp);                      // finish the weakest first
     blows.push([c, live[0]]);
   }
@@ -5692,7 +5754,12 @@ function combatTick(dt) {
 
   // movement, for knights not currently in a melee
   for (const k of G.knights) {
-    if (k.dead || k.gone || (k.foes && k.foes.length)) continue;
+    if (k.dead || k.gone) continue;
+    // Everyone else halts because something is in reach. The bowman halts
+    // because his own mark is: with the lock held past the edge of the
+    // circle, the two are no longer the same thing, and reading the old one
+    // left him standing in front of a man he had already refused.
+    if (k.isArcher ? (!k.order && archerInRange(k)) : (k.foes && k.foes.length)) continue;
     // The warder never advances, never falls back and never batters a gate.
     // He is moved by one thing only, which is a Tactics order, and that is
     // handled where a tank's is.
@@ -6027,6 +6094,71 @@ function aiPlay() {
     const s = ground('mine') || (p.gems < 2 ? mine.find(s => capLeft(s) > 0) : null);
     if (s && !canPlay('foe', 'miner', s)) { playCard('foe', 'miner', s); return true; }
   }
+  // 4b. the specialists, ahead of the ordinary soldier but paid for only out
+  // of money the soldier was not going to get. Below the muster they were
+  // never reached at all -- the muster plays a knight and returns on nearly
+  // every tick it can afford one -- and simply above it they took the army's
+  // place: the build went quiet for half a minute at a time and the machine
+  // starved itself, which is the old gold-stall wearing a new hat. So they
+  // sit first and ask for a real surplus. A knight is two gold; at eight in
+  // hand a bowman is not costing one, and the warder wants gems the muster
+  // has no use for anyway.
+  if (has('mage')) {
+    const mp = priceOf(CARD.mage);
+    let best = null, most = 1;
+    for (const s2 of G.slots) {
+      if (s2.side !== 'foe' || mageIn(s2)) continue;
+      const n = s2.units.length;
+      if (n > most) { most = n; best = s2; }
+    }
+    // The gate wants to be loose enough that the card is playable at all. At
+    // three of each in hand it needed four gold and five gems at once -- the
+    // warder cost two gems then -- which against two gems a minute it rarely
+    // held, so the warder sat in hand
+    // for whole matches, the hand was four cards wide, and the machine went
+    // half a minute at a time building nothing. That is the old gold-stall in
+    // new clothes. A modest surplus and a larder that is not going backwards
+    // is the whole of what it should wait for; the square test below does the
+    // rest of the work.
+    // fed, not "not starving". A larder going backwards is the normal state
+    // of an army that is still growing, so !famine barred the warder for all
+    // but a handful of ticks in a match and he sat in hand exactly as he did
+    // when he had no branch at all. fed is the gate the knight and the tank
+    // already use, and he is a body like them.
+    if (best && fed && p.gold >= mp.gold + 4 && p.gems >= mp.gems + 3
+        && !canPlay('foe', 'mage', best)) {
+      playCard('foe', 'mage', best);
+      return true;
+    }
+  }
+
+  // The bowman, posted behind whichever of its lanes is thickest. He is not
+  // the warder and the reasoning is not the warder's: nothing is being
+  // protected, he is being given a screen. Two health walking out in front
+  // of an empty lane is two gold handed over, so the machine will not post
+  // one into a lane with nobody in it -- and because he advances, "thickest
+  // now" is a fair guess at "least alone in ten seconds".
+  if (has('archer')) {
+    const ap = priceOf(CARD.archer);
+    let best = null, most = 0;
+    for (const s2 of G.slots) {
+      if (s2.side !== 'foe' || backIn(s2)) continue;
+      let n = s2.units.length;
+      for (const k of G.knights)
+        if (k.side === 'foe' && !k.dead && !k.gone && k.lane === s2.lane
+            && !k.isArcher && !k.isMage) n++;
+      if (n > most) { most = n; best = s2; }
+    }
+    // Gold alone, and a surplus rather than the last of it: the gate that
+    // starved the warder was two purses at once, and this one only has the
+    // one to open, so it can afford to be simple.
+    if (best && fed && p.gold >= ap.gold + 6
+        && !canPlay('foe', 'archer', best)) {
+      playCard('foe', 'archer', best);
+      return true;
+    }
+  }
+
   // 5. army
   if (muster()) return true;
   // 5. spells, cheapest useful first
@@ -6139,30 +6271,6 @@ function aiPlay() {
   // nothing on the field, so he comes after the spells that do -- but before
   // the traitor, because a square of workers under a fireball is a worse loss
   // than two cards out of a hand.
-  if (has('mage')) {
-    const mp = priceOf(CARD.mage);
-    let best = null, most = 1;
-    for (const s2 of G.slots) {
-      if (s2.side !== 'foe' || mageIn(s2)) continue;
-      const n = s2.units.length;
-      if (n > most) { most = n; best = s2; }
-    }
-    // The gate wants to be loose enough that the card is playable at all. At
-    // three of each in hand it needed four gold and five gems at once -- the
-    // warder cost two gems then -- which against two gems a minute it rarely
-    // held, so the warder sat in hand
-    // for whole matches, the hand was four cards wide, and the machine went
-    // half a minute at a time building nothing. That is the old gold-stall in
-    // new clothes. A modest surplus and a larder that is not going backwards
-    // is the whole of what it should wait for; the square test below does the
-    // rest of the work.
-    if (best && !famine && p.gold >= mp.gold + 1 && p.gems >= mp.gems + 1
-        && !canPlay('foe', 'mage', best)) {
-      playCard('foe', 'mage', best);
-      return true;
-    }
-  }
-
   const tp = priceOf(CARD.traitor);
   if (has('traitor') && G.you.hand.length >= 3
       && p.gold >= tp.gold + 3 && p.gems >= tp.gems + 3
@@ -8187,7 +8295,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   get tacticChosen() { return tacticChosen.slice(); },
   get tactic() { return tactic; },
   tacticTap, badTactic, TACTIC_MAX, tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf, slotRoster,
-  ART_DX, ART_INK, WARD_Y, BOLT_FLY, MAGE_REACH, CONTACT,
+  ART_DX, ART_INK, ART_SCALE, WARD_Y, BOLT_FLY, MAGE_REACH, CONTACT,
   backIn, atBackPost, archerClose, archerMark, archerShot, SHAFT_FLY, worldX,
   mageIn, magePos, addCreature,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,
