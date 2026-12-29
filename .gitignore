@@ -5,3 +5,6 @@ node_modules/
 .wrangler/
 .dev.vars
 .dev.vars.*
+
+# pixelfx render output: contact sheets and frames, regenerated on demand
+vendor/pixelfx/records/
