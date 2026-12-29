@@ -1986,15 +1986,26 @@ const DECK_SIZE = 50;
 // two commonest cards rather than out of any one of them, so neither the
 // muster nor the harvest takes the whole cost of making room. The ten lands
 // are never what pays: the cap sits exactly on them.
-// The warder's two places come out of the spells, not out of the muster. Paid
-// for in knights it cost the machine a man and a half of army, and an army
-// thinner by that much stopped spreading across the lanes -- it was holding
-// one with two men where it used to hold two with three.
-const STANDARD = { farmer: 6, miner: 6, knight: 8, tank: 1, mage: 2, plains: 4, mine: 3,
-                   barracks: 3, fireball: 3, arrows: 3, heal: 1, landslide: 3, timewarp: 1,
-                   tactics: 2, scout: 2, traitor: 2 };
+// One warder and one bowman, bought with a landslide, a scout and a traitor,
+// and a seventh farmer to feed them: a deck is exactly fifty, so every card
+// added is a card taken, and where it is taken from matters twice over.
+// Taken out of the spells and the larder goes short -- two more mouths
+// against the same six farmers. Taken out of the knights and nobody starves,
+// but there are two fewer bodies to lay the moment one is affordable, and
+// the quiet between purchases grows past what the economy alone explains.
+// Both were measured on the machine playing this deck and both were wrong.
+// The farmer answers the first and keeping all eight knights the second.
+// The ten lands are never what pays: the cap sits exactly on them.
+const STANDARD = { farmer: 7, miner: 6, knight: 8, tank: 1, mage: 1, archer: 1, plains: 4,
+                   mine: 3, barracks: 3, fireball: 3, arrows: 3, heal: 1, landslide: 3,
+                   timewarp: 1, tactics: 3, scout: 1, traitor: 1 };
 
-// The machine's own muster, which is the one above without the warder.
+// The machine musters what the player does -- the same object, so the two
+// cannot drift apart by someone editing one of them. They were split for one
+// reason, that the machine could not be taught to play the warder and sat on
+// the card, and that reason is gone. Both sides now answer the same deck,
+// which is also the only honest way to read a match: whatever beat you was
+// dealt what you were dealt.
 //
 // Knowing when to post one is a tuning problem of its own and not a small
 // one: too eager and it spends its turns warding instead of fielding an army,
@@ -2005,23 +2016,7 @@ const STANDARD = { farmer: 6, miner: 6, knight: 8, tank: 1, mage: 2, plains: 4, 
 // out, the warder is the player's alone for now and the machine's armies are
 // exactly what they were. Giving it back is a change to this table and the
 // branch in aiPlay, which is already written and waiting.
-// One bowman and one warder, bought with a landslide, a scout and a traitor,
-// and a seventh farmer to feed them: a deck is exactly fifty, so every card
-// added is a card taken, and where it is taken from matters twice over.
-// Out of the spells and the larder goes short -- two more mouths against the
-// same six farmers, and the machine starved itself through the build. Out of
-// the knights and it starves no one, but it is two fewer bodies it can lay
-// the moment it can afford one, and the quiet between its purchases grew
-// past the twenty-odd seconds the economy alone explains. Both were measured
-// and both were wrong. The farmer answers the first and keeping all eight
-// knights answers the second. The
-// warder was kept out of here for one reason only -- the machine could not be
-// taught to play him and sat on the card -- and that reason is gone, so the
-// machine's muster is the player's shape again rather than a hole where a
-// card should be.
-const AI_MUSTER = { farmer: 7, miner: 6, knight: 8, tank: 1, mage: 1, archer: 1, plains: 4,
-                    mine: 3, barracks: 3, fireball: 3, arrows: 3, heal: 1, landslide: 3,
-                    timewarp: 1, tactics: 3, scout: 1, traitor: 1 };
+const AI_MUSTER = STANDARD;
 // Written for when the AI gets decks of its own. It plays the standard muster
 // today; these are here so the shapes are settled when that work starts, and
 // nothing reads them yet.
