@@ -104,18 +104,26 @@ def main():
 
                 seen = page.evaluate("""(s) => {
                     const view = document.getElementById('view-' + s);
-                    const inner = view.querySelector('.view-in');
+                    // Home is a full-bleed map with no column: it is laid out
+                    // edge to edge on purpose, so the view itself is the
+                    // measure. Every other screen still has its .view-in.
+                    const inner = view.querySelector('.view-in') || view;
                     const r = inner.getBoundingClientRect();
-                    // anything poking out of the side of the window
+                    // anything poking out of the side of the window. Content
+                    // inside an svg is cropped by its viewBox, and reports
+                    // boxes outside the window while being invisible, so the
+                    // svg is measured and its children are not.
                     let spill = 0;
                     for (const e of view.querySelectorAll('*')) {
+                        if (e.closest('svg')) continue;
                         const b = e.getBoundingClientRect();
                         if (b.width && (b.left < -1 || b.right > innerWidth + 1)) spill++;
                     }
-                    // every button must be reachable: inside the window, or
-                    // inside something that scrolls to it
+                    // every control must be reachable: inside the window, or
+                    // inside something that scrolls to it. A map place is a
+                    // <g role="button">, not a <button>.
                     let stranded = 0;
-                    for (const btn of view.querySelectorAll('button')) {
+                    for (const btn of view.querySelectorAll('button,[role="button"]')) {
                         const b = btn.getBoundingClientRect();
                         if (!b.width && !b.height) continue;
                         if (b.left < -1 || b.right > innerWidth + 1) stranded++;
