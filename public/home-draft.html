@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Conquest &mdash; home (draft)</title>
+<style>
+@font-face{font-family:'Citadel';font-style:normal;font-weight:400;font-display:swap;
+  src:url(vendor/fonts/citadel.woff2) format('woff2')}
+@font-face{font-family:'DM Mono';font-style:normal;font-weight:500;font-display:swap;
+  src:url(vendor/fonts/dm-mono-500.woff2) format('woff2')}
+
+:root{
+  /* the game's own palette, plus the parchment this screen is drawn on */
+  --night:#1b1726; --gold:#f3c45c; --cream:#f3eee3;
+  --sheet:#e3cfa4; --sheet-lit:#f0e0bb; --sheet-dim:#c9b184;
+  --ink:#2e2213; --ink-soft:#6b5438; --ink-faint:#9a815c;
+  --stamp:#8e3b2f;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--night);
+  font-family:'Citadel',Georgia,serif;
+  color:var(--ink);
+  display:flex;align-items:center;justify-content:center;
+  /* critical UI never under a notch or a home bar */
+  padding:calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right))
+          calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+  -webkit-font-smoothing:none;
+}
+
+/* The sheet. Square-ish and centred, so it reads the same on a phone held
+   upright as on a monitor: the map scales, the ink does not reflow. */
+.sheet{
+  position:relative;
+  width:min(100%, 54rem);
+  aspect-ratio:4/3;
+  max-height:100%;
+  background:
+    radial-gradient(ellipse 60% 50% at 22% 18%, #00000012, #0000 60%),
+    radial-gradient(ellipse 50% 40% at 82% 76%, #00000014, #0000 60%),
+    linear-gradient(145deg, var(--sheet-lit), var(--sheet) 45%, var(--sheet-dim));
+  box-shadow:0 0 0 2px var(--ink), 0 0 0 6px #00000055, 0 14px 0 #00000033;
+}
+/* On a phone the sheet fills the screen instead of floating in a letterbox:
+   a home screen that leaves half the glass empty reads as an unfinished page. */
+@media (max-aspect-ratio:3/4){ .sheet{ aspect-ratio:auto; height:100% } }
+
+/* grain and foxing, drawn not photographed */
+.sheet::before{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background-image:
+    radial-gradient(circle at 12% 72%, #9a7a4a22 0 7px, #0000 8px),
+    radial-gradient(circle at 88% 22%, #9a7a4a1f 0 11px, #0000 12px),
+    radial-gradient(circle at 64% 88%, #9a7a4a1a 0 9px, #0000 10px);
+  mix-blend-mode:multiply;
+}
+
+.map{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+/* --- title ---------------------------------------------------------- */
+.head{position:absolute;top:4.5%;left:0;right:0;text-align:center;pointer-events:none}
+.head h1{
+  font-size:clamp(28px,6.2cqw,54px);letter-spacing:.06em;color:var(--ink);
+  text-shadow:2px 2px 0 #00000018;
+}
+.head p{
+  font-size:clamp(11px,1.9cqw,15px);color:var(--ink-soft);margin-top:.15em;
+  letter-spacing:.03em;
+}
+.sheet{container-type:inline-size}
+
+/* --- a place on the map --------------------------------------------- */
+.mark{
+  position:absolute;transform:translate(-50%,-50%);
+  display:grid;justify-items:center;gap:4px;
+  background:none;border:0;padding:6px;cursor:pointer;
+  font:inherit;color:inherit;
+}
+.mark svg{
+  display:block;
+  width:clamp(46px,9.2cqw,78px);height:auto;
+  shape-rendering:crispEdges;
+  filter:drop-shadow(2px 3px 0 #00000030);
+  transition:transform .12s steps(3);
+}
+.mark:hover svg,.mark:focus-visible svg{transform:translateY(-3px) scale(1.06)}
+
+/* the ring that says "this one", for a pointer and for a keyboard */
+.mark::before{
+  content:'';position:absolute;top:2px;left:50%;transform:translateX(-50%);
+  width:clamp(60px,11.4cqw,94px);height:clamp(60px,11.4cqw,94px);
+  border:2px dashed var(--ink-faint);opacity:0;
+  transition:opacity .12s linear;
+}
+.mark:hover::before{opacity:.55}
+/* focus must not look like hover: solid, inked, unmistakable */
+.mark:focus-visible{outline:none}
+.mark:focus-visible::before{opacity:1;border:3px solid var(--stamp);border-style:solid}
+
+/* --- the name plate -------------------------------------------------- */
+.plate{
+  position:relative;
+  padding:3px 9px 4px;
+  background:var(--sheet-lit);
+  border:2px solid var(--ink);
+  box-shadow:3px 3px 0 #00000028;
+  font-size:clamp(12px,2.1cqw,17px);
+  letter-spacing:.04em;white-space:nowrap;color:var(--ink);
+  opacity:1;transform:translateY(0);
+  transition:opacity .12s linear, transform .12s steps(2);
+}
+/* Reveal on hover ONLY where hovering is a thing. A phone has no hover, so
+   on touch every plate stays up -- an icon nobody can read is not a menu. */
+@media (hover:hover) and (pointer:fine){
+  .plate{opacity:0;transform:translateY(-4px)}
+  .mark:hover .plate,.mark:focus-visible .plate{opacity:1;transform:translateY(0)}
+}
+
+/* --- footer --------------------------------------------------------- */
+.foot{
+  position:absolute;left:0;right:0;bottom:7.5%;text-align:center;
+  font-family:'DM Mono',ui-monospace,monospace;
+  font-size:clamp(10px,1.7cqw,13px);color:var(--ink-soft);letter-spacing:.02em;
+}
+</style></head><body>
+<main class="sheet">
+
+<svg class="map" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path d="M0 6 L6 0" stroke="#6b5438" stroke-width=".5" opacity=".25"/>
+    </pattern>
+  </defs>
+  <path d="M400 0 L400 300 L318 300 Q300 250 326 196 Q352 140 322 86 Q300 42 330 0 Z" fill="url(#hatch)" opacity=".9"/>
+  <path d="M330 0 Q300 42 322 86 Q352 140 326 196 Q300 250 318 300" fill="none" stroke="#6b5438" stroke-width="1.6" opacity=".7"/>
+  <path d="M142 0 Q156 56 132 96 Q106 140 140 184 Q170 224 150 300" fill="none" stroke="#6b5438" stroke-width="2.2" opacity=".45"/>
+  <path d="M200 132 L88 102 M200 132 L304 69 M200 132 L112 219 M200 132 L296 213" fill="none" stroke="#6b5438" stroke-width="1.2" stroke-dasharray="4 5" opacity=".5"/>
+  <path d="M53 58 Q66 45 79 58" fill="none" stroke="#6b5438" stroke-width="1.3" opacity=".55"/>
+  <path d="M78 52 Q88 42 98 52" fill="none" stroke="#6b5438" stroke-width="1.3" opacity=".55"/>
+  <path d="M238 118 Q250 106 262 118" fill="none" stroke="#6b5438" stroke-width="1.3" opacity=".55"/>
+  <path d="M263 124 Q272 115 281 124" fill="none" stroke="#6b5438" stroke-width="1.3" opacity=".55"/>
+  <path d="M185 246 Q196 235 207 246" fill="none" stroke="#6b5438" stroke-width="1.3" opacity=".55"/>
+  <path d="M318 239 L323 248 L313 248 Z" fill="none" stroke="#6b5438" stroke-width="1.2" opacity=".55"/>
+  <path d="M332 247 L337 256 L327 256 Z" fill="none" stroke="#6b5438" stroke-width="1.2" opacity=".55"/>
+  <path d="M306 249 L311 258 L301 258 Z" fill="none" stroke="#6b5438" stroke-width="1.2" opacity=".55"/>
+  <path d="M72 157 L77 166 L67 166 Z" fill="none" stroke="#6b5438" stroke-width="1.2" opacity=".55"/>
+  <path d="M58 167 L63 176 L53 176 Z" fill="none" stroke="#6b5438" stroke-width="1.2" opacity=".55"/>
+  <path d="M86 167 L91 176 L81 176 Z" fill="none" stroke="#6b5438" stroke-width="1.2" opacity=".55"/>
+  <g transform="translate(50,262)" opacity=".6">
+    <circle r="13" fill="none" stroke="#6b5438" stroke-width="1.1"/>
+    <path d="M0 -17 L4 0 L0 17 L-4 0 Z" fill="#6b5438"/>
+    <path d="M-17 0 L0 -3.5 L17 0 L0 3.5 Z" fill="none" stroke="#6b5438" stroke-width="1"/>
+  </g>
+  <rect x="7" y="7" width="386" height="286" fill="none" stroke="#2e2213" stroke-width="1.8"/>
+  <rect x="12" y="12" width="376" height="276" fill="none" stroke="#2e2213" stroke-width=".8" opacity=".6"/>
+</svg>
+<div class="head"><h1>Conquest</h1>
+  <p>Three lanes, two castles, and a wall that holds for two minutes.</p></div>
+<button class="mark" style="left:50%;top:44%" data-go="hub" aria-label="Battle Hub">
+  <svg viewBox="0 0 20 20" role="img" aria-hidden="true">
+    <rect x="1" y="0" width="3" height="1" fill="#2e2213"/>
+    <rect x="16" y="0" width="3" height="1" fill="#2e2213"/>
+    <rect x="0" y="1" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="1" width="3" height="1" fill="#f2e6c8"/>
+    <rect x="4" y="1" width="1" height="1" fill="#2e2213"/>
+    <rect x="15" y="1" width="1" height="1" fill="#2e2213"/>
+    <rect x="16" y="1" width="3" height="1" fill="#f2e6c8"/>
+    <rect x="19" y="1" width="1" height="1" fill="#2e2213"/>
+    <rect x="0" y="2" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="2" width="3" height="1" fill="#f2e6c8"/>
+    <rect x="4" y="2" width="1" height="1" fill="#2e2213"/>
+    <rect x="15" y="2" width="1" height="1" fill="#2e2213"/>
+    <rect x="16" y="2" width="3" height="1" fill="#f2e6c8"/>
+    <rect x="19" y="2" width="1" height="1" fill="#2e2213"/>
+    <rect x="0" y="3" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="3" width="3" height="1" fill="#f2e6c8"/>
+    <rect x="4" y="3" width="1" height="1" fill="#b9c2d0"/>
+    <rect x="5" y="3" width="1" height="1" fill="#2e2213"/>
+    <rect x="14" y="3" width="1" height="1" fill="#2e2213"/>
+    <rect x="15" y="3" width="1" height="1" fill="#b9c2d0"/>
+    <rect x="16" y="3" width="3" height="1" fill="#f2e6c8"/>
+    <rect x="19" y="3" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="4" width="2" height="1" fill="#2e2213"/>
+    <rect x="3" y="4" width="2" height="1" fill="#b9c2d0"/>
+    <rect x="5" y="4" width="1" height="1" fill="#2e2213"/>
+    <rect x="14" y="4" width="1" height="1" fill="#2e2213"/>
+    <rect x="15" y="4" width="2" height="1" fill="#b9c2d0"/>
+    <rect x="17" y="4" width="2" height="1" fill="#2e2213"/>
+    <rect x="3" y="5" width="1" height="1" fill="#2e2213"/>
+    <rect x="4" y="5" width="2" height="1" fill="#b9c2d0"/>
+    <rect x="6" y="5" width="1" height="1" fill="#2e2213"/>
+    <rect x="13" y="5" width="1" height="1" fill="#2e2213"/>
+    <rect x="14" y="5" width="2" height="1" fill="#b9c2d0"/>
+    <rect x="16" y="5" width="1" height="1" fill="#2e2213"/>
+    <rect x="4" y="6" width="1" height="1" fill="#2e2213"/>
+    <rect x="5" y="6" width="2" height="1" fill="#b9c2d0"/>
+    <rect x="7" y="6" width="1" height="1" fill="#2e2213"/>
+    <rect x="12" y="6" width="1" height="1" fill="#2e2213"/>
+    <rect x="13" y="6" width="2" height="1" fill="#b9c2d0"/>
+    <rect x="15" y="6" width="1" height="1" fill="#2e2213"/>
+    <rect x="5" y="7" width="1" height="1" fill="#2e2213"/>
+    <rect x="6" y="7" width="2" height="1" fill="#b9c2d0"/>
+    <rect x="8" y="7" width="1" height="1" fill="#2e2213"/>
+    <rect x="11" y="7" width="1" height="1" fill="#2e2213"/>
+    <rect x="12" y="7" width="2" height="1" fill="#b9c2d0"/>
+    <rect x="14" y="7" width="1" height="1" fill="#2e2213"/>
+    <rect x="6" y="8" width="1" height="1" fill="#2e2213"/>
+    <rect x="7" y="8" width="2" height="1" fill="#b9c2d0"/>
+    <rect x="9" y="8" width="2" height="1" fill="#2e2213"/>
+    <rect x="11" y="8" width="2" height="1" fill="#b9c2d0"/>
+    <rect x="13" y="8" width="1" height="1" fill="#2e2213"/>
+    <rect x="6" y="9" width="1" height="1" fill="#2e2213"/>
+    <rect x="7" y="9" width="2" height="1" fill="#b9c2d0"/>
+    <rect x="9" y="9" width="2" height="1" fill="#2e2213"/>
+    <rect x="11" y="9" width="2" height="1" fill="#b9c2d0"/>
+    <rect x="13" y="9" width="1" height="1" fill="#2e2213"/>
+    <rect x="7" y="10" width="1" height="1" fill="#2e2213"/>
+    <rect x="8" y="10" width="4" height="1" fill="#b9c2d0"/>
+    <rect x="12" y="10" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="11" width="7" height="1" fill="#2e2213"/>
+    <rect x="9" y="11" width="2" height="1" fill="#b9c2d0"/>
+    <rect x="11" y="11" width="7" height="1" fill="#2e2213"/>
+    <rect x="1" y="12" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="12" width="7" height="1" fill="#e0a93c"/>
+    <rect x="9" y="12" width="2" height="1" fill="#b9c2d0"/>
+    <rect x="11" y="12" width="7" height="1" fill="#e0a93c"/>
+    <rect x="18" y="12" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="13" width="4" height="1" fill="#2e2213"/>
+    <rect x="6" y="13" width="2" height="1" fill="#7a4e2a"/>
+    <rect x="8" y="13" width="1" height="1" fill="#b9c2d0"/>
+    <rect x="9" y="13" width="2" height="1" fill="#2e2213"/>
+    <rect x="11" y="13" width="1" height="1" fill="#b9c2d0"/>
+    <rect x="12" y="13" width="2" height="1" fill="#7a4e2a"/>
+    <rect x="14" y="13" width="4" height="1" fill="#2e2213"/>
+    <rect x="5" y="14" width="1" height="1" fill="#2e2213"/>
+    <rect x="6" y="14" width="2" height="1" fill="#7a4e2a"/>
+    <rect x="8" y="14" width="1" height="1" fill="#b9c2d0"/>
+    <rect x="9" y="14" width="2" height="1" fill="#2e2213"/>
+    <rect x="11" y="14" width="1" height="1" fill="#b9c2d0"/>
+    <rect x="12" y="14" width="2" height="1" fill="#7a4e2a"/>
+    <rect x="14" y="14" width="1" height="1" fill="#2e2213"/>
+    <rect x="5" y="15" width="1" height="1" fill="#2e2213"/>
+    <rect x="6" y="15" width="2" height="1" fill="#7a4e2a"/>
+    <rect x="8" y="15" width="1" height="1" fill="#2e2213"/>
+    <rect x="11" y="15" width="1" height="1" fill="#2e2213"/>
+    <rect x="12" y="15" width="2" height="1" fill="#7a4e2a"/>
+    <rect x="14" y="15" width="1" height="1" fill="#2e2213"/>
+    <rect x="4" y="16" width="1" height="1" fill="#2e2213"/>
+    <rect x="5" y="16" width="1" height="1" fill="#b9c2d0"/>
+    <rect x="6" y="16" width="2" height="1" fill="#e0a93c"/>
+    <rect x="8" y="16" width="1" height="1" fill="#2e2213"/>
+    <rect x="11" y="16" width="1" height="1" fill="#2e2213"/>
+    <rect x="12" y="16" width="2" height="1" fill="#e0a93c"/>
+    <rect x="14" y="16" width="1" height="1" fill="#b9c2d0"/>
+    <rect x="15" y="16" width="1" height="1" fill="#2e2213"/>
+    <rect x="5" y="17" width="1" height="1" fill="#2e2213"/>
+    <rect x="6" y="17" width="2" height="1" fill="#e0a93c"/>
+    <rect x="8" y="17" width="1" height="1" fill="#2e2213"/>
+    <rect x="11" y="17" width="1" height="1" fill="#2e2213"/>
+    <rect x="12" y="17" width="2" height="1" fill="#e0a93c"/>
+    <rect x="14" y="17" width="1" height="1" fill="#2e2213"/>
+    <rect x="6" y="18" width="2" height="1" fill="#2e2213"/>
+    <rect x="12" y="18" width="2" height="1" fill="#2e2213"/>
+  </svg>
+  <span class="plate">Battle Hub</span>
+</button>
+<button class="mark" style="left:76%;top:23%" data-go="standings" aria-label="Standings">
+  <svg viewBox="0 0 16 16" role="img" aria-hidden="true">
+    <rect x="5" y="1" width="6" height="1" fill="#2e2213"/>
+    <rect x="3" y="2" width="2" height="1" fill="#2e2213"/>
+    <rect x="5" y="2" width="6" height="1" fill="#e0a93c"/>
+    <rect x="11" y="2" width="2" height="1" fill="#2e2213"/>
+    <rect x="2" y="3" width="1" height="1" fill="#2e2213"/>
+    <rect x="3" y="3" width="3" height="1" fill="#e0a93c"/>
+    <rect x="6" y="3" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="10" y="3" width="3" height="1" fill="#e0a93c"/>
+    <rect x="13" y="3" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="4" width="1" height="1" fill="#2e2213"/>
+    <rect x="3" y="4" width="3" height="1" fill="#e0a93c"/>
+    <rect x="6" y="4" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="10" y="4" width="3" height="1" fill="#e0a93c"/>
+    <rect x="13" y="4" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="5" width="1" height="1" fill="#2e2213"/>
+    <rect x="3" y="5" width="10" height="1" fill="#e0a93c"/>
+    <rect x="13" y="5" width="1" height="1" fill="#2e2213"/>
+    <rect x="3" y="6" width="2" height="1" fill="#2e2213"/>
+    <rect x="5" y="6" width="6" height="1" fill="#e0a93c"/>
+    <rect x="11" y="6" width="2" height="1" fill="#2e2213"/>
+    <rect x="4" y="7" width="1" height="1" fill="#2e2213"/>
+    <rect x="5" y="7" width="6" height="1" fill="#e0a93c"/>
+    <rect x="11" y="7" width="1" height="1" fill="#2e2213"/>
+    <rect x="5" y="8" width="1" height="1" fill="#2e2213"/>
+    <rect x="6" y="8" width="4" height="1" fill="#e0a93c"/>
+    <rect x="10" y="8" width="1" height="1" fill="#2e2213"/>
+    <rect x="4" y="9" width="2" height="1" fill="#2e2213"/>
+    <rect x="6" y="9" width="4" height="1" fill="#e0a93c"/>
+    <rect x="10" y="9" width="2" height="1" fill="#2e2213"/>
+    <rect x="3" y="10" width="1" height="1" fill="#2e2213"/>
+    <rect x="4" y="10" width="8" height="1" fill="#e0a93c"/>
+    <rect x="12" y="10" width="1" height="1" fill="#2e2213"/>
+    <rect x="3" y="11" width="1" height="1" fill="#2e2213"/>
+    <rect x="4" y="11" width="8" height="1" fill="#e0a93c"/>
+    <rect x="12" y="11" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="12" width="1" height="1" fill="#2e2213"/>
+    <rect x="3" y="12" width="10" height="1" fill="#7a4e2a"/>
+    <rect x="13" y="12" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="13" width="1" height="1" fill="#2e2213"/>
+    <rect x="3" y="13" width="10" height="1" fill="#7a4e2a"/>
+    <rect x="13" y="13" width="1" height="1" fill="#2e2213"/>
+    <rect x="3" y="14" width="10" height="1" fill="#2e2213"/>
+  </svg>
+  <span class="plate">Standings</span>
+</button>
+<button class="mark" style="left:22%;top:34%" data-go="decks" aria-label="Decks">
+  <svg viewBox="0 0 16 16" role="img" aria-hidden="true">
+    <rect x="2" y="2" width="12" height="1" fill="#2e2213"/>
+    <rect x="1" y="3" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="3" width="12" height="1" fill="#8e3b2f"/>
+    <rect x="14" y="3" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="4" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="4" width="1" height="1" fill="#8e3b2f"/>
+    <rect x="3" y="4" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="7" y="4" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="9" y="4" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="13" y="4" width="1" height="1" fill="#8e3b2f"/>
+    <rect x="14" y="4" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="5" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="5" width="1" height="1" fill="#8e3b2f"/>
+    <rect x="3" y="5" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="7" y="5" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="9" y="5" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="13" y="5" width="1" height="1" fill="#8e3b2f"/>
+    <rect x="14" y="5" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="6" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="6" width="1" height="1" fill="#8e3b2f"/>
+    <rect x="3" y="6" width="1" height="1" fill="#f2e6c8"/>
+    <rect x="4" y="6" width="3" height="1" fill="#7a4e2a"/>
+    <rect x="7" y="6" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="9" y="6" width="3" height="1" fill="#7a4e2a"/>
+    <rect x="12" y="6" width="1" height="1" fill="#f2e6c8"/>
+    <rect x="13" y="6" width="1" height="1" fill="#8e3b2f"/>
+    <rect x="14" y="6" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="7" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="7" width="1" height="1" fill="#8e3b2f"/>
+    <rect x="3" y="7" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="7" y="7" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="9" y="7" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="13" y="7" width="1" height="1" fill="#8e3b2f"/>
+    <rect x="14" y="7" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="8" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="8" width="1" height="1" fill="#8e3b2f"/>
+    <rect x="3" y="8" width="1" height="1" fill="#f2e6c8"/>
+    <rect x="4" y="8" width="3" height="1" fill="#7a4e2a"/>
+    <rect x="7" y="8" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="9" y="8" width="3" height="1" fill="#7a4e2a"/>
+    <rect x="12" y="8" width="1" height="1" fill="#f2e6c8"/>
+    <rect x="13" y="8" width="1" height="1" fill="#8e3b2f"/>
+    <rect x="14" y="8" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="9" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="9" width="1" height="1" fill="#8e3b2f"/>
+    <rect x="3" y="9" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="7" y="9" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="9" y="9" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="13" y="9" width="1" height="1" fill="#8e3b2f"/>
+    <rect x="14" y="9" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="10" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="10" width="1" height="1" fill="#8e3b2f"/>
+    <rect x="3" y="10" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="7" y="10" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="9" y="10" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="13" y="10" width="1" height="1" fill="#8e3b2f"/>
+    <rect x="14" y="10" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="11" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="11" width="1" height="1" fill="#8e3b2f"/>
+    <rect x="3" y="11" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="7" y="11" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="9" y="11" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="13" y="11" width="1" height="1" fill="#8e3b2f"/>
+    <rect x="14" y="11" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="12" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="12" width="12" height="1" fill="#8e3b2f"/>
+    <rect x="14" y="12" width="1" height="1" fill="#2e2213"/>
+    <rect x="2" y="13" width="12" height="1" fill="#2e2213"/>
+  </svg>
+  <span class="plate">Decks</span>
+</button>
+<button class="mark" style="left:28%;top:73%" data-go="guide" aria-label="How to Play">
+  <svg viewBox="0 0 16 16" role="img" aria-hidden="true">
+    <rect x="13" y="0" width="2" height="1" fill="#2e2213"/>
+    <rect x="12" y="1" width="1" height="1" fill="#2e2213"/>
+    <rect x="13" y="1" width="1" height="1" fill="#f2e6c8"/>
+    <rect x="14" y="1" width="1" height="1" fill="#7a4e2a"/>
+    <rect x="15" y="1" width="1" height="1" fill="#2e2213"/>
+    <rect x="11" y="2" width="1" height="1" fill="#2e2213"/>
+    <rect x="12" y="2" width="3" height="1" fill="#f2e6c8"/>
+    <rect x="15" y="2" width="1" height="1" fill="#2e2213"/>
+    <rect x="10" y="3" width="1" height="1" fill="#2e2213"/>
+    <rect x="11" y="3" width="3" height="1" fill="#f2e6c8"/>
+    <rect x="14" y="3" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="4" width="10" height="1" fill="#2e2213"/>
+    <rect x="11" y="4" width="2" height="1" fill="#f2e6c8"/>
+    <rect x="13" y="4" width="1" height="1" fill="#2e2213"/>
+    <rect x="0" y="5" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="5" width="11" height="1" fill="#7a4e2a"/>
+    <rect x="12" y="5" width="1" height="1" fill="#2e2213"/>
+    <rect x="0" y="6" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="6" width="10" height="1" fill="#7a4e2a"/>
+    <rect x="11" y="6" width="1" height="1" fill="#2e2213"/>
+    <rect x="0" y="7" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="7" width="8" height="1" fill="#f2e6c8"/>
+    <rect x="9" y="7" width="1" height="1" fill="#7a4e2a"/>
+    <rect x="10" y="7" width="1" height="1" fill="#f2e6c8"/>
+    <rect x="11" y="7" width="1" height="1" fill="#2e2213"/>
+    <rect x="0" y="8" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="8" width="2" height="1" fill="#f2e6c8"/>
+    <rect x="3" y="8" width="6" height="1" fill="#2e2213"/>
+    <rect x="9" y="8" width="2" height="1" fill="#f2e6c8"/>
+    <rect x="11" y="8" width="1" height="1" fill="#2e2213"/>
+    <rect x="0" y="9" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="9" width="10" height="1" fill="#f2e6c8"/>
+    <rect x="11" y="9" width="1" height="1" fill="#2e2213"/>
+    <rect x="0" y="10" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="10" width="2" height="1" fill="#f2e6c8"/>
+    <rect x="3" y="10" width="5" height="1" fill="#2e2213"/>
+    <rect x="8" y="10" width="3" height="1" fill="#f2e6c8"/>
+    <rect x="11" y="10" width="1" height="1" fill="#2e2213"/>
+    <rect x="0" y="11" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="11" width="10" height="1" fill="#f2e6c8"/>
+    <rect x="11" y="11" width="1" height="1" fill="#2e2213"/>
+    <rect x="0" y="12" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="12" width="10" height="1" fill="#7a4e2a"/>
+    <rect x="11" y="12" width="1" height="1" fill="#2e2213"/>
+    <rect x="0" y="13" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="13" width="10" height="1" fill="#7a4e2a"/>
+    <rect x="11" y="13" width="1" height="1" fill="#2e2213"/>
+    <rect x="1" y="14" width="10" height="1" fill="#2e2213"/>
+  </svg>
+  <span class="plate">How to Play</span>
+</button>
+<button class="mark" style="left:74%;top:71%" data-go="account" aria-label="Profile">
+  <svg viewBox="0 0 16 16" role="img" aria-hidden="true">
+    <rect x="6" y="1" width="4" height="1" fill="#2e2213"/>
+    <rect x="5" y="2" width="1" height="1" fill="#2e2213"/>
+    <rect x="6" y="2" width="4" height="1" fill="#d9a277"/>
+    <rect x="10" y="2" width="1" height="1" fill="#2e2213"/>
+    <rect x="4" y="3" width="1" height="1" fill="#2e2213"/>
+    <rect x="5" y="3" width="6" height="1" fill="#7a4e2a"/>
+    <rect x="11" y="3" width="1" height="1" fill="#2e2213"/>
+    <rect x="4" y="4" width="1" height="1" fill="#2e2213"/>
+    <rect x="5" y="4" width="6" height="1" fill="#7a4e2a"/>
+    <rect x="11" y="4" width="1" height="1" fill="#2e2213"/>
+    <rect x="5" y="5" width="1" height="1" fill="#2e2213"/>
+    <rect x="6" y="5" width="4" height="1" fill="#d9a277"/>
+    <rect x="10" y="5" width="1" height="1" fill="#2e2213"/>
+    <rect x="5" y="6" width="1" height="1" fill="#2e2213"/>
+    <rect x="6" y="6" width="4" height="1" fill="#d9a277"/>
+    <rect x="10" y="6" width="1" height="1" fill="#2e2213"/>
+    <rect x="4" y="7" width="3" height="1" fill="#2e2213"/>
+    <rect x="7" y="7" width="2" height="1" fill="#d9a277"/>
+    <rect x="9" y="7" width="3" height="1" fill="#2e2213"/>
+    <rect x="3" y="8" width="1" height="1" fill="#2e2213"/>
+    <rect x="4" y="8" width="3" height="1" fill="#8e3b2f"/>
+    <rect x="7" y="8" width="2" height="1" fill="#d9a277"/>
+    <rect x="9" y="8" width="3" height="1" fill="#8e3b2f"/>
+    <rect x="12" y="8" width="1" height="1" fill="#2e2213"/>
+    <rect x="3" y="9" width="1" height="1" fill="#2e2213"/>
+    <rect x="4" y="9" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="6" y="9" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="10" y="9" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="12" y="9" width="1" height="1" fill="#2e2213"/>
+    <rect x="3" y="10" width="1" height="1" fill="#2e2213"/>
+    <rect x="4" y="10" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="6" y="10" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="10" y="10" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="12" y="10" width="1" height="1" fill="#2e2213"/>
+    <rect x="3" y="11" width="1" height="1" fill="#2e2213"/>
+    <rect x="4" y="11" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="6" y="11" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="10" y="11" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="12" y="11" width="1" height="1" fill="#2e2213"/>
+    <rect x="3" y="12" width="1" height="1" fill="#2e2213"/>
+    <rect x="4" y="12" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="6" y="12" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="10" y="12" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="12" y="12" width="1" height="1" fill="#2e2213"/>
+    <rect x="3" y="13" width="1" height="1" fill="#2e2213"/>
+    <rect x="4" y="13" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="6" y="13" width="4" height="1" fill="#f2e6c8"/>
+    <rect x="10" y="13" width="2" height="1" fill="#8e3b2f"/>
+    <rect x="12" y="13" width="1" height="1" fill="#2e2213"/>
+    <rect x="4" y="14" width="8" height="1" fill="#2e2213"/>
+  </svg>
+  <span class="plate">Profile</span>
+</button>
+<p class="foot" id="home-record">no matches yet</p>
+</main>
+<script>
+// Draft only: the real page calls go('hub') and friends.
+for (const b of document.querySelectorAll('.mark'))
+  b.addEventListener('click', () => console.log('go:', b.dataset.go));
+</script>
+</body></html>
