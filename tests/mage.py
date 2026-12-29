@@ -280,6 +280,93 @@ def main():
         check('the warder is marked on the wire', wire['mg'], 1)
         check('and is not mistaken for a tank', wire['tk'], 0)
 
+        # ---- he looses, he does not swing ------------------------------------------
+        # His reach is his alone. He strikes anything that sets foot in his
+        # square from a stride behind the rank; to strike HIM you must come
+        # close enough to touch him. A mutual reach stopped raiders dead at the
+        # edge of the square and let a swordsman land blows across it.
+        print('\n  reach is one-way')
+        far = page.evaluate("""() => { const G = __game(), I = window.__inner;
+            G.phase='war'; G.t=30; G.you.castle=99999; G.ai.castle=99999;
+            G.you.wheat=9999; G.ai.wheat=9999;
+            G.ai.hand.length=0; G.ai.deck.length=0; G.ai.gold=0; G.ai.gems=0;
+            G.knights.length=0; G.boars.length=0;
+            for (const s of G.slots) s.units.length=0;
+            const m = I.launchKnight('you',1,false,false,false,true);
+            const k = I.launchKnight('foe',1,false,false,false,false);
+            // inside his reach, well outside arm's length
+            k.z = m.z - (I.MAGE_REACH + I.CONTACT) / 2;
+            __pump(1);
+            const seen = { gap:+(m.z-k.z).toFixed(2), reach:I.MAGE_REACH, contact:I.CONTACT,
+                           mageSees:(m.foes||[]).length, knightSees:(k.foes||[]).length,
+                           knightState:k.state };
+            // let him close the rest of the way
+            for (let i=0;i<200 && (k.foes||[]).length===0 && !k.gone; i++) __pump(1);
+            seen.closedTo = +(m.z-k.z).toFixed(2);
+            seen.bothNow = (k.foes||[]).length;
+            return seen; }""")
+        check('the gap is inside his reach', far['gap'] < far['reach'], True)
+        check('and outside arm\'s length', far['gap'] > far['contact'], True)
+        check('he has the raider marked', far['mageSees'], 1)
+        check('the raider has not marked him', far['knightSees'], 0)
+        check('so the raider walks on in', far['knightState'], 'march')
+        check('and engages at arm\'s length', far['closedTo'] <= far['contact'] + .01, True)
+        check('where it is mutual', far['bothNow'], 1)
+
+        print('\n  the bolt carries the hurt')
+        shot = page.evaluate("""() => { const G = __game(), I = window.__inner;
+            G.phase='war'; G.t=30; G.you.castle=99999; G.ai.castle=99999;
+            G.you.wheat=9999; G.ai.wheat=9999;
+            G.ai.hand.length=0; G.ai.deck.length=0; G.ai.gold=0; G.ai.gems=0;
+            G.knights.length=0; G.boars.length=0;
+            for (const s of G.slots) s.units.length=0;
+            const m = I.launchKnight('you',1,false,false,false,true);
+            const k = I.launchKnight('foe',1,false,false,false,false);
+            k.z = m.z - I.MAGE_REACH + .2; k.hp = 99;        // he will not fall
+            const out = { slashes:0 };
+            let fired = -1, hurt = -1;
+            const hp0 = k.hp;
+            for (let i=0;i<220;i++){
+              __pump(1);
+              if (fired < 0 && G.bolts.length) { fired = i; out.hpAtLoosing = k.hp; }
+              if (hurt < 0 && k.hp < hp0) { hurt = i; }
+              if (hurt >= 0 && fired >= 0) break;
+            }
+            out.fired = fired; out.hurt = hurt;
+            out.gapFrames = hurt - fired;
+            out.flyFrames = Math.round(I.BOLT_FLY / 0.05);
+            out.dealt = hp0 - k.hp;
+            return out; }""")
+        check('a bolt is loosed', shot['fired'] >= 0, True)
+        check('nothing is hurt as it leaves', shot['hpAtLoosing'], 99)
+        check('the hurt lands with the bolt, not before', shot['gapFrames'] >= shot['flyFrames'] - 1, True)
+        check('  and not long after', shot['gapFrames'] <= shot['flyFrames'] + 1, True)
+        check('for his full damage', shot['dealt'], 2)
+
+        print('\n  what the bolt cannot touch')
+        edge = page.evaluate("""() => { const G = __game(), I = window.__inner;
+            const run = (makeTarget, killIt) => {
+              G.phase='war'; G.t=30; G.you.castle=99999; G.ai.castle=99999;
+              G.you.wheat=9999; G.ai.wheat=9999;
+              G.ai.hand.length=0; G.ai.deck.length=0; G.ai.gold=0; G.ai.gems=0;
+              G.knights.length=0; G.boars.length=0;
+              for (const s of G.slots) s.units.length=0;
+              const m = I.launchKnight('you',1,false,false,false,true);
+              const t = makeTarget(I); t.z = m.z - I.MAGE_REACH + .2; t.hp = 99;
+              let fired = false;
+              for (let i=0;i<220;i++){
+                __pump(1);
+                if (!fired && G.bolts.length) { fired = true; if (killIt) { t.hp = 0; t.dead = true; t.gone = true; } }
+                if (fired && !G.bolts.length) break;
+              }
+              return t;
+            };
+            const ig = run(I => I.launchKnight('foe',1,false,true,false,false), false);
+            const dead = run(I => I.launchKnight('foe',1,false,false,false,false), true);
+            return { igrisHp: ig.hp, deadGone: !!dead.gone }; }""")
+        check('Igris walks through it', edge['igrisHp'], 99)
+        check('a target that falls first is hit by nothing', edge['deadGone'], True)
+
         check('no errors', broke, [])
         b.close()
 

@@ -2022,7 +2022,7 @@ function dealOpening(side, counts) {
 
 function newGame(seed, decks) {
   if (typeof G !== 'undefined' && G)
-    for (const list of [G.pops, G.rocks, G.dice, G.deaths, G.flyers, G.arrows])
+    for (const list of [G.pops, G.rocks, G.dice, G.deaths, G.flyers, G.arrows, G.bolts])
       for (const p of (list || []))
         for (const s of [p.s, p.halo])            // a fireball carries its halo too
           if (s) { scene.remove(s); if (s.material) s.material.dispose(); }
@@ -2039,7 +2039,7 @@ function newGame(seed, decks) {
         hold: false, cd: 0, told: false,
         phase: 'build', t: 0, you: makeSide(), ai: makeSide(),
         slots: [], knights: [], pops: [], halos: [], emits: [], wards: [], rocks: [], dice: [], deaths: [],
-        flyers: [], arrows: [], timers: [], boars: [],
+        flyers: [], arrows: [], bolts: [], timers: [], boars: [],
         winner: null, aiClock: 0, colSeq: {},
         starved: { you: 0, foe: 0 }, refreshUsed: false,
         aiIdle: 0, aiRefreshUsed: false, aiRefreshAt: 0 };
@@ -2623,6 +2623,7 @@ function mirrorSnap(s) {
       else if (c[0] === 'betr') c[1] = otherSide(c[1]);
       else if (c[0] === 'ward') c[1] = otherSide(c[1]);
       else if (c[0] === 'slash') c[3] = flipZ(c[3]);
+      else if (c[0] === 'bolt') { c[2] = flipZ(c[2]); c[4] = flipZ(c[4]); }
       return c;
     })
   };
@@ -2964,6 +2965,21 @@ const MAGE_BACK = 2.15;
 const MAGE_SIDE = 0.38;
 // far enough to cover the square he stands behind, and no further
 const MAGE_REACH = 3.4;
+
+// The staff goes up, the bolt goes out, and the hurt arrives with it. Igris
+// walks through the warder's work as he walks through every other spell:
+// what is thrown at him is spellcraft, and it breaks on him.
+function mageShot(m, t) {
+  const sx = (m.x !== undefined ? m.x : LANE_X[m.lane]) + STAFF_DX;
+  const tx = t.x !== undefined ? t.x : LANE_X[t.lane];
+  FX.bolt(sx, m.z, tx, t.z);
+  G.timers.push({ at: G.t + BOLT_FLY, fn: () => {
+    if (t.dead || t.gone) return;                  // it went nowhere
+    if (t.isIgris) return;
+    t.hp -= R.mageDmg;
+    if (t.hp <= 0) killCombatant(t);
+  } });
+}
 function magePos(slot) {
   const z = slot.side === 'you' ? YOU_Z : FOE_Z;
   return { x: LANE_X[slot.lane] + MAGE_SIDE,
@@ -3960,6 +3976,59 @@ const ARROW_TEX = crispTex((() => {
 })());
 const ARROW_LAND = 0.42;
 
+/* --- The warder's bolt ---------------------------------------------------
+   He never swings. His swing clock is how long he takes to ready a shot: it
+   runs out, he raises the staff, and a bolt goes. The damage lands when the
+   bolt does, so a man who falls in the third of a second it is in the air is
+   hit by nothing at all. Aimed where the target stood when it was loosed -- a
+   marching man covers a fifth of a unit in that time, which is not worth
+   chasing. */
+const BOLT_SRC = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAABcklEQVR42q2Uv0rDUBSHv1z7DIKN1ECpo4uIiwafoXtxsA/g0NUnUEQcBKEufYAOvoFtQWgRW0cxkKR/qN06FmquQ73pjUloEc+Ue27y3d89Ob9jkBL5nQOZlHe8jpGUjyXz1r5ECgBMy47sjfwmUn4tgO6LkQpSKkzriELpOlGpU6vQ91pAEFFnLCGHMps7Zvf0EiEhMKB6BgHQdQJup2Myr1kAZr0B/tsNY6/Ju9s2QpBScnLRBhYAFeVqvACz3gCA58diWDehNlU9VkH00GsolJpC6SryUvkhGaLUAGQ2i+EPElE1wVLJmmFaNkhBRk92PiT3T+nX0dVEmyhA6Ou76WfqyakQACmioI1udm3IaOxH1gJg6Db+pkT7VqjudGqVGCANotTMJ/Wwj8Ji970G2ytO/30l/SaG7jPTssntnafWQY/5pM7QbYR+i5lWAFuWHTZbEmDkN5GBTDatbt6FVeNjZOi2fp6C2Fwy/muwfQPiQasgfbuh2AAAAABJRU5ErkJggg==';
+const BOLT_TEX = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 18;
+  const t = crispTex(c);
+  const img = new Image();
+  img.onload = () => {
+    const x = c.getContext('2d');
+    x.imageSmoothingEnabled = false;
+    x.drawImage(img, 0, 0);
+    t.needsUpdate = true;
+  };
+  img.src = BOLT_SRC;
+  return t;
+})();
+const BOLT_FLY = 0.34;                 // seconds from the staff to the mark
+const BOLT_Y = 1.15;                   // chest height on the man it is meant for
+const BOLT_Y0 = 1.58;                  // and the head of the staff it leaves
+const STAFF_DX = .42;                  // the staff stands at his right hand
+
+function boltAt(x0, z0, x1, z1) {
+  const s = billboard(BOLT_TEX, .42, .42, false, { depthWrite: false, fog: false });
+  s.position.set(x0, BOLT_Y0, z0);
+  scene.add(s);
+  G.bolts.push({ s, x0, z0, x1, z1, t: 0 });
+}
+
+function stepBolts(dt) {
+  for (let i = G.bolts.length - 1; i >= 0; i--) {
+    const b = G.bolts[i];
+    b.t += dt;
+    const p = Math.min(1, b.t / BOLT_FLY);
+    // down from the staff head to the man's chest, with a shallow lift on the
+    // way, so it reads as thrown rather than slid along the grass
+    b.s.position.set(b.x0 + (b.x1 - b.x0) * p,
+                     BOLT_Y0 + (BOLT_Y - BOLT_Y0) * p + Math.sin(p * Math.PI) * .26,
+                     b.z0 + (b.z1 - b.z0) * p);
+    if (p >= 1) {
+      scene.remove(b.s); b.s.material.dispose();
+      G.bolts.splice(i, 1);
+      addGlow(b.x1, BOLT_Y, b.z1, 1.2, 150, -.35, .0018);
+    }
+  }
+}
+
+
 function smallPuff(x, z) {
   const s = billboard(DUST_TEX, .7, .7, false, { depthWrite: false, fog: false });
   s.position.set(x, .3, z);
@@ -4551,12 +4620,15 @@ function combatTick(dt) {
     for (let j = i + 1; j < list.length; j++) {
       const a = list[i], b = list[j];
       if (a.side === b.side || a.lane !== b.lane) continue;
-      // The warder reaches his whole square rather than arm's length: he
-      // stands a stride behind the rank and strikes anything that sets foot
-      // in front of him, which is the only sense in which he is ranged.
-      const reach = (a.isMage || b.isMage) ? MAGE_REACH : CONTACT;
-      if (Math.abs(a.z - b.z) > reach) continue;
-      a.foes.push(b); b.foes.push(a);
+      // Each body reaches as far as it reaches, and no further. The warder
+      // strikes anything that sets foot in his square, from a stride behind
+      // the rank; to strike *him* you must come close enough to touch him,
+      // which is what every other body needs anyway. Making the reach mutual
+      // stopped raiders dead at the edge of the square and let a swordsman
+      // land blows from the far side of it.
+      const gap = Math.abs(a.z - b.z);
+      if (gap <= (a.isMage ? MAGE_REACH : CONTACT)) a.foes.push(b);
+      if (gap <= (b.isMage ? MAGE_REACH : CONTACT)) b.foes.push(a);
     }
 
   // every engaged body swings on its own clock. Blows are gathered first and
@@ -4589,12 +4661,11 @@ function combatTick(dt) {
   }
   for (const [c, t] of blows) {
     c.actT = .42;
+    if (c.isMage) { mageShot(c, t); continue; }      // he looses, he does not swing
     FX.slash(c.x !== undefined ? c.x : LANE_X[c.lane], 1.25, (c.z + t.z) / 2);
-    // Igris walks through a mage's work as he walks through every other
-    // spell: what the warder throws is spellcraft, and it breaks on him.
-    t.hp -= (c.isMage && t.isIgris) ? 0 : dmgOf(c);
+    t.hp -= dmgOf(c);
   }
-  for (const [, t] of blows) if (t.hp <= 0) killCombatant(t);
+  for (const [, t] of blows) if (t.hp <= 0 && !t.gone) killCombatant(t);
 
   // lateral drift: every man eases across to his file in whatever lane he is
   // now in. This is what makes a Tactics order a diagonal rather than a jump,
@@ -5137,6 +5208,7 @@ const FX = {
                                  betrayalSeen(side, idx.join(','), codes.join(',')); },
   say:    msg               => { note('say',  [msg]);                     toast(msg); },
   slash:  (x, y, z)         => { note('slash', [x, y, z]);                slashAt(x, y, z); },
+  bolt:   (x0, z0, x1, z1)  => { note('bolt', [x0, z0, x1, z1]);          boltAt(x0, z0, x1, z1); },
   rocks:  slot              => { note('rock', [slot.side, slot.lane]);    rockSlide(slot); },
   // These three were drawn straight, with no note: cast by the other player
   // they produced nothing at all on your screen.
@@ -5156,6 +5228,7 @@ function playEvents(ev) {
     else if (k === 'say')  toast(e[1]);
     else if (k === 'rock') rockSlide(slotOf(e[1], e[2]));
     else if (k === 'slash') slashAt(e[1], e[2], e[3]);
+    else if (k === 'bolt')  boltAt(e[1], e[2], e[3], e[4]);
     else if (k === 'mend')  mendAt(slotOf(e[1], e[2]));
     else if (k === 'quick') quickenAt(slotOf(e[1], e[2]));
     else if (k === 'shift') shiftAt(slotOf(e[1], e[2]));
@@ -6023,7 +6096,7 @@ function frame(now) {
     g.s.material.opacity = Math.max(0, t) ** 5 * .55;
     g.s.scale.setScalar(.7 + Math.max(0, t) * .7);
   }
-  stepRocks(dt); stepFlyers(dt); stepArrows(dt); stepDeaths(dt); stepDice(dt); stepWarp(dt); stepHalos(dt); stepEmits(dt); stepWards(dt);
+  stepRocks(dt); stepFlyers(dt); stepArrows(dt); stepDeaths(dt); stepDice(dt); stepWarp(dt); stepHalos(dt); stepEmits(dt); stepWards(dt); stepBolts(dt);
 
   // HUD
   el('r-gold').textContent = Math.floor(G.you.gold);
@@ -7041,7 +7114,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   get tacticChosen() { return tacticChosen.slice(); },
   get tactic() { return tactic; },
   tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf, slotRoster,
-  ART_DX, ART_INK, WARD_Y,
+  ART_DX, ART_INK, WARD_Y, BOLT_FLY, MAGE_REACH, CONTACT,
   mageIn, magePos, addCreature,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,
   larder, nextMeal, nextWheat, wheatLine, eachMouth, production, fallsIn, foresee,

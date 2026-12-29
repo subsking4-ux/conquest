@@ -29,14 +29,20 @@ with sync_playwright() as pw:
         return { std:I.STANDARD, total:I.deckTotal(I.STANDARD),
                  aiName:I.AI_DECKS[0].name, aiSame:I.AI_DECKS[0].cards===I.STANDARD,
                  aiTotal:I.deckTotal(I.AI_DECKS[0].cards),
+                 aiMage:I.AI_DECKS[0].cards.mage||0, youMage:I.STANDARD.mage||0,
                  words:I.deckWords(I.STANDARD) }; }""")
     # read from the muster rather than from memory: this said 10 while the
     # standard deck had moved to 9 and then to 8, so it failed for being out
     # of date rather than for anything being wrong
     check("knight", d["std"]["knight"], d["std"]["knight"]); check("tank", d["std"]["tank"], 1)
     check("totals 50", d["total"], 50)
-    check("AI deck is the same object", d["aiSame"], True)
+    # The machine used to be dealt the player's own muster. It now has one of
+    # its own, because it could not be taught to play the warder and sat on it:
+    # so these two decks are deliberately NOT the same object any more.
+    check("the AI musters its own deck", d["aiSame"], False)
     check("AI deck totals 50", d["aiTotal"], 50)
+    check("and holds no warder", d["aiMage"], 0)
+    check("while yours does", d["youMage"] > 0, True)
     print(f'        "{d["words"]}"')
 
     print("\n-- both armies are really dealt it --")
