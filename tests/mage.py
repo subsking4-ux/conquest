@@ -106,6 +106,23 @@ def main():
         check('without displacing the three', room['units'], 3)
         check('and without taking one of their places', room['capAfter'], 0)
 
+        # Where he stands, chosen at the board and read back in the game's own
+        # units. It has to survive the drift loop, which eases every body
+        # toward LANE_X + xoff each frame: the step across the lane lives in
+        # xoff for that reason, and without it he walked back to the middle.
+        stands = page.evaluate("""() => { const G = __game(), I = window.__inner;
+            G.knights.length = 0;
+            const m = I.launchKnight('you', 1, false, false, false, true);
+            const first = { x: m.x, z: m.z };
+            __pump(120);
+            return { back: +(m.z - 5.6).toFixed(2),
+                     side: +(m.x - I.LANE_X[1]).toFixed(2),
+                     held: Math.abs(m.x - first.x) < 0.01
+                           && Math.abs(m.z - first.z) < 0.01 }; }""")
+        check('he stands where he was put', stands['back'], 2.15)
+        check('and a step across the lane', stands['side'], 0.38)
+        check('and the drift does not walk him back', stands['held'], True)
+
         check('a second is refused', page.evaluate(
             "() => __inner.canPlay('you', 'mage', __inner.slotOf('you', 1))"),
             'a mage already warding')
@@ -159,9 +176,16 @@ def main():
             const before = sl.units.length;
             I.playCard('foe', 'landslide', sl, null, null);
             __pump(40);
-            return { before, after: sl.units.length, gone: !!m.gone }; }""")
+            return { before, after: sl.units.length,
+                     gone: !!m.gone, hp: m.hp, maxHp: m.maxHp }; }""")
         check('a landslide is not warded off', stone['after'] < stone['before'], True)
-        check('and buries him with them', stone['gone'], True)
+        # Stone buries a labourer half the time and grazes him the rest, and he
+        # takes those odds like one. Asserting it always buries him was
+        # asserting a coin flip: it passed on the roll the seed happened to
+        # give, and moving him a stride changed what the stream was spent on.
+        # What is true every time is that it reached him.
+        check('and he takes it like a labourer',
+              stone['gone'] or stone['hp'] < stone['maxHp'], True)
 
         # a keep is not his to ward
         keep = page.evaluate("""() => { const G = __game(), I = window.__inner;

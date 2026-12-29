@@ -2918,12 +2918,17 @@ function pushSnap(force) {
 // the three in front read as the square's men and he reads as what is behind
 // them. Back from the front edge rather than forward, since he is the one
 // body in the game that never advances.
-const MAGE_BACK = 1.5;
+// Where the warder stands behind his square, both set at the board by eye and
+// read back in the game's own units. The sideways step is the same in world
+// terms for both sides rather than mirrored, as the lanes themselves are, so
+// the two warders sit the same way round on screen.
+const MAGE_BACK = 2.15;
+const MAGE_SIDE = 0.38;
 // far enough to cover the square he stands behind, and no further
 const MAGE_REACH = 3.4;
 function magePos(slot) {
   const z = slot.side === 'you' ? YOU_Z : FOE_Z;
-  return { x: LANE_X[slot.lane],
+  return { x: LANE_X[slot.lane] + MAGE_SIDE,
            z: z + (slot.side === 'you' ? MAGE_BACK : -MAGE_BACK) };
 }
 
@@ -3166,7 +3171,9 @@ function launchKnight(side, lane, isGeneral, isIgris, isTank, isMage) {
   // file, no march.
   if (isMage) {
     const seat = magePos(slotOf(side, lane) || { side, lane });
-    k.xoff = 0; k.vzOff = 0; k.z = seat.z; k.x = seat.x;
+    // in xoff, not only in x: the drift loop eases every body toward
+    // LANE_X + xoff each frame, and would have walked him back to the middle
+    k.xoff = seat.x - LANE_X[lane]; k.vzOff = 0; k.z = seat.z; k.x = seat.x;
     attachVisual(k, side);
     G.knights.push(k);
     placeVisual(k, k.x, k.z);
@@ -3642,7 +3649,7 @@ function orderTactic(men, destSlot) {
     k.lane = destSlot.lane;                  // the rules move at once; the body catches up
     if (k.isMage) {
       const seat = magePos(destSlot);
-      k.xoff = 0; k.vzOff = 0;
+      k.xoff = seat.x - LANE_X[destSlot.lane]; k.vzOff = 0;
       k.order = { z: seat.z };
       k.foes = [];
       k.state = 'march';
