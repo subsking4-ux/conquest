@@ -3803,8 +3803,14 @@ function pushSnap(force) {
 // the two warders sit the same way round on screen.
 const MAGE_BACK = 2.15;
 const MAGE_SIDE = 0.38;
-// far enough to cover the square he stands behind, and no further
-const MAGE_REACH = 3.4;
+// Far enough to cover the fight at the square he stands behind. Note that the
+// fight is not ON the square line: a raider halts CONTACT short of whoever is
+// standing there, so with a body in the square the melee happens at 4.00 and
+// the warder sits at 7.75. At 3.4 he could not reach it -- he watched his own
+// rank die from a stride and a half away and only opened up once they had
+// fallen and the raider came on to him. Five reaches the melee with room, and
+// catches a raider on the approach a little before it arrives.
+const MAGE_REACH = 5;
 
 // The staff goes up, the bolt goes out, and the hurt arrives with it. Igris
 // walks through the warder's work as he walks through every other spell:
