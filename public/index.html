@@ -1436,14 +1436,51 @@ for (const key in UNIT_SRC) {
   for (const t of TEX[key]) TEX_KEY.set(t, key);   // so an event can name it
 
   const img = UNIT_IMG[key] = new Image();
-  img.onload = () => frames.forEach((c, i) => {
-    const x = c.getContext('2d');
-    x.imageSmoothingEnabled = false;
-    x.clearRect(0, 0, SW, SH + 1);
-    fitFrame(x, img, 1 - i);
-    TEX[key][i].needsUpdate = true;
-  });
+  img.onload = () => {
+    frames.forEach((c, i) => {
+      const x = c.getContext('2d');
+      x.imageSmoothingEnabled = false;
+      x.clearRect(0, 0, SW, SH + 1);
+      fitFrame(x, img, 1 - i);
+      TEX[key][i].needsUpdate = true;
+    });
+    measureInk(key, frames[0]);
+  };
   img.src = UNIT_SRC[key];
+}
+
+// Where the figure actually sits inside its frame. Most of this art is drawn
+// off to one side -- the mage's body leans left of his staff, a knight left of
+// his shield -- so a bar hung on the frame's middle floats beside the man
+// rather than over him. Measured from the idle frame once, at load.
+const ART_INK = {}, ART_DX = {};
+function measureInk(key, canvas) {
+  const w = canvas.width, h = canvas.height;
+  const d = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  // The middle column by weight, not the middle of the box and not the mean.
+  // A bounding box sits halfway between the mage's body and the tip of his
+  // staff; the mean is still dragged that way. The median ignores a thin limb
+  // off to one side and lands on the bulk of the figure, which is what the eye
+  // reads as the man.
+  const col = new Float64Array(w);
+  let mass = 0;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const a = d[(y * w + x) * 4 + 3];
+      if (a > 8) { col[x] += a; mass += a; }
+    }
+  if (!mass) return;                                     // nothing drawn
+  let run = 0, mid = w / 2;
+  for (let x = 0; x < w; x++) {
+    run += col[x];
+    if (run >= mass / 2) { mid = x + .5; break; }
+  }
+  ART_INK[key] = (mid - w / 2) / w;                      // as a share of the width
+  // One offset per figure, averaged over whichever facings have loaded, so the
+  // bar does not hop sideways the moment he turns to fight.
+  const art = key.slice(0, key.lastIndexOf('_'));
+  const seen = [ART_INK[art + '_f'], ART_INK[art + '_b']].filter(v => v !== undefined);
+  ART_DX[art] = seen.reduce((a, b) => a + b, 0) / seen.length * UNIT_W;
 }
 /* ART:END */
 
@@ -2001,7 +2038,7 @@ function newGame(seed, decks) {
         mirror: false, lerpT: 0, lerpDur: .1, lastApply: 0, away: false,
         hold: false, cd: 0, told: false,
         phase: 'build', t: 0, you: makeSide(), ai: makeSide(),
-        slots: [], knights: [], pops: [], halos: [], emits: [], rocks: [], dice: [], deaths: [],
+        slots: [], knights: [], pops: [], halos: [], emits: [], wards: [], rocks: [], dice: [], deaths: [],
         flyers: [], arrows: [], timers: [], boars: [],
         winner: null, aiClock: 0, colSeq: {},
         starved: { you: 0, foe: 0 }, refreshUsed: false,
@@ -2340,8 +2377,9 @@ function placeVisual(u, x, z) {
   const showBar = u.type !== 'knight' || u.state === 'fight';
   u.barBg.visible = u.barFg.visible = showBar;
   const topY = UNIT_H + .42;
-  u.barBg.position.set(x, topY, z);
-  u.barFg.position.set(x - .58 + .04, topY, z + .01);
+  const bx = x + (ART_DX[u.art] || 0);       // over the body, not the frame
+  u.barBg.position.set(bx, topY, z);
+  u.barFg.position.set(bx - .58 + .04, topY, z + .01);
   // His own clock, as the sim uses. Reading R.swingSec straight meant a tank's
   // bar filled in three seconds and then sat full for a fourth, and Igris never
   // got his past halfway before he struck.
@@ -2353,8 +2391,8 @@ function placeVisual(u, x, z) {
   const hurt = u.hp < u.maxHp;
   u.hpBg.visible = u.hpFg.visible = hurt;
   if (hurt) {
-    u.hpBg.position.set(x, topY - .3, z);
-    u.hpFg.position.set(x - .58 + .04, topY - .3, z + .01);
+    u.hpBg.position.set(bx, topY - .3, z);
+    u.hpFg.position.set(bx - .58 + .04, topY - .3, z + .01);
     u.hpFg.scale.x = Math.max(.01, (u.hp / u.maxHp) * 1.08);
   }
 }
@@ -3502,12 +3540,28 @@ const rankOf = u => u.type !== 'knight' ? 'worker'
 // Only his own square. A spell thrown at a keep never reaches him, and a
 // landslide goes through him as though he were not there: stone is not a
 // thing a mage has an answer to, and it buries him like any other worker.
+const WARD_HOLD = 1;        // the beat between the shield and what it cost
+
 function wardOff(slot, kind) {
   const m = slot && mageIn(slot);
   if (!m) return false;
+  // One spell at a time. While the shield is up he is busy with it, so a
+  // second cast in that second goes through to the men rather than being
+  // soaked for free -- and a fireball cannot be paid for twice by a man who
+  // is already falling.
+  if (G.t < (m.wardUntil || 0)) return false;
+  m.wardUntil = G.t + WARD_HOLD;
   FX.ward(slot, kind === 'fireball');
-  if (kind === 'fireball') { m.hp = 0; strikeMage(m); }
-  else { m.hp = Math.max(0, m.hp - 1); if (m.hp <= 0) strikeMage(m); }
+  // The shield flashes first and the cost lands a second later, so the two
+  // read as cause and consequence rather than as one event. It is a timer on
+  // the match clock, not a wall clock, so it pauses when the match does and
+  // replays at the same step.
+  const fatal = kind === 'fireball';
+  G.timers.push({ at: G.t + WARD_HOLD, fn: () => {
+    if (m.dead || m.gone) return;
+    if (fatal) { m.hp = 0; strikeMage(m); }
+    else { m.hp = Math.max(0, m.hp - 1); if (m.hp <= 0) strikeMage(m); }
+  } });
   return true;
 }
 
@@ -3569,7 +3623,10 @@ function castSpell(side, code, slot, castleSide, extra) {
   const hit = squareTargets(slot);
   const sx = LANE_X[slot.lane], sz = slot.side === 'you' ? YOU_Z : FOE_Z;
   if (code === 'fireball') {
-    FX.fire(sx, sz, fromZ);
+    // Read now, for the drawing only: the verdict below is taken afresh when
+    // the thing lands. A warder who dies mid-flight costs us a shield that
+    // shows and does nothing -- half a second's window, and cosmetic.
+    FX.fire(sx, sz, fromZ, !!mageIn(slot));
     // The land burns and the bodies with it when the thing lands, not when it
     // leaves the hand. The square is read again at that moment, so a man who
     // walks into it on the way down is caught and one who walks clear is not.
@@ -3581,7 +3638,7 @@ function castSpell(side, code, slot, castleSide, extra) {
       for (const m of marksIn(slot)) save(m.e, m.x, m.z, R.saves.fireball);
     } });
   } else if (code === 'arrows') {
-    FX.arrows(sx, sz, LANE_W * .92, ZONE_D * .82);
+    FX.arrows(sx, sz, LANE_W * .92, ZONE_D * .82, !!mageIn(slot));
     G.timers.push({ at: G.t + ARROW_LAND, fn: () => {
       if (wardOff(slot, 'arrows')) return;
       scatterBoars(slot);
@@ -3856,15 +3913,18 @@ function fireBurst(x, z) {
 }
 
 // Thrown from the caster's end of the field, so you can see whose it was.
-function fireballAt(x, z, fromZ) {
+function fireballAt(x, z, fromZ, warded) {
   const s = billboard(FIRE_TEX, 1.15, 1.15, false, { depthWrite: false, fog: false });
   const halo = billboard(GLOW_TEX, 2.3, 2.3, false,
     { depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
   const x0 = x + (Math.random() - .5) * 2.4, y0 = 8.5;
   s.position.set(x0, y0, fromZ); halo.position.copy(s.position);
   scene.add(s); scene.add(halo);
-  G.flyers.push({ s, halo, x0, y0, z0: fromZ, x1: x, y1: .85, z1: z,
-                  t: 0, dur: FIRE_LAND, trail: 0 });
+  // Warded, it stops dead on the shield instead of carrying on to the turf.
+  // The flight still takes FIRE_LAND, so the impact and the flash land on the
+  // same frame; what changes is where it ends and that nothing bursts.
+  G.flyers.push({ s, halo, x0, y0, z0: fromZ, x1: x, y1: warded ? WARD_Y : .85, z1: z,
+                  t: 0, dur: FIRE_LAND, trail: 0, warded: !!warded });
 }
 
 function stepFlyers(dt) {
@@ -3882,7 +3942,8 @@ function stepFlyers(dt) {
       scene.remove(f.s); f.s.material.dispose();
       scene.remove(f.halo); f.halo.material.dispose();
       G.flyers.splice(i, 1);
-      fireBurst(f.x1, f.z1);
+      if (f.warded) addGlow(f.x1, WARD_Y, f.z1, 2.1, 150, -.4, .0016);
+      else fireBurst(f.x1, f.z1);
     }
   }
 }
@@ -3915,8 +3976,12 @@ function smallPuff(x, z) {
 // neighbouring ground, in the air or on it. The arrows are loosed low for the
 // same reason — from high enough up, a steep camera puts them over somebody
 // else's field.
-function arrowVolley(x, z, w, d) {
+function arrowVolley(x, z, w, d, warded) {
   const half = w / 2;
+  // Warded, every shaft stops on the shield and is gone. Letting them run on
+  // and stand in the turf read as a volley that had landed and been shrugged
+  // off, rather than one that never got through.
+  const rest = warded ? WARD_Y : .42;
   for (let i = 0; i < 22; i++) {
     const lean = .26 + Math.random() * .14;
     const tx = x - half + lean + Math.random() * (w - lean);       // leaves room for the lean
@@ -3926,7 +3991,8 @@ function arrowVolley(x, z, w, d) {
     const y0 = 3.6 + Math.random() * 1.4;
     s.position.set(tx - lean, y0, tz);
     scene.add(s);
-    G.arrows.push({ s, tx, tz, y0, lean, t: 0, stuck: false, n: i,
+    G.arrows.push({ s, tx, tz, y0, lean, t: 0, stuck: false, n: i, rest,
+                    warded: !!warded,
                     wait: Math.random() * .22, fall: .24 + Math.random() * .1 });
   }
 }
@@ -3940,11 +4006,16 @@ function stepArrows(dt) {
     a.s.visible = true;
     if (t < a.fall) {
       const p = t / a.fall, e = p * p;
-      a.s.position.set(a.tx - a.lean * (1 - e), a.y0 + (.42 - a.y0) * e, a.tz);
+      a.s.position.set(a.tx - a.lean * (1 - e), a.y0 + (a.rest - a.y0) * e, a.tz);
     } else {
-      const f = Math.min(1, (t - a.fall) / .62);
-      a.s.position.set(a.tx, .42, a.tz);                           // stuck in the turf
-      if (!a.stuck) { a.stuck = true; if (a.n % 4 === 0) smallPuff(a.tx, a.tz); }
+      // on the shield they wink out at once; in the turf they stand and fade
+      const f = Math.min(1, (t - a.fall) / (a.warded ? .14 : .62));
+      a.s.position.set(a.tx, a.rest, a.tz);
+      if (!a.stuck) {
+        a.stuck = true;
+        if (a.warded) addGlow(a.tx, a.rest, a.tz, .8, 150, -.3, .0022);
+        else if (a.n % 4 === 0) smallPuff(a.tx, a.tz);
+      }
       a.s.material.opacity = f > .55 ? Math.max(0, 1 - (f - .55) / .45) : 1;
       if (f >= 1) { scene.remove(a.s); a.s.material.dispose(); G.arrows.splice(i, 1); }
     }
@@ -4133,12 +4204,146 @@ function quickenAt(slot) {
   markColumn(slot, WARP_TEX, HALO_SEC, 14, s => G.t < s.warpUntil);
 }
 function shiftAt(slot) { firePop(slot, '#9bdcff'); }
-// A spell breaking on the warder. A placeholder until the real one arrives:
-// his own blue, brighter when the thing that broke on him kills him.
+/* --- the warder's shield ------------------------------------------------
+   A spell breaking on him. Drawn the way the rest of the game is drawn:
+   every cell of it is a whole pixel, the canvas is small and scaled up with
+   no smoothing, so the hexes have hard edges and stair-stepped sides rather
+   than the soft ones a gradient would give.
+
+   Three beats, a little under a second all told. Scattered cells wink in
+   around the square and pull inward; they fuse into one lit field and it
+   flares white; then the field breaks apart and the cells scatter back out.
+   The consequence lands after it, not during -- see wardOff.
+=========================================================================== */
+const HEX_CELL = 18;                       // the loose cells that swarm
+const HEX_FIELD = 15;                      // cells across the fused shield
+const WARD_SEC = 0.95;
+// The shield hangs over the square rather than lying on it: clear of the
+// tallest head and of the bars above them, so it reads as cover and not as
+// something painted on the grass. Spells stop at this height too -- a fireball
+// that reached the turf and burst there looked like it had got through.
+const WARD_Y = UNIT_H + .75;
+
+// One cell, flat-topped, drawn big and read small so its edges stay square.
+const HEX_TEX = softTex(16, 16, (x, w, h) => {
+  x.imageSmoothingEnabled = false;
+  x.clearRect(0, 0, w, h);
+  const pts = [];
+  for (let i = 0; i < 6; i++) {
+    const a = Math.PI / 180 * (60 * i);
+    pts.push([w / 2 + Math.cos(a) * (w / 2 - 1), h / 2 + Math.sin(a) * (h / 2 - 1)]);
+  }
+  const path = () => {
+    x.beginPath();
+    pts.forEach(([px, py], i) => i ? x.lineTo(Math.round(px), Math.round(py))
+                                   : x.moveTo(Math.round(px), Math.round(py)));
+    x.closePath();
+  };
+  x.fillStyle = 'rgba(150,226,255,.62)'; path(); x.fill();
+  x.strokeStyle = 'rgba(226,248,255,1)'; x.lineWidth = 2; path(); x.stroke();
+});
+
+// The fused shield: the same cell tessellated across a disc, bright at the
+// rim where the cells overlap and open in the middle so the men read through.
+const HEX_FIELD_TEX = softTex(128, 128, (x, w, h) => {
+  x.imageSmoothingEnabled = false;
+  x.clearRect(0, 0, w, h);
+  const R = w / 2 - 2, cx = w / 2, cy = h / 2;
+  const r = R / (HEX_FIELD * 0.5);                     // one cell's radius
+  const dx = r * 1.5, dy = r * Math.sqrt(3);
+  for (let row = -HEX_FIELD; row <= HEX_FIELD; row++)
+    for (let col = -HEX_FIELD; col <= HEX_FIELD; col++) {
+      const px = cx + col * dx, py = cy + row * dy + (col & 1 ? dy / 2 : 0);
+      const d = Math.hypot(px - cx, py - cy) / R;
+      if (d > 1) continue;
+      // open in the middle, solid at the rim
+      const lit = Math.min(1, 0.12 + d * d * 1.25);
+      x.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = Math.PI / 180 * (60 * i);
+        const qx = Math.round(px + Math.cos(a) * (r - 0.8));
+        const qy = Math.round(py + Math.sin(a) * (r - 0.8));
+        i ? x.lineTo(qx, qy) : x.moveTo(qx, qy);
+      }
+      x.closePath();
+      x.fillStyle = 'rgba(126,206,250,' + (lit * 0.30).toFixed(3) + ')';
+      x.fill();
+      x.strokeStyle = 'rgba(214,244,255,' + Math.min(1, lit * 1.1).toFixed(3) + ')';
+      x.lineWidth = 1;
+      x.stroke();
+    }
+});
+for (const t of [HEX_TEX, HEX_FIELD_TEX]) {
+  t.magFilter = THREE.NearestFilter;        // whole pixels, never blurred
+  t.minFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
+}
+
 function wardAt(slot, fatal) {
   if (!slot) return;
-  slotHalo(slot, fatal ? 0xbfe6ff : 0x8fd0ff);
-  firePop(slot, fatal ? '#d8f1ff' : '#9bdcff');
+  const x0 = LANE_X[slot.lane], z0 = slot.side === 'you' ? YOU_Z : FOE_Z;
+
+  // the fused field, lying over the square
+  const span = Math.max(LANE_W, ZONE_D) * 1.08;
+  const field = new THREE.Mesh(new THREE.PlaneGeometry(span, span),
+    new THREE.MeshBasicMaterial({ map: HEX_FIELD_TEX, transparent: true,
+      depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+  field.rotation.x = -Math.PI / 2;
+  field.position.set(x0, WARD_Y, z0);
+  scene.add(field);
+
+  // and the loose cells that swarm into it
+  const cells = [];
+  for (let i = 0; i < HEX_CELL; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const far = 1.5 + Math.random() * 1.9;
+    const s = billboard(HEX_TEX, .42, .42, false,
+      { depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+    s.material.opacity = 0;
+    scene.add(s);
+    cells.push({ s, ax: x0 + Math.cos(a) * far, az: z0 + Math.sin(a) * far * .7,
+                 bx: x0 + Math.cos(a) * .34, bz: z0 + Math.sin(a) * .24,
+                 y0: WARD_Y - .20 + Math.random() * .40, wait: Math.random() * .16 });
+  }
+  G.wards.push({ field, cells, t: 0, fatal });
+}
+
+function stepWards(dt) {
+  for (let i = G.wards.length - 1; i >= 0; i--) {
+    const w = G.wards[i];
+    w.t += dt;
+    const k = w.t / WARD_SEC;                       // 0 to 1 across the whole thing
+
+    // the cells: in from the edge, hold, then back out and gone
+    for (const c of w.cells) {
+      const kc = Math.max(0, (w.t - c.wait) / (WARD_SEC - c.wait));
+      // in over the first third, out over the last third
+      const draw = kc < .34 ? kc / .34 : kc < .62 ? 1 : Math.max(0, 1 - (kc - .62) / .38);
+      const pull = kc < .34 ? kc / .34 : 1;
+      const back = kc < .62 ? 0 : (kc - .62) / .38;
+      const px = c.ax + (c.bx - c.ax) * pull + (c.ax - c.bx) * back * .9;
+      const pz = c.az + (c.bz - c.az) * pull + (c.az - c.bz) * back * .9;
+      c.s.position.set(px, c.y0 + back * .7, pz);
+      c.s.material.opacity = Math.max(0, Math.min(1, draw)) * (w.fatal ? 1 : .85);
+      const sc = .42 * (.55 + draw * .6);
+      c.s.scale.set(sc, sc, 1);
+    }
+
+    // the field: fades up as they arrive, flares, then goes with them
+    const lit = k < .30 ? k / .30 * .5
+              : k < .44 ? .5 + (k - .30) / .14 * .5        // the flare
+              : k < .66 ? 1 - (k - .44) / .22 * .35
+              : Math.max(0, (1 - (k - .66) / .34) * .65);
+    w.field.material.opacity = Math.max(0, lit) * (w.fatal ? 1 : .8);
+    const grow = 1 + (k < .44 ? k * .18 : .08 + k * .1);
+    w.field.scale.set(grow, grow, 1);
+
+    if (w.t >= WARD_SEC) {
+      scene.remove(w.field); w.field.material.dispose(); w.field.geometry.dispose();
+      for (const c of w.cells) { scene.remove(c.s); c.s.material.dispose(); }
+      G.wards.splice(i, 1);
+    }
+  }
 }
 
 // While a square is quickened it keeps sending arrows up, so you can see
@@ -4914,8 +5119,11 @@ function note(kind, args) { if (G.ev && G.ev.length < 64) G.ev.push([kind, ...ar
 const texOf = key => (TEX[key] && TEX[key][0]) || null;
 const FX = {
   die:    (x, z, bad, pips) => { note('die',  [x, z, bad ? 1 : 0, pips]); verdictDie(x, z, bad, pips); },
-  fire:   (x, z, fromZ)     => { note('fire', [x, z, fromZ]);             fireballAt(x, z, fromZ); },
-  arrows: (x, z, w, d)      => { note('arr',  [x, z, w, d]);              arrowVolley(x, z, w, d); },
+  // the ward flag travels: the watching player must see it stop on the shield
+  fire:   (x, z, fromZ, wd) => { note('fire', [x, z, fromZ, wd ? 1 : 0]);
+                                 fireballAt(x, z, fromZ, wd); },
+  arrows: (x, z, w, d, wd)  => { note('arr',  [x, z, w, d, wd ? 1 : 0]);
+                                 arrowVolley(x, z, w, d, wd); },
   motes:  (x, y, z)         => { note('mote', [x, y, z]);                 moteBurst(x, y, z); },
   fell:   (tex, x, z)       => { note('fell', [TEX_KEY.get(tex) || '', x, z]); fellDeath(tex, x, z); },
   fold:   (tex, x, z)       => { note('fold', [TEX_KEY.get(tex) || '', x, z]); collapseDeath(tex, x, z); },
@@ -4940,8 +5148,8 @@ function playEvents(ev) {
   for (const e of (ev || [])) {
     const k = e[0];
     if      (k === 'die')  verdictDie(e[1], e[2], !!e[3], e[4]);
-    else if (k === 'fire') fireballAt(e[1], e[2], e[3]);
-    else if (k === 'arr')  arrowVolley(e[1], e[2], e[3], e[4]);
+    else if (k === 'fire') fireballAt(e[1], e[2], e[3], !!e[4]);
+    else if (k === 'arr')  arrowVolley(e[1], e[2], e[3], e[4], !!e[5]);
     else if (k === 'mote') moteBurst(e[1], e[2], e[3]);
     else if (k === 'fell') fellDeath(texOf(e[1]), e[2], e[3]);
     else if (k === 'fold') collapseDeath(texOf(e[1]), e[2], e[3]);
@@ -5815,7 +6023,7 @@ function frame(now) {
     g.s.material.opacity = Math.max(0, t) ** 5 * .55;
     g.s.scale.setScalar(.7 + Math.max(0, t) * .7);
   }
-  stepRocks(dt); stepFlyers(dt); stepArrows(dt); stepDeaths(dt); stepDice(dt); stepWarp(dt); stepHalos(dt); stepEmits(dt);
+  stepRocks(dt); stepFlyers(dt); stepArrows(dt); stepDeaths(dt); stepDice(dt); stepWarp(dt); stepHalos(dt); stepEmits(dt); stepWards(dt);
 
   // HUD
   el('r-gold').textContent = Math.floor(G.you.gold);
@@ -6833,6 +7041,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   get tacticChosen() { return tacticChosen.slice(); },
   get tactic() { return tactic; },
   tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf, slotRoster,
+  ART_DX, ART_INK, WARD_Y,
   mageIn, magePos, addCreature,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,
   larder, nextMeal, nextWheat, wheatLine, eachMouth, production, fallsIn, foresee,
