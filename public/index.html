@@ -1901,7 +1901,11 @@ const R = {
     miner:   { cost: 1, hp: 2 },
     knight:  { cost: 2, hp: 5 },
     general: { cost: 2, hp: 7 },  // and hits for generalDmg
-    tank:    { cost: 3, hp: 9 },  // tankDmg, tankSwingSec, and he never crosses
+    // Two gold, a knight's price, for nearly twice a knight's health -- but
+    // he never crosses, so what is bought is ground held rather than ground
+    // taken, and the man who wants the enemy's keep still has to pay for a
+    // knight to go and get it.
+    tank:    { cost: 2, hp: 9 },  // tankDmg, tankSwingSec, and he never crosses
     // The warder. A gem and a gold, the traitor's price, because what he does
     // is spellcraft bought with a body. He holds the fourth place -- his own,
     // behind the three -- so a square can field a full rank and still keep
