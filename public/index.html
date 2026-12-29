@@ -1870,6 +1870,14 @@ const R = {
   igrisSwingSec: 1.5,    // Igris: 2 damage every 1.5s = 80/min, four times a knight
   mageDmg: 2, mageSwingSec: 4,   // 30 a minute, and nothing at all to Igris
   mageEatSec: 60,                // one wheat a minute, like any other man
+  // The bowman shoots at the warder's strength and twice his pace -- 60 a
+  // minute at range -- and falls back to a knight's arm when something
+  // closes: 1 every 3s, which is 20 a minute. Coming to him is the answer.
+  archerDmg: 2, archerSwingSec: 2,
+  // A true circle, not a lane's depth: lanes stand 5.4 apart, so at six he
+  // reaches a neighbouring lane's men when they are roughly level with him,
+  // and he reaches behind himself as readily as in front.
+  archerRange: 6,
   // The Tank trades reach for weight: 45/min against anything that comes to
   // him, and nothing at all against anything that doesn't, since he will not
   // leave his own square to chase it.
@@ -1897,7 +1905,13 @@ const R = {
     // behind the three -- so a square can field a full rank and still keep
     // him. Nine health between the tank and two here: he is not meant to be
     // fought through, he is meant to be answered.
-    mage:    { cost: 1, gem: 1, hp: 2 }
+    mage:    { cost: 1, gem: 1, hp: 2 },
+    // The bowman. He takes the same seat as the warder, behind the square
+    // rather than in it, and the two cannot share it -- a square keeps one
+    // back-rank body or the other. A worker's two health and a worker's luck
+    // against every spell: he is answered by anything that reaches him, and
+    // the whole trick is not letting it.
+    archer:  { cost: 2, hp: 2 }
   },
   spell: {
     heal:      { cost: 1 }, arrows: { cost: 2 }, landslide: { cost: 2 },
@@ -2018,7 +2032,7 @@ const AI_DECKS = [
              barracks: 2, fireball: 4, arrows: 4, landslide: 3, timewarp: 2, traitor: 2 },
     way: { miners: 5, farmers: 4, stack: 3, hunger: 1, spells: 0.7 } }
 ];
-const DECK_ORDER = ['knight','tank','mage','farmer','miner','plains','mine','barracks',
+const DECK_ORDER = ['knight','tank','mage','archer','farmer','miner','plains','mine','barracks',
                     'fireball','arrows','landslide','tactics','heal','timewarp','scout',
                     'traitor'];
 const deckTotal = c => DECK_ORDER.reduce((t, k) => t + (c[k] || 0), 0);
@@ -2066,6 +2080,9 @@ const CARD = {
   // the gems buy what he knows. The only creature that costs a gem at all.
   mage:     { kind:'creature', name:'mage',      pay:'both', cost:R.unit.mage.cost,
               gem:R.unit.mage.gem },
+  // Bought with gold alone, unlike the warder he stands beside -- what he
+  // knows is a trade, not a craft.
+  archer:   { kind:'creature', name:'archer',    pay:'gold', cost:R.unit.archer.cost },
   plains:   { kind:'field', name:'plains',   pay:fieldPay('plains'),   cost:R.field.plains.cost   },
   mine:     { kind:'field', name:'mine',     pay:fieldPay('mine'),     cost:R.field.mine.cost     },
   barracks: { kind:'field', name:'barracks', pay:fieldPay('barracks'), cost:R.field.barracks.cost },
@@ -2147,6 +2164,14 @@ const UNIT_SRC = {
   mage_fa: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAACH0lEQVRYCe2WsUvDQBTGr+KkkE0QheouuLiJf4Cbm0NH6SROHRwcRTo4dBJxqG4Kurk5i7g5uquoCG6CWF3q9aNfzd3lkpdSWhMSaN/du3fv3vvl5SVKFVdBoCBQEPhXBNofqt359RvUWL8bR7WvlOJgKZVIn6RaChTWP5+b8DcRVBEC9UnxZI7weFJGeh0ktpdPBKZK7d9u2HcCREmwWVmx1+GX+urZTeQd4uGSgGmrpqdmeuNRDeKycchKAn57fzVy0cQ551nw274OoD8+WoTUZG07zg0pIiwJlF7T2HJPGsmso/YYtcYa9gV0eL9l+NhcOMC8drlKPc+CX12z0JOs7iK4WOvcZEsRYXuTb95qtXxLA9PHBWwQkZJlZI27KoaNtStITdq4Y7SjTCJLu7iAaZMoh0GWQQwkYDqLknbXiLJJo8vlmw4ASMpXyz5Ktv3LxY5p+td/Tb1nljnC7ASefKA2nm5fP2ZXoKNKeRfD768fyLnyPGQwuQfJ/qsnkhiwp/OXOcJxXQJk2Ud7KXoGtaUmVvqtdY9bR50LwiDLp/n81Ezy8ekBCtakuerOQt8SWOQ3hGsp0+SCMJ7a2fV6tzvUjdTZJQzlECe5IExedn8EcfvNRWOBhD/df7t3Ll3/pf/MEbYpMpGwBJFO7cbRZf/lRts21C0kZ9KNI+NeHI6xHZRjEFKksQ1tSxxKsmXNJToTGkjO9LrKXA3/Am8LfY5zQUvpAAAAAElFTkSuQmCC',
   mage_b: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAABt0lEQVRYCWNgGAWjITAaAqMhMBoCAxkCjCRY/h+HWlLMwGEE8cJMxCsdHCqJCR1wyPb578Dq4qKNHjBxYsyCqSWbHlYhjDdk0YMIV0h/fTIHbA4XXwpYCyMfA0UxMeRCmAU9pND5L14/AwtJiEqhS+Hlz4mywVWqwMTJCulhEcIoaffhowfgkMQV0jBxWCkCTMuwEATr47pXBKbnzrAB0wwMR6A0eRTBJCEvpwA2GeYw8qyhni6CDoZZ9fP7L6wOh4nD1MHolGWwkISELIJPWSlBtINxhTRMHOZQWtM4HQxLAuilA64QpbVDYebjdDBMATpN7xBFtx+bg8HlY9exJHBuL7Oah64HKx+oHqs4tQWHXDmMrbZBKYcpDaHw6ENgI6TD2mBGYbMTJkeQHnIhjC0No/gSV2mBogjIgdWI7JxsKFLbN0BCGEWQAs7wCWFY2ps4QYWo8Jh4PgOrujkKsDYEVmmSBYdFCINzMTBXg0uLfMMZpIYCrBQA6ydVMyH1BDPdQNds6B7A5mCyymFc7WF0CynlY3Mw2ExYcUapBdTWD0tvyOZSK+3BzIaZB+Mj20Uye8iVEgA5R2ca7jyNHAAAAABJRU5ErkJggg==',
   mage_ba: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAABxklEQVRYCe2XsUoEMRCG90QUr7hOEAXdyoc47gHs7BS0vcL6CgsfwFKws1ivtLCzsxZ730BUVAQ7QUSbMzfrL0yYZLPZeGeWXTgmM0lmJt8Os7kkaZ6GQEOgITAVAqO3ZDT+hQ4+E9rhX/trlQhgosV8gGqrk5D9/TGjfe1On0LBXiIuWxod4VmWvqwQoaPNS3F2cLEB8kQUBLOdHuz6PtjZm9EXmfRaEbaSBQGQ10ljvn07oOHpSe/HdI0pL1kLwlayL6/PRGZpcdlKqH8GkjlZ6KqL0KNq3eupBWF2chCF8fPjC0MmhVpm81DQRaCXlS5tjflcW02ZPmmlMGET0UkniniFCU+bKBKFNCaM2i3qBnCE9dCfzg8wzOVv1+Dmslp0XcL2Pad+vN8dOkHAmwDp9TTfh/6rnNhiOcUYL4qOsFTD1i+dCcX9wx1NzS/MmZYEsUdNmJFFLQILahS6Lo9v9pgpS3E7Y+bKStSE6fTbu1ckV7YOSbp2icroHB1ETZj6pCJLtYwDe9wlyI/qv/ATpP8iH6mtYY7kf7tLSKdn3YJl76Co/3ZYJfnGnLc0EtbbmneEwBslCqi9qqEk31V9xneX+AZ4fmukdjZEiAAAAABJRU5ErkJggg==',
+  archer_r_f: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAACXUlEQVRYCe2Wv0vDQBTHLyKIg6vgD+hScBIc/BsCQpwK3QXBoatThwoO2R0FoaNQcGqwEP8EHQq6CHXoYAfByUEXic27fJPe6yVeiwWv6uDL+3HXu0++eXdC/P/NloBjMH1kUDNNiclvj827MBb55YGiXRLZc7Ezky0ciS7mLVoDalJrHeHFdOnZg5ZsX7xTRUksZ5U/84RvxIj0XBBWuEFr+866jCc8viONccpkGud0T34jjU7XiLTVhBXtQrMcCieLOl888tJC33Vdyjc6IVlT0lYTVojcO2/ST5S1Ha0oeZCttSoUrynZfOfg4o6SlfCFrOSbX88z1hHW9T58rbQ5dAcvWiWfk42DG1Wfcvj33KrT42gcmm0e7lIuqF6T5d1kRMuYTlmjdYR1Jx12pJDGdnUWRHkujkOzIMtrJvXngjA2TaTb0YD8thgoxH2mWwyCfd0s0+NlEvgQUrvIc+0irrNBEESe59F6rCEcLzreDPSq2xiP0QDcjwNH9lG8Aa5jdAiQPl5TXhCfu9CvnJyleWsIY8W6LoGc1oKsNlkQbN4+URZ9nZ+cODExBd7Q0HeGZym9nljH1hDGR2ei4anEh5MNdwbTrvAnTjrIiMhCc7hLgFRdbKFOb8M+xa/cksxn17K8t2r0Jq3RMKhM3CUwML0vI5Bjl24eKANNh2GGOmdIYXguCGu1y7fN+yjPc99PyA5J0/xD0tAy+d91B8w3F4SxGcWiO5TL8hbWEp+U7/V6Sh13UF8Wchw0PEKaDyn0rSas1S4ni+2DLG5viMNiHHxuQdpUuxhvHeEvUcuvYvd4q2AAAAAASUVORK5CYII=',
+  archer_r_fa: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAADAUlEQVRYCe1XvWsUQRSfE0EsbAU/4OA4sFEwkH/BBWGtDmItCCnSJdqkiCCS3lIQLIUDqywG1j5VioA2whFIoYWQSvCjkHXnzf5m38zNzM7u3YWLuHB58968j9/85u3MRoj/z2IZ6EWkLyJ8urjE1J7Ke2HKsuSG0CqJ2Vfi7kKWsC6OkDeEAT5anjuGL2ro9cDJ7In4SR59cbn2nM8I70gU0/8EwwZv6LUHvevKXvHRxDTijGQO5fl99Y7s7B9FMX2uGTZ6Fz1rk2IzC79d8dl2depJkhj2nf2c9FimXS+dkXBeig20a14v4I+97ypn1Vl3iitGDTC7MR6RfcOYrZVHrw9rpRy9ebxKerb2nqTi13AJKl7AwaiISR/QiNCgCwdM52D5ditOK2ZxOvQLdf7azMrsN9Z2dRF76/O84rBiVjtag/KUIEtTL3PAVop2qg1Ubj1fSLtsfm8XYNw4Fcf+YDkjt56DRY/KuS/jbSnm+rgAdyrAgXZKEBnEATsZ3Su+Uqo9oSTybm2Oafi2MvwS6u3HfJPETZhlmUjTtMldzy/FTSdBxz7oV+lPDOP7N+t9oxxg2O5HvFCnN4fk9+Sac4NoLvRn9Oylnl75caDHyF8aOEaxFAxrlBED3sPkDmYjYg2XF08fGrqtgDGc6/bNydm1Y7k+BZhPthkDUJsY+B6kW2KluuJh80neH62aEGfvKFe97isAO04F6D7Jbjq4cIyz9/C75KqQv7N6eEsYKykBEOPoubRQoMDUan5CGA+TPkmAhj2wALsOXKN2eOZTQgLkIOUCsAggmafkDLfKq7+Xq6hLHz7R6Pe92yQBGna1X61KOJ07A3ZmK40ACOCQIjevdl98k93VT87eRSL08La4BVNQgmk4ld/Hdk2q13Q6IH7mHkYin7R7vDwOC/nz+TfZo1sCzA6HQ8o5Fn9ITiaTYA34i+Nj8hsMBiQBWv9HEsxSTy6c4bqUGkmAbUHyHJxhZ+/azCIYzOLrDnZIxEG3JUDH9i7iz5xhFO4q/wLq59ND790FTwAAAABJRU5ErkJggg==',
+  archer_l_f: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAACZUlEQVRYCe2YMUvDQBTHL1IQByfBQYUuBSfBoZ8hoMRJ6F4QOgqOHQQdOnV1EISOQqFTA0L8CDoIFUGIQsEquDo4SWze5V8ux901bS31ql1e7t69y7tf/nl3KWP/v+kScCaYPpog1hRqzGnBFPkbfcbVaBImsudsW+OerLvC7jCBMre5JpzS7E8R7rJPIppnSyBLVkd6LgkT2dMdrtnjq4HGUkTkxrAnALId54NC29ErWcT9CcJKsq7rEokgCGSoxnaVbZJf1qrvvFM/CMvjZNLWaThnxKJw7gecCEtINw6KilH6rrNSi5wgvRUtU7udhEDT+ShdNTCjdYRVu4lSu1gh3mKvuUtd5YtbsqKme80q9a2Xaggji/64IZOWtSwEpnK0jvDIGhZWTpfQcDlxoB03RaKJexSTIotAewn7vh95nqdcFVYXW9TFHuMahu/y4ZlfHnG78hLClc1GbOi944mIcJxstllnP8oRk22dHI6dUf2NAwJZWb+oGHvOGt3Di1bJ4on1G9kJj53lDAJzsW5BuXHzFK+S5CETQt1EjtiRcAaobxTgymRRd/ndMoXQINJwlpct+5TTHanSjXGn06WDHbDlcm2KO58uRtOvymkw1N46PFiC/kK3cnoiIFsMujRDMTn/6qarsUdy4clA0/13AiVWeb+5JqyEhS+Qxet78neUXBSh4KhwmbqsI2zioasWFNMnS35UA3yLmeiIPlnD8AlaRlcqR+sIj3welskWCnyHa7IvIhKG5lMaxhcYj6uE/H8OVAtg1VnrCKf0oVmVTss0HMQQC8I6YjidDYvTadk6wt/mFL4OaS+87AAAAABJRU5ErkJggg==',
+  archer_l_fa: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAADAUlEQVRYCe1XvWsUQRSfE0EsbAU/4OA4sFEwkH/BBWGtDmItCCnSJdqkiCCS3lIQLIUDqywG1j5VioA2whFIoYWQSvCjkHXnzf5m38zNzM7u3YWLuHB58968j9/85u3MRoj/z2IZ6EWkLyJ8urjE1J7Ke2HKsuSG0CqJ2Vfi7kKWsC6OkDeEAT5anjuGL2ro9cDJ7In4SR59cbn2nM8I70gU0/8EwwZv6LUHvevKXvHRxDTijGQO5fl99Y7s7B9FMX2uGTZ6Fz1rk2IzC79d8dl2depJkhj2nf2c9FimXS+dkXBeig20a14v4I+97ypn1Vl3iitGDTC7MR6RfcOYrZVHrw9rpRy9ebxKerb2nqTi13AJKl7AwaiISR/QiNCgCwdM52D5ditOK2ZxOvQLdf7azMrsN9Z2dRF76/O84rBiVjtag/KUIEtTL3PAVop2qg1Ubj1fSLtsfm8XYNw4Fcf+YDkjt56DRY/KuS/jbSnm+rgAdyrAgXZKEBnEATsZ3Su+Uqo9oSTybm2Oafi2MvwS6u3HfJPETZhlmUjTtMldzy/FTSdBxz7oV+lPDOP7N+t9oxxg2O5HvFCnN4fk9+Sac4NoLvRn9Oylnl75caDHyF8aOEaxFAxrlBED3sPkDmYjYg2XF08fGrqtgDGc6/bNydm1Y7k+BZhPthkDUJsY+B6kW2KluuJh80neH62aEGfvKFe97isAO04F6D7Jbjq4cIyz9/C75KqQv7N6eEsYKykBEOPoubRQoMDUan5CGA+TPkmAhj2wALsOXKN2eOZTQgLkIOUCsAggmafkDLfKq7+Xq6hLHz7R6Pe92yQBGna1X61KOJ07A3ZmK40ACOCQIjevdl98k93VT87eRSL08La4BVNQgmk4ld/Hdk2q13Q6IH7mHkYin7R7vDwOC/nz+TfZo1sCzA6HQ8o5Fn9ITiaTYA34i+Nj8hsMBiQBWv9HEsxSTy6c4bqUGkmAbUHyHJxhZ+/azCIYzOLrDnZIxEG3JUDH9i7iz5xhFO4q/wLq59ND790FTwAAAABJRU5ErkJggg==',
+  archer_r_b: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAAB60lEQVRYCe2Wv0rEQBCHN2pjYXUgqAcWBqwEGzsfQVsLO0HwAbzqHuAqfQDB2sJWaysfQLAS0hzEPwhiIWIl8ZzkW9hwudvN5YpdDdz9dpPZ2Z1vJ5NV6v+aLoFoAveZ49hJ5tJTzeiWJ406UQvZM7XpFOKRusO+zpyMVUETrkVWoykak5L2jnDjC+6rL/X7m9bV+IKntVD82ryxkrtdtS5j7qMP0Z1sER+i19Gr6Ea2ILqq5o3n5U7dXPaO8Fw58nF9CEIUe+6PIzskv/li2ux2mHUYAgKTXIYsWkUWosftbzE9TWdFe+pB9Hx/W/Tw4lZ08DeSdJA5bEQ8IGNUDbBAkj4E39qx3Oos5Rt1onLSvRRLNw2SMAgMshDcjZZ5LnqVPYkebK2JdlRB9jnfqFaaGPaunSAJCyLOv3yhdLXIASqIQxZy/fdPabbSF9GyH+xsNUjCEny5ClB3IV5F9ibJyUIQP5C2rb+M946wUWOJokKH5vI4spBkJ/D9eNmV5spej1tWa/GOsPNpDRwoVYA+OQtZ7qOcHVzJMt47wlZ5U0Rn5DBvO/UXAmWy2JWrysDeZW7c+3cetslhg6wOtWjwxYMgzyFLvykNMoeL00JTjLSfv5HDzlHGcWwQT5JkpA9Xe82/ouFdDv8AkfmFBbl5HoQAAAAASUVORK5CYII=',
+  archer_r_ba: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAACEElEQVRYCe2XPUsDQRCGN2qjYKUIfkAKD6wEGzvrVFoJKewEwcJSK39AqvgDBGuLgJXWVv4AW+GaQFARxUrFQs5jLk/IrLm7fJzFrqaZ27nZ2ZtnX2Y3xvz/fpdAaYT00YBzR1mrs9RY58mRh2GqFrKnZm2gEvfNLfGsae8QfuJ6Wq8JD0XWxtRFWl6d7WyI3Tu/ITSTtHOEJyirKNs0H5KqbCbzUgrJxvOU7FwXabTdk7SXhKXiY7MixK5KT2I3ozlFEP9qNK389oDuEmsZknZI5thLwqpiCEKUl/jztIvGmYelS+Rp2V/CNXMnMNAyRCGURhaih0tfEnrSGmfKUNZLwqofxqRV1wATJBmzIy9LgbiO5pOmUDcJ6XIruYtcMKFP6xxhRS+nSEUWglulBTXtMrqX8e76svLXH5Kl0jR80NhW8YvVGmP1jc4R7ucuIWS7TiipnG5hEmkaiNtkm69vEj/TehRr74jdbcCaZr0kLMXaXYC+y/02jex12JtsrHXR5melInuEZjnp/hRhIUH/tbWcR7YTH/34T5cGMdPvr4bTyqYL8B7NQhZ/UdY5wuoUyaGg+jFdg/7LXJsscXZXieNl7Uq7S1Rn3yUF92LekxfrHOGBTzoqxXLiQRA/ZBkXZZ0j3I+G27eFohjpPJxsedpllpeEKU5sEASKeBiGmbuUEa/yxMkz8/ARzhH+BlY7m5NsqSfMAAAAAElFTkSuQmCC',
+  archer_l_b: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAAB/klEQVRYCe2XMUvDQBTHL+qgiIMUxGqhgwGngoubU2fdxMGtIPgBdOoHyKQfQBDcHFx1dnLrIjgJcRCiiOBkwUli/Cf/NDmScBcTJE0L7T/v7r2Xu19e7q5CTD7lEjAKTO9q5sp17ynNm/y7e65ZSqMG2TOxITVnm4fing5aY6gV4VxkiZWqS7pyhEsb8LP4Er/foj+lDbjogTKf1hsaBCnVLuk+GJ8I23aXeE/ojfEO7bgLUEs8sj9zTJUjPMNpKWhsJyPBtphLDA3bgygSpTPJ0lbVsSQMRuf7W4BwcHkXg7HbGsI+daahIdnAK7Rjz2eUIlK7o8aMq7EknDjfo9Y32o+bProT4dsNxz8j9MV6YhwbI2QzVwX6U+tDuOHYmPSHMKEk3WuuwbYG/rq6Y6wQDvTafYXyCXikWd1KpOtDmOdf1mx3dhnk2ovz0N6mT/pi8BQj2glqmzXMPN6pTYn0WBJGbXnrLwiQCHc64PN+bu03XHbNZNKsacYzTs7D9jStHGGlNzOYLQi/XPVhru5ZMQgkx38QMmk6s6Zlf69faSyVI6xzWgMBjyxIp50tQnK2v+ORNAn/VStHWKluUqgkrhrh6SwIYk0zB3c4+kX6lcYyIUySJEhbXm/lflXS9SNMggVqZi3XijCgmqaJ1YKEbdvOJKTrz7zUyhH+AXKxgB3Et3xCAAAAAElFTkSuQmCC',
+  archer_l_ba: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAACOElEQVRYCe2Xv0vDQBTHL+rgDxykICqFDgacCi5uTh066SYOboKQP0Cn/gGddHQQBDeHgiBUEDqKWxfBSYiDUB3ETcFJYnyX75E7kqtPK5LTDn333t295H3um7tEiP/fzxLwBpg+Yub60rWHmBf59eGcKk2CmEvxA7HIKiYQVxiPPPCt1knCRPBwY5kq3zq+1AhwyWqTY4dLunCER8yKU75GtvU0ji5oztQ0+sneiVeyFTGmxb/rOEU4DwZrVzjzHinPSjSt5UO8ES1QvClusGJYQW08HCcIa9rFrlCv11Ek2X4aVdpNuIEoklSjSTRZ1gnCrIrXyi80fq83TFaRTbIoHwo1ssfaNSJ2133CONlAdmdWotsVb4Sm1JPvCA0hn/48Ximy1l3BnF84wlnVEbL7VkMrbn/9RPPhbJclWZBG/Kh7S81Vbw4hsu3ogSxWgEu6cIRt7xIaGTjX3jOaZEs9Saw2OkN+ZWqC7ObSPFmQBtFqom2QxTMRv7VhH8ladcr18ecO4fPTC6rKPOk6nQ4RiLVJRKDRdpiQ9rNJN7tyvwVRIMOJCb+fdYdwv0rjpx1aI9IgF4RyH67lkA66sl+NZ37b/R3CeSugyBmk88Zz44UjDB1mFUraxNcyvumwS8QTNO3iaVdvZ0nG1FcxRbAfY1yq33Yv6v4KR5h90qlScxomaWgacXMa+p096T6jG03LOPlMUgP0rfdUOA1bqzGoEelUjOb6vq/FwzC05uSOT12PmoUj/A5ooZPbFDuIpAAAAABJRU5ErkJggg==',
   farmer_f:   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAMAAADFCSheAAAAYFBMVEUAAAA1JRhPNiUbEw/gqCYsMz3ps5bPmSXMUhygemWsfCCfLxjDl3+OWkF4Wxg0RFV2RzFlUEQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADoIShjAAAAIHRSTlMA//////////////////////8AAAAAAAAAAAAAAAAAAFCw8GQAAAE2SURBVHja7ZTbcsMgDESzEhgwF8P//2wlHNdpCzTT5+54BGMfNiB28nj8ayHCJXoDvvUbCjjjnDH6OMIaLkWwp1wptLJFuXxPb3kz2+xe8GIssAeVMsRBZkf15t6z97J4BIuvE5iivxWjwG6AE/bdOCr+i0jhUVNAn+e6B2cmexbv78r7XmnSuLHGcMhoIeRag9YsBRRomBFQCsgppawlaEloqY0DJdHhvG2JpGy5JqmgRtPr5iZIVTg0WZZWOQUz1PApAmOZJMi5LtlpjkSMSPalZ9ZG4pltjL5aK0OXsFYHjH0lDPUkVCRTjQeP+6wdY3vYU8fRT9smef4Jb2/Ax9FXME2diaRbTeDL2jL0DU3bzB1m9B+QYdFo+dj/XfQm+2R1g9K+qizOVbWu4S6cMbmmf4Q/AHRHDtb5YtaKAAAAAElFTkSuQmCC',
   farmer_fa:  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAMAAADFCSheAAAAYFBMVEUAAAA0JRhQNiSsfCDPmSUbEw/gqCbps5bMUhygemUsMz2OWkHDl39lUESfLxh4Wxh2RzE0RFUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADSefLNAAAAIHRSTlMA//////////////////////8AAAAAAAAAAAAAAAAAAFCw8GQAAAD5SURBVHja7ZThjoQgDITtlIoFBPb9X/YAd73NrQL7/yZITPwyaaeNy/KvjgAiHNcMfGrIEq/G1LMapgGbmNeXTOp7IxXmOPVBxxuEvNUaTEPNVtrsBYE3mCuM+96AuP0qEkyia1s2K/+VYb6KsLisrYI3spVz3SXxGYQ539JNi5T4U3dwie5Tt3MhqZ/Fe4GqZq+9oTRYRFX2YK1Xi+52VFyC1cIG+BHcnENhi3MpY7ClUkS2SWm80BLjfmiZgltoMjYW1A2Ci3EGzqoecMAETHsISu7xcDOwtw12X8EzDbZtclO+R3Yy94t5DrGgOc95Sxu5fAHLFfwD0xEJFoTfkOEAAAAASUVORK5CYII=',
   farmer_b:   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAMAAADFCSheAAAAYFBMVEUAAAAzJRkbEw9PNiXgqCbPmSU0RFXMUhx4WxgsMz2fLxisfCDps5ZlUER2RzGgemXDl38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABZW22lAAAAIHRSTlMA/////////////////////wAAAAAAAAAAAAAAAAAAAEzjGe4AAAEWSURBVHja7ZTbcsMwCEQNa0USuHb//2sLcuJLRyh56GN3JpEHndnZAPE0/WsgUBMI+AA+9Q4lSmme22dOoDFcinEvaRkbl8PXj4RRBtLTtwWJkzT46du81boSoLBLyZcYOVus0vVGSQrJKXnYppyhs6699jqiWfIpEU3dDgJqN0ZfZaVZtfcjCXr07HL0MxOVniiAfX06CvaN+Y6xF8Kh+CXfFO/SbnUzHi4H08WbKIaZBNWQF1sh4MhWJK+1kjEiHuP50PVlm5nBJmPgJ6wS9Bnfy/LF9XGIabFKALerx9/DwLZtO+x57YvJK9F/xXaDHbXmNXgwbZ8gtbeLj709jCY4MdbG7PC6DuHpvkpv3kh0W7vf8A8LLgtzUIC0ygAAAABJRU5ErkJggg==',
@@ -2842,7 +2867,7 @@ function newGame(seed, decks) {
         hold: false, cd: 0, told: false,
         phase: 'build', t: 0, you: makeSide(), ai: makeSide(),
         slots: [], knights: [], pops: [], halos: [], emits: [], wards: [], rocks: [], dice: [], deaths: [],
-        flyers: [], arrows: [], bolts: [], timers: [], boars: [],
+        flyers: [], arrows: [], bolts: [], shafts: [], timers: [], boars: [],
         winner: null, aiClock: 0, colSeq: {},
         starved: { you: 0, foe: 0 }, refreshUsed: false,
         aiIdle: 0, aiRefreshUsed: false, aiRefreshAt: 0 };
@@ -2886,6 +2911,17 @@ const tanksIn = s => (G.knights || []).reduce((n, k) =>
 // square may field a full rank and keep him -- but there is only ever one.
 const mageIn = s => (G.knights || []).find(k =>
   k.isMage && !k.dead && !k.gone && k.side === s.side && k.lane === s.lane) || null;
+// The bowman takes the same seat, and the two will not share it. Unlike the
+// warder he does not stay in it: once the wall is down he walks, and the
+// moment he is off his post the seat is free for another. So the test is not
+// "is there an archer in this lane" but "is one still standing in the place",
+// which is read off the board rather than remembered -- nothing to carry in a
+// snapshot, and nothing to get out of step with where he actually is.
+const atBackPost = k => !k.isArcher
+  || Math.abs(k.z - magePos({ side: k.side, lane: k.lane }).z) < .4;
+const backIn = s => (G.knights || []).find(k =>
+  (k.isMage || k.isArcher) && !k.dead && !k.gone
+  && k.side === s.side && k.lane === s.lane && atBackPost(k)) || null;
 // A posted Tank stands on the field rather than in the roster, so that he can
 // walk his square, but he takes up a place in that square like anyone else.
 const capLeft = s => R.capacity - s.units.length - tanksIn(s);
@@ -3178,7 +3214,12 @@ function billboard(tex, w, h, bottom, extra) {
 function attachVisual(u, side) {
   // your units face away (back view), the enemy's face you
   u.facing = side === 'you' ? 'b' : 'f';
-  u.art = u.type === 'knight' ? (u.isMage ? 'mage' : u.isTank ? 'tank'
+  // The bowman is the one body drawn facing left or right as well as toward
+  // or away: he shoots in a circle, so which way he is turned is real
+  // information rather than decoration. The direction rides in the art key,
+  // which is all the frame loop reads, so nothing else had to learn about it.
+  u.art = u.type === 'knight' ? (u.isArcher ? 'archer_' + (u.aimL ? 'l' : 'r')
+                               : u.isMage ? 'mage' : u.isTank ? 'tank'
                                : u.isIgris ? 'igris'
                                : u.isGeneral ? 'general' : 'knight') : u.type;
   // alphaTest discards the empty pixels before they reach the depth buffer,
@@ -3275,6 +3316,9 @@ function snapshot() {
     kn: G.knights.filter(k => !k.dead && !k.gone).map(k => ({
           i: k.id, s: k.side, l: k.lane, g: k.isGeneral ? 1 : 0, q: k.isIgris ? 1 : 0,
           tk: k.isTank ? 1 : 0, mg: k.isMage ? 1 : 0, sn: k.station || 0,
+          // which way the bowman is turned, since it is worked out from a
+          // mark the guest cannot see and would otherwise always read right
+          ar: k.isArcher ? 1 : 0, al: k.aimL ? 1 : 0,
           h: k.hp, mh: k.maxHp, x: k.x, z: k.z, sw: k.swingT || 0, ac: k.actT || 0,
           hu: k.hunger || 0, st: k.state, co: k.col, xo: k.xoff, vz: k.vzOff,
           fc: k.facing })),
@@ -3364,6 +3408,7 @@ function applySnapshot(s) {
   reconcile(G.knights, s.kn,
     r => { const k = { id: r.i, side: r.s, lane: r.l, isGeneral: !!r.g,
                        isIgris: !!r.q, isTank: !!r.tk, isMage: !!r.mg,
+                       isArcher: !!r.ar, aimL: !!r.al, mark: null,
                        station: r.sn || 0,
                        type: 'knight', hp: r.h, maxHp: r.mh,
                        facing: r.fc || (r.s === 'you' ? 'b' : 'f'),
@@ -3373,6 +3418,11 @@ function applySnapshot(s) {
                 k.swingT = r.sw; k.actT = r.ac; k.hunger = r.hu;
                 k.state = r.st; k.col = r.co; k.xoff = r.xo; k.vzOff = r.vz;
                 k.lane = r.l; k.station = r.sn || 0;
+                if (k.isArcher) {
+                  k.aimL = !!r.al;
+                  const want = 'archer_' + (k.aimL ? 'l' : 'r');
+                  if (k.art !== want) k.art = want;
+                }
                 // a man turning to face the one cutting him down was worked
                 // out by the host and never sent, so only the host saw it
                 if (r.fc) k.facing = r.fc; },
@@ -3464,6 +3514,8 @@ function mirrorSnap(s) {
       else if (c[0] === 'ward') c[1] = otherSide(c[1]);
       else if (c[0] === 'slash') c[3] = flipZ(c[3]);
       else if (c[0] === 'bolt') { c[2] = flipZ(c[2]); c[4] = flipZ(c[4]); }
+      // both ends again: a shaft carries where it left and where it lands
+      else if (c[0] === 'shaft') { c[2] = flipZ(c[2]); c[4] = flipZ(c[4]); }
       return c;
     })
   };
@@ -3826,6 +3878,18 @@ function mageShot(m, t) {
     if (t.hp <= 0) killCombatant(t);
   } });
 }
+// The bow. Unlike the warder's bolt this is not spellcraft, so Igris has no
+// answer to it and takes it like anyone else.
+function archerShot(a, t) {
+  const sx = a.x !== undefined ? a.x : LANE_X[a.lane];
+  const tx = t.x !== undefined ? t.x : LANE_X[t.lane];
+  FX.shaft(sx, a.z, tx, t.z === undefined ? a.z : t.z);
+  G.timers.push({ at: G.t + SHAFT_FLY, fn: () => {
+    if (t.dead || t.gone) return;
+    t.hp -= R.archerDmg;
+    if (t.hp <= 0) killCombatant(t);
+  } });
+}
 function magePos(slot) {
   const z = slot.side === 'you' ? YOU_Z : FOE_Z;
   return { x: LANE_X[slot.lane] + MAGE_SIDE,
@@ -4056,20 +4120,26 @@ function tankHome(k) {
 }
 function tankPost(k) { return tankHome(k).z; }
 
-function launchKnight(side, lane, isGeneral, isIgris, isTank, isMage) {
-  const spec = R.unit[isMage ? 'mage' : isTank ? 'tank' : isGeneral ? 'general' : 'knight'];
+function launchKnight(side, lane, isGeneral, isIgris, isTank, isMage, isArcher) {
+  const spec = R.unit[isMage ? 'mage' : isArcher ? 'archer' : isTank ? 'tank'
+                    : isGeneral ? 'general' : 'knight'];
   const k = { id: nextId++, side, lane,
-              isTank: !!isTank && !isMage, isMage: !!isMage,
-              isGeneral: !!isGeneral && !isTank && !isMage,
-              isIgris: !!isIgris && !isTank && !isMage,
+              isTank: !!isTank && !isMage && !isArcher, isMage: !!isMage,
+              isArcher: !!isArcher && !isMage,
+              isGeneral: !!isGeneral && !isTank && !isMage && !isArcher,
+              isIgris: !!isIgris && !isTank && !isMage && !isArcher,
               hp: spec.hp, maxHp: spec.hp,
               z: side === 'you' ? YOU_Z : FOE_Z, swingT: rng() * 0.5,
-              state: isMage ? 'hold' : 'march',
+              state: isMage || isArcher ? 'hold' : 'march',
+              mark: null, aimL: false,
               type: 'knight', prog: 0, actT: 0, gone: false, born: G.t, hunger: 0 };
   // The warder is posted the moment he is paid for, in the one place behind
   // the square that is his, and he is never anywhere else: no station, no
   // file, no march.
-  if (isMage) {
+  // The bowman is posted in the same seat and starts there, but his standing
+  // still is a consequence of what is in range, not a rule about him: when
+  // the field is empty in front of him he walks like anyone else.
+  if (isMage || isArcher) {
     const seat = magePos(slotOf(side, lane) || { side, lane });
     // in xoff, not only in x: the drift loop eases every body toward
     // LANE_X + xoff each frame, and would have walked him back to the middle
@@ -4144,7 +4214,8 @@ function canPlay(side, code, slot) {
     if (!own) return 'that land is theirs';
     // The warder stands behind the square rather than in it, so a full rank
     // is no reason to refuse him -- but there is only the one place.
-    if (code === 'mage') return mageIn(slot) ? 'a mage already warding' : null;
+    if (code === 'mage' || code === 'archer')
+      return backIn(slot) ? 'the back rank is taken' : null;
     // after the wall, knights never sit in a slot, so capacity doesn't apply to
     // them. A Tank is not a marching man: he holds the square, and three men
     // hold a square.
@@ -4220,7 +4291,7 @@ function playCard(side, code, slot, castleSide, extra) {
   // what the hand obeys; this is what the machine, a message from the other
   // player and a test obey, and without it a second could be stood on top of
   // the first -- paid for, and warding nothing the first did not already.
-  if (code === 'mage' && slot && mageIn(slot)) return;
+  if ((code === 'mage' || code === 'archer') && slot && backIn(slot)) return;
   const paid = priceOf(c);
   p.gold -= paid.gold;
   p.gems -= paid.gems;
@@ -4238,6 +4309,8 @@ function playCard(side, code, slot, castleSide, extra) {
     // The warder is posted at once in either phase, like a tank: there is no
     // wall for him to wait behind, since he never crosses one.
     if (code === 'mage') launchKnight(side, slot.lane, false, false, false, true);
+    else if (code === 'archer')
+      launchKnight(side, slot.lane, false, false, false, false, true);
     else if (code === 'tank') launchKnight(side, slot.lane, false, false, true);
     else if (code === 'knight') {
       if (G.phase === 'war') launchKnight(side, slot.lane, slot.field === 'barracks');
@@ -4392,6 +4465,10 @@ const rankOf = u => u.type !== 'knight' ? 'worker'
                   // Stone is the one thing he has no answer to: it buries him
                   // on a worker's odds, and he does not ward it off the rest.
                   : u.isMage ? 'worker'
+                  // The bowman has a worker's luck too, and no ward to spend
+                  // in place of it: a fireball thrown at his square kills him
+                  // where it would only break on the warder.
+                  : u.isArcher ? 'worker'
                   : u.isTank ? 'tank'
                   : u.isIgris ? 'igris' : u.isGeneral ? 'general' : 'knight';
 
@@ -4549,10 +4626,12 @@ function tacticTakes(k, destSlot) {
   // but what he needs at the far end is the fourth place, not one of the
   // three. A square with a full rank will take him; a square that already
   // has a warder will not.
-  if (k.isMage) {
+  // The bowman answers it on the same terms, and against the same seat: the
+  // square he is sent to must have its back rank free, whoever is in it.
+  if (k.isMage || k.isArcher) {
     if (destSlot.side !== k.side) return false;
     if (destSlot === slotOf(k.side, k.lane)) return true;
-    return !mageIn(destSlot);
+    return !backIn(destSlot);
   }
   if (!k.isTank) return true;
   if (destSlot.side !== k.side) return false;
@@ -4566,10 +4645,11 @@ function orderTactic(men, destSlot) {
   for (const k of men) {
     if (!tacticTakes(k, destSlot)) continue;
     k.lane = destSlot.lane;                  // the rules move at once; the body catches up
-    if (k.isMage) {
+    if (k.isMage || k.isArcher) {
       const seat = magePos(destSlot);
       k.xoff = seat.x - LANE_X[destSlot.lane]; k.vzOff = 0;
       k.order = { z: seat.z };
+      k.mark = null;                      // a new post is a new look around
       k.foes = [];
       k.state = 'march';
       const back = (seat.z - k.z) * dirOf(k.side) < 0;
@@ -4854,6 +4934,32 @@ function boltAt(x0, z0, x1, z1) {
   s.position.set(x0, BOLT_Y0, z0);
   scene.add(s);
   G.bolts.push({ s, x0, z0, x1, z1, t: 0 });
+}
+
+// One shaft out of the volley, sent flat instead of dropped. The volley's
+// arrows fall out of the sky and stand in the turf; this one leaves a bow,
+// so it travels the way it is pointed and is gone when it arrives.
+const SHAFT_FLY = 0.22, SHAFT_Y = 1.15;
+function shaftAt(x0, z0, x1, z1) {
+  const s = billboard(ARROW_TEX, .22, .8, false, { depthWrite: false });
+  // lie the shaft along its flight rather than leaving it standing upright
+  s.material.rotation = Math.atan2(x1 - x0, -(z1 - z0)) + Math.PI / 2;
+  s.position.set(x0, SHAFT_Y, z0);
+  scene.add(s);
+  G.shafts.push({ s, x0, z0, x1, z1, t: 0 });
+}
+function stepShafts(dt) {
+  for (let i = G.shafts.length - 1; i >= 0; i--) {
+    const a = G.shafts[i];
+    a.t += dt;
+    const p = Math.min(1, a.t / SHAFT_FLY);
+    a.s.position.set(a.x0 + (a.x1 - a.x0) * p, SHAFT_Y,
+                     a.z0 + (a.z1 - a.z0) * p);
+    if (p >= 1) {
+      scene.remove(a.s); a.s.material.dispose();
+      G.shafts.splice(i, 1);
+    }
+  }
 }
 
 function stepBolts(dt) {
@@ -5421,11 +5527,27 @@ function dropWall() {
   toast('the wall comes down');
 }
 
+// A posted body carries its own x; one still in a slot's roster has only its
+// lane. Every distance in the game that is not purely a depth goes through
+// this, so the two kinds of body can be measured against each other.
+const worldX = c => c.x !== undefined ? c.x : LANE_X[c.lane];
 const CONTACT = 1.6;                 // how close counts as "in the same square"
+// The bowman carries two arms and the distance chooses between them: his bow
+// while his mark is out at range, his knife once it has reached him. Both read
+// from the mark he has locked, so a shot and the swing that follows it are the
+// same decision made twice.
+const archerClose = u => {
+  const t = u.mark;
+  if (!t || t.gone || t.dead) return false;
+  return Math.abs((t.z === undefined ? 0 : t.z) - u.z) <= CONTACT
+      && (t.lane === undefined || t.lane === u.lane);
+};
 const dmgOf = u => u.isMage ? R.mageDmg
+                 : u.isArcher ? (archerClose(u) ? R.swingDmg : R.archerDmg)
                  : u.isTank ? R.tankDmg : u.isGeneral ? R.generalDmg : R.swingDmg;
 // Igris swings on a shorter clock, so the pace of a fight is his, not the field's
 const swingSecOf = u => u.isMage ? R.mageSwingSec
+                      : u.isArcher ? (archerClose(u) ? R.swingSec : R.archerSwingSec)
                       : u.isTank ? R.tankSwingSec
                       : u.isIgris ? R.igrisSwingSec : R.swingSec;
 
@@ -5445,6 +5567,32 @@ function faceToward(u, z) {
   if (Math.abs(z - u.z) > 0.05) u.facing = z > u.z ? 'f' : 'b';
 }
 
+// He keeps the mark he has until it falls or walks out of his circle, and
+// takes the nearest when he has none. Choosing afresh every tick made him
+// flick between two men a hair apart in distance and finish neither, and it
+// is also what the player is promised: the closest, and then that one.
+function archerMark(c) {
+  const live = c.foes.filter(f => !f.gone && !f.dead);
+  if (!(c.mark && live.indexOf(c.mark) >= 0)) {
+    let near = null, best = Infinity;
+    for (const f of live) {
+      const d = Math.hypot(worldX(f) - worldX(c), f.z - c.z);
+      if (d < best) { best = d; near = f; }
+    }
+    c.mark = near;
+  }
+  // which way he is turned is read off the mark, and the art key follows it
+  // Turned by the lane his mark is in, not by a few tenths of x. His seat
+  // sits a little off the middle of his own lane, which was enough to have
+  // him draw left at a man standing dead in front of him.
+  if (c.mark) {
+    if (c.mark.lane < c.lane) c.aimL = true;
+    else if (c.mark.lane > c.lane) c.aimL = false;
+    const want = 'archer_' + (c.aimL ? 'l' : 'r');
+    if (c.art !== want) c.art = want;
+  }
+}
+
 function combatTick(dt) {
   const speed = Math.abs(YOU_Z - FOE_Z) / R.crossSec;
 
@@ -5462,19 +5610,29 @@ function combatTick(dt) {
   // contact is mutual and unlimited: everyone in a square fights everyone
   // opposite them, so two a side is 2v2 and two against one is 2v1
   for (const c of list) c.foes = [];
+  // What one body can touch, as that body measures it. Everyone but the
+  // bowman fights along his own lane and reads depth alone; the bowman reads
+  // a true distance, which is what makes his reach a circle and not a line.
+  const reaches = (a, b) => a.isArcher
+    ? Math.hypot(worldX(a) - worldX(b), a.z - b.z) <= R.archerRange
+    : a.lane === b.lane
+      && Math.abs(a.z - b.z) <= (a.isMage ? MAGE_REACH : CONTACT);
   for (let i = 0; i < list.length; i++)
     for (let j = i + 1; j < list.length; j++) {
       const a = list[i], b = list[j];
-      if (a.side === b.side || a.lane !== b.lane) continue;
+      if (a.side === b.side) continue;
+      // Two bodies in different lanes have nothing to do with each other
+      // unless a bowman is one of them: his circle is the only thing in the
+      // game that crosses a lane.
+      if (a.lane !== b.lane && !a.isArcher && !b.isArcher) continue;
       // Each body reaches as far as it reaches, and no further. The warder
       // strikes anything that sets foot in his square, from a stride behind
       // the rank; to strike *him* you must come close enough to touch him,
       // which is what every other body needs anyway. Making the reach mutual
       // stopped raiders dead at the edge of the square and let a swordsman
       // land blows from the far side of it.
-      const gap = Math.abs(a.z - b.z);
-      if (gap <= (a.isMage ? MAGE_REACH : CONTACT)) a.foes.push(b);
-      if (gap <= (b.isMage ? MAGE_REACH : CONTACT)) b.foes.push(a);
+      if (reaches(a, b)) a.foes.push(b);
+      if (reaches(b, a)) b.foes.push(a);
     }
 
   // every engaged body swings on its own clock. Blows are gathered first and
@@ -5483,8 +5641,10 @@ function combatTick(dt) {
   for (const c of list) {
     if (c.gone) continue;
     if (c.actT > 0) c.actT -= dt;
-    if (!c.foes.length) { c.engaged = false; continue; }
+    if (!c.foes.length) { c.engaged = false; c.mark = null; continue; }
     c.engaged = true;
+    // before the swing clock is read: which arm he uses depends on his mark
+    if (c.isArcher) archerMark(c);
     if (c.type === 'knight') {
       c.state = 'fight';
       // a besieger at the gate must come about when a defender reaches him
@@ -5502,12 +5662,17 @@ function combatTick(dt) {
     c.swingT -= every;
     const live = c.foes.filter(f => !f.gone);
     if (!live.length) continue;
+    // the bowman finishes what he started rather than the weakest thing in
+    // reach, which is the whole of what locking on means
+    if (c.isArcher && c.mark && !c.mark.gone) { blows.push([c, c.mark]); continue; }
     live.sort((a, b) => a.hp - b.hp);                      // finish the weakest first
     blows.push([c, live[0]]);
   }
   for (const [c, t] of blows) {
     c.actT = .42;
     if (c.isMage) { mageShot(c, t); continue; }      // he looses, he does not swing
+    // the bow while the mark is out there, the knife once it has arrived
+    if (c.isArcher && !archerClose(c)) { archerShot(c, t); continue; }
     FX.slash(c.x !== undefined ? c.x : LANE_X[c.lane], 1.25, (c.z + t.z) / 2);
     t.hp -= dmgOf(c);
   }
@@ -5597,7 +5762,11 @@ function combatTick(dt) {
       continue;
     }
 
-    if (dir < 0 ? k.z <= castleZ + 2.4 : k.z >= castleZ - 2.4) {
+    // A bowman does not walk up to a keep to hit it. He stops where his
+    // circle first touches it and looses from there, which is the same rule
+    // he follows against a man and reads as the same behaviour.
+    const siegeAt = k.isArcher ? R.archerRange : 2.4;
+    if (dir < 0 ? k.z <= castleZ + siegeAt : k.z >= castleZ - siegeAt) {
       k.state = 'fight';
       faceToward(k, castleZ);          // turn back to the keep he came for
       k.swingT += dt;
@@ -5607,7 +5776,8 @@ function combatTick(dt) {
       const every = swingSecOf(k);
       if (k.swingT >= every) {
         k.swingT -= every; k.actT = .42;
-        FX.slash(k.x, 1.25, k.z + dir * .55);
+        if (k.isArcher) FX.shaft(k.x, k.z, k.x, k.z + dir * (siegeAt - 1.2));
+        else FX.slash(k.x, 1.25, k.z + dir * .55);
         damageCastle(k.side === 'you' ? 'foe' : 'you', dmgOf(k));
       }
       continue;
@@ -6087,6 +6257,7 @@ const FX = {
   say:    msg               => { note('say',  [msg]);                     toast(msg); },
   slash:  (x, y, z)         => { note('slash', [x, y, z]);                slashAt(x, y, z); },
   bolt:   (x0, z0, x1, z1)  => { note('bolt', [x0, z0, x1, z1]);          boltAt(x0, z0, x1, z1); },
+  shaft:  (x0, z0, x1, z1)  => { note('shaft', [x0, z0, x1, z1]);         shaftAt(x0, z0, x1, z1); },
   rocks:  slot              => { note('rock', [slot.side, slot.lane]);    rockSlide(slot); },
   // These three were drawn straight, with no note: cast by the other player
   // they produced nothing at all on your screen.
@@ -6107,6 +6278,7 @@ function playEvents(ev) {
     else if (k === 'rock') rockSlide(slotOf(e[1], e[2]));
     else if (k === 'slash') slashAt(e[1], e[2], e[3]);
     else if (k === 'bolt')  boltAt(e[1], e[2], e[3], e[4]);
+    else if (k === 'shaft') shaftAt(e[1], e[2], e[3], e[4]);
     else if (k === 'mend')  mendAt(slotOf(e[1], e[2]));
     else if (k === 'quick') quickenAt(slotOf(e[1], e[2]));
     else if (k === 'shift') shiftAt(slotOf(e[1], e[2]));
@@ -6133,7 +6305,7 @@ const CARD_ICON = {
   plains:'plains', mine:'mine', barracks:'barracks',
   fireball:'fireball', arrows:'arrows', landslide:'landslide',
   heal:'heal', timewarp:'energize', tactics:'tactics', scout:'scout',
-  traitor:'traitor', mage:'mage'
+  traitor:'traitor', mage:'mage', archer:'archer'
 };
 function cardArt(code) { return iconImg(CARD_ICON[code] || 'chest'); }
 /* CARDART:BEGIN — the card faces as 32x32 images.
@@ -6141,6 +6313,7 @@ function cardArt(code) { return iconImg(CARD_ICON[code] || 'chest'); }
    owner supplied; the rest are drawn here. Swapping any of them means replacing
    one line, which is why they live as data rather than as drawing code. */
 const CARD_FACE = {
+  archer: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAB4klEQVR42u2Wv0sDMRTHP5GCOLgK/gCXgJNwQ/+GQOGcCu6C4NDVyUGhQ3fHgtBRKDj1UIh/gg4FXYQ6dLCD4OSgi8TBJqTXO3Mq4gn9wkEJr0ne9/vyfQ9m+GOInHXzS/sGAw1Am+hHp+/RL3yRub+WoOJn72c+5AWAdRZ+sr8JsVDJo3BLrLgt8i7hUZ2JZi3i8KJvPpOjFBK4wrO0+/CzH/JCi7vgpkopAA4vNM1aNP7dz5RjQoIb8exo3zSLU/XQ6NZpBA7fObmmrh8B0AUYmCuTETnz2RIrxGbJZd/o1gFY3W654IfuwcSapb2zWyXZPp8q0nFBTp1bSV3mUwe0h6bXdk6u6exWv8VAqYzIUdMzI3qMHBstj3ofT2sSgFPglWphfwBIksTEcSxEwMVoE5GIj6rumdGEDFb/pzXJ/vLX+lf96LicEkxTNc4+hM7VvXtBvofYF5R6RaITx8EmEvyUUkYpZdpEwdhmbSKmvK/ApI1ojz4HbGT/Ww8BOFPrvu+Kr0xXlSK3dD0iB/OXt84Jtdb/14iMHUIs/RZ+VeehNc5cKWW01lYG47Vjgu04a9qRUtLlDYDBYJAZK6VEIp0ESilTVI7yTETpypdSuiCbeXpcz/N8m3leC55hBh/v5029nxwVxgcAAAAASUVORK5CYII=',
   tank: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADmElEQVR42rVXz2sTQRT+drMQEkwTEtpCGiJYlgpSUkxBKXrwB4JCobTYehD0Ip78WzyIp14seLBCQ6HQSqnkskgj+VEJpS1Boe0mkmpK0gRDyu6Oh3TGbLq7yUYdCJmdfcz75nvfe/OWQw8jtrZBAGBgMATB6QIAXL9yketlL8GOsZTeJV9Ta5DiCURENwYGQwAApVFHr0Owc+qjooz1zCkU1QHkfmE4+sf55vY+obZ22BC6dV6Vs1jPnOrWPSefMTLGs+fkt3EIThc2t/dJtyD4bmiX4omzkxNohFjaK406lEZdx0jPAKT0LjkqyijWBCgqgeCwp7NuQPCdYr64nIRGCHgeHU8PAILTBcHpYtqQ0rvEtgZiaxtEiidQrAng+Z4FrhOomSZMt6e08xyH/zkMAUjxBIt5N7T/MwBSepfE1jYIpd7IeS+MWGWFDsBRUUZVzjLHRs7+hhEjQepEaFRsWkH8j3DoAHhCo7iHJgiNNIuOpgEPxp0YEwMdNxu/lDR9t5W/yS4uyzT0hEaBTAqaBgx5VUREd3ODXMlk6wArx3tbmqnd7Vup3u6CMTGAhdVD5CsOE4sSA7Gweoid/Rr6fF6DfWq6e8PWZbSzXzNcb3dE7U7KFUs7WwC2ciU8ujtgyRAdVnb+0AX8+GkTQL7iQD7ZsBThVq7E3s097LcQYdQeA/QO4DkOH9INrGe+n0tDnuOgqARfcoeY7X8MpVFnSm/vkgSncedkehdoGiyrYKeK2JpydG6UhrwVA5oGKGrz1IpK2Lx1vb2S0lMWDnJsvXXePYCzE56UK9C05v9JuQKe49i8fSytpHBUlAEAi8tJNp9/89G0cTXVAI13n8/LnPX5vDgulU1Ta2Yyiqqcxft4AnNT11CVs5DiCTx7eseQ/o5ZwPPmsTZqz4JhEQUAEWTZWkR0IxgWTdv3jiJUVAJ/wMfC4fN74Q/4DDWgNOoIhkWMTExjcTkJT2gUIxPTzLEtEVIdCA6O0e4P+FA+ruC4VD7HAE3BwkEOr16/w4vnU81wLLw1pb9jFigqYc4BmM7p6QoHOVTlLGYmo0yAEdGNvU+x3rOACo6KjobDaCytpOAJjSIYFlkIhqP3sZpsmGaBjseF+ZeE9gLtQGhvQOsDFaKiEgx5Vcw+0VfCdtGZfcTy7V+8itp0RH+0AFGnrRXSSIhG3witgNrbsnNpOORVbbVUxZrAmpZWRzeuXuZoI2pVin8Dar36ICk3q/QAAAAASUVORK5CYII=',
   knight: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAEAUlEQVR4XqVWaUgVURj9EsUUtyg1l7CFFiVSEhSVQiT8kS2CqERJUEpRQlkIIYH9yX4IQRBBaFYYhIIghP2IkCAUDISEyBZaRH2WCi5Jbo/34nzyTXdm7vje0wPDvLnv3jnnnm+ZS+QDSQnJ3pDgUNuFcV9r/UGw0yQhqIyJouNBQdppOcGh3mX34gZ/iJygXQxyJp6do21BG3ntsGfB9A6MY+ykx0OjYyNrFmFbaCUHiYgQiBgRUTI1RUN//6xJhC0E4xMTbLm83Lp7jMt/OnGBQpsDKrkTMOdBxMpy19hSoLwGbLbVp6Z5L825bTFX8SIqgh87wyNpz75U/v3l0yAN9PcFHAaTAynhkUyug5ACzdOzfM89mEW7d+2guPhE6u1+zfkTaEJqQyCxtWa+EG9JTFpxoO05xcXGmvRK+WKOP4449gGr5cul5VQbn0i1V6o5UUFcXH6KHQAOZGTxPTomhu+fBz9Qo2uUm9VqrphihhC825xgcgAlVtN4l8Z/u6ixoYGJcwuOGMQ6chUz09N0/XKVowibgI5Nm0zNBwJcS0uUlp5hJJzsWiUXiANWXDxWqO0Vph6LZgJCK5bdi8ZQcmKCNkl9AZvQwdbkdROTEpKNtWFhK61Z8GtsxGY5bMelovHefSNBVTgmISqAS29qijMa9a7bPXJDsFURCqgi8B+S1wqTAPkODM/O8bwnQ8MIC63kNZl2Pz+/QN3d3cb7CgoK+LdVhIrqmmtY41XL0xCgfoQA7N7t8VCIJnYgH3GN8TzphPK8GlK276RJV6s9BOmZ2d5J16hBDKDpoH5xGFFXCDlab1HRUe6Ce1P3U8ujhyzClxBrGNgBsaRh4j+Z00EDBGi7Z6uqWExPbw/rKykpp46ONhaGzYxaklMFNiycphwI5HQjTggxEjQvN4/Onb9Ab9+8oqdNTY7R+DjwnuAs+Hy2YmuvF6Ac0ZCwa5DjWSriUH4hX064UXuVRQD6w54C5AEshbVfv/1gMpQl2jIAEWpvgAg4gG8BrsrTpVyOJwrz+Y7ngf4+g8GnACtAhpJDa4YIXAiHCiTm0M/v9LilmWpv1vO3oLW9k+94Ts/MDkyA1QURAUBI+7NWdscJkvm6RhSQA1KqKhn6AEIiIZLdo1rgFLtQV0d3bt/iO54BSXi/BYBEDiLWlqwey2C9QERAMMSIcG0nXA1yylG/B2jDsF+A/+CC2p4xhu4nY7pzo88yFIj9AF6EMlIFwBVcIMNccQuNCkJwfNP1Gb9PsTgtuaOjbUYJkeqOtGPpikg+HTngtwAnIDzBMzMUk5rGItTTEhISfaGr66XjAXXdAgSSJ2VnKig757AxjiMaGlBFWfH6QuAvIERX72rpqfgHaao5+M92FfwAAAAASUVORK5CYII=',
   miner: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABqElEQVR4Xu2WsUoDQRCGV0mRzkZIEMUiiBAhWKWy8CG0EOwt7H0H06fQF7DQLi8QwSqVBhREUogiBmzs0in/6hzjZmd39nKHTT4ISS539//zz85ejJnzzyzk1V9eWv2Srv34fFXfV30iQcKX9y+i9/2tNfubxkiSAYiHhF1gJGZCZUCqerM68abwOKlmx2MmogYgfnxxY3Zb69lNJWGOa0JqSdAAiRMwoREnuAngS2MxZQr6w+eU063ZmGF1CzhH7Vr2tdXYsJ9P9lbse7tZN4OHd3N4eu1tiZtCJVYSVnH3YOfPzHedi7g4QcaGoyd7CEm4LQGqFsCE7+VWft67s9UTuAZGzgbjTBxjzDexaAIaEDvYbvy0pnP1NjX/0vpRJeADVVD0gCp3xX9bKNYRXYQx8dvROFg5wWPnu2OyAV45RY/qfbFrSGqBJD4LagNcHLGH+p6CqgWhyvNGT6gTALzn0rilEjWgHbe8BDciX9+LqpwQ10DR4ybhbUEZ4yYRbAEWHR4woT1+VqYScBddmeJAnAL6Y1H0onMRDUhPt6LxToH05JpTBt+nHgf8Sd0ZlAAAAABJRU5ErkJggg==',
@@ -6951,7 +7124,7 @@ function frame(now) {
     g.s.material.opacity = Math.max(0, t) ** 5 * .55;
     g.s.scale.setScalar(.7 + Math.max(0, t) * .7);
   }
-  stepRocks(dt); stepFlyers(dt); stepArrows(dt); stepDeaths(dt); stepDice(dt); stepWarp(dt); stepHalos(dt); stepEmits(dt); stepWards(dt); stepBolts(dt);
+  stepRocks(dt); stepFlyers(dt); stepArrows(dt); stepDeaths(dt); stepDice(dt); stepWarp(dt); stepHalos(dt); stepEmits(dt); stepWards(dt); stepBolts(dt); stepShafts(dt);
 
   // HUD
   el('r-gold').textContent = Math.floor(G.you.gold);
@@ -7348,6 +7521,7 @@ const CARD_SAY = {
   timewarp: 'Doubles what a square produces for a minute.',
   tactics:  'Sends up to three men of one lane across to the next, to defend your own square or to flank theirs. Tap the card, tap the men, then tap the square they are going to.',
   mage:     'Stands behind a square rather than in it, so a full rank keeps him. A fireball thrown at that square breaks on him and kills him; a volley breaks on him and leaves him on one. Stone goes straight through: it buries him like a labourer and the square with him. He strikes anything that sets foot in front of him, slowly, and Igris walks through his work untouched.',
+  archer:   'Takes the same place behind a square as the warder, and the two will not share it. He shoots anything within six of him in any direction \u2014 across into the next lane, or behind him \u2014 always the nearest, and he holds that mark until it falls. When the wall comes down he walks for the keep and stops wherever something enters his circle. Anything that reaches him he meets with a knife at a soldier\u2019s pace, which is the answer to him: two health, a labourer\u2019s luck against every spell, and no ward of his own.',
   traitor:  'Burns two cards out of their hand at random. Every played card is spent, but these are lost unspent \u2014 taken before their owner could use them \u2014 and the deck stays two shorter for the rest of the match. They draw two in their place. You are told what deserted; they only see it go.'
 };
 
@@ -8014,6 +8188,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   get tactic() { return tactic; },
   tacticTap, badTactic, TACTIC_MAX, tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf, slotRoster,
   ART_DX, ART_INK, WARD_Y, BOLT_FLY, MAGE_REACH, CONTACT,
+  backIn, atBackPost, archerClose, archerMark, archerShot, SHAFT_FLY, worldX,
   mageIn, magePos, addCreature,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,
   larder, nextMeal, nextWheat, wheatLine, eachMouth, production, fallsIn, foresee,
