@@ -76,9 +76,12 @@ def main():
         print('\n  the price')
         price = page.evaluate("() => __inner.priceOf(__inner.CARD.traitor)")
         check('opens both purses', price, {'gold': R['gold'], 'gems': R['gem']})
-        check('and is the only card that does', page.evaluate(
-            "() => __inner.DECK_ORDER.filter(k => { const q = __inner.priceOf(__inner.CARD[k]);"
-            " return q.gold && q.gems; })"), ['traitor'])
+        # The mage opens both purses too, so the claim worth holding is
+        # narrower: among spells, the traitor is the one that does.
+        check('and is the only spell that does', page.evaluate(
+            "() => __inner.DECK_ORDER.filter(k => { const c = __inner.CARD[k],"
+            " q = __inner.priceOf(c); return c.kind === 'spell' && q.gold && q.gems; })"),
+            ['traitor'])
         check('a free field still reads free', page.evaluate(
             "() => JSON.stringify(__inner.priceOf(__inner.CARD.plains))"), '{"gold":0,"gems":0}')
         check('a gem spell is unchanged', page.evaluate(

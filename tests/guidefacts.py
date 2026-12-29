@@ -128,9 +128,16 @@ def main():
 
         # the traitor, and the dual price no other card has
         says('the traitor', 'traitor')
-        check('it is the only card paid from both purses', page.evaluate(
-            "() => __inner.DECK_ORDER.filter(k => { const q = __inner.priceOf(__inner.CARD[k]);"
-            " return q.gold && q.gems; })"), ['traitor'])
+        # The mage opens both purses too, so the claim is narrower now: among
+        # spells it is the traitor, among creatures it is the mage.
+        check('it is the only spell paid from both purses', page.evaluate(
+            "() => __inner.DECK_ORDER.filter(k => { const c = __inner.CARD[k],"
+            " q = __inner.priceOf(c); return c.kind === 'spell' && q.gold && q.gems; })"),
+            ['traitor'])
+        says('the mage', 'a mage is the one answer')
+        says('that he stands behind the square', 'behind a square')
+        says('that a spell breaks on him', 'breaks on')
+        says('and that stone is the way through', 'stone is the way through')
         says('and the prose says both purses', 'both purses')
         check('it takes two', rules['takes'], 2)
         says('and the prose says two desert', 'two of their cards desert')

@@ -940,6 +940,15 @@
        then drag the card to the lane they are going to. Everyone you pick
        must come from the same lane, since the order moves one lane across and
        the card has only one destination.</p>
+    <p>A mage is the one answer to any of this. He stands behind a square
+       rather than in it, so a full rank of three keeps him, and only one may
+       hold a square. A fireball or a volley thrown at that square breaks on
+       him instead of on the men in it — the fire kills him, the arrows leave
+       him on one — and that is the whole of what he is for. Stone is the way
+       through: a landslide goes past him as though he were not there and
+       buries him on a labourer's odds with everyone else. He never advances,
+       strikes slowly at whatever sets foot in front of him, and Igris walks
+       through his work as he walks through every spell.</p>
     <p>Landslide and energize are the two that need ground under them: a barren
        slot has nothing to bury and nothing to hurry, so they will not go down
        on one. Landslide wrecks the field and buries half the workers standing
@@ -954,8 +963,8 @@
        lands. You may refresh the whole hand <b>once</b> a match, so spend it when
        the draw is truly dead. A scout digs without spending that: send one card
        to the bottom of the deck and two come off the top.</p>
-    <p>A traitor does the same to the other hand, and is the one card that opens
-       both purses: a gold and a gem together. Two of their cards desert at
+    <p>A traitor does the same to the other hand, and is the one spell paid for
+       out of both purses: a gold and a gem together. Two of their cards desert at
        random — you are told which, they only see them go — and those two are
        burned. Every card you play is spent and gone — nothing ever returns
        to a deck but a hand you refresh — so what is unusual here is not that
@@ -1056,6 +1065,8 @@ const R = {
   crossSec: 20,                // slot-to-slot march time
   swingSec: 3,
   igrisSwingSec: 1.5,    // Igris: 2 damage every 1.5s = 80/min, four times a knight
+  mageDmg: 2, mageSwingSec: 4,   // 30 a minute, and nothing at all to Igris
+  mageEatSec: 60,                // one wheat a minute, like any other man
   // The Tank trades reach for weight: 45/min against anything that comes to
   // him, and nothing at all against anything that doesn't, since he will not
   // leave his own square to chase it.
@@ -1077,13 +1088,20 @@ const R = {
     miner:   { cost: 1, hp: 2 },
     knight:  { cost: 2, hp: 5 },
     general: { cost: 2, hp: 7 },  // and hits for generalDmg
-    tank:    { cost: 3, hp: 9 }   // tankDmg, tankSwingSec, and he never crosses
+    tank:    { cost: 3, hp: 9 },  // tankDmg, tankSwingSec, and he never crosses
+    // The warder. Two gems and a gold, because what he does is spellcraft
+    // bought with a body. He holds the fourth place in a square -- his own,
+    // behind the three -- so a square can field a full rank and still keep
+    // him. Nine health between the tank and two here: he is not meant to be
+    // fought through, he is meant to be answered.
+    mage:    { cost: 1, gem: 2, hp: 2 }
   },
   spell: {
     heal:      { cost: 1 }, arrows: { cost: 2 }, landslide: { cost: 2 },
     tactics:   { cost: 2 }, timewarp: { cost: 2 }, fireball: { cost: 4 },
-    // The one card that opens both purses: a gem to work the mischief and a
-    // gold to buy the man who does it.
+    // The only spell that opens both purses: a gem to work the mischief and a
+    // gold to buy the man who does it. The mage is the other card that does,
+    // and the only creature.
     traitor:   { gold: 1, gem: 1 }
   },
   traitorTakes: 2,              // cards the traitor turns out of their hand
@@ -1149,9 +1167,28 @@ const DECK_SIZE = 50;
 // two commonest cards rather than out of any one of them, so neither the
 // muster nor the harvest takes the whole cost of making room. The ten lands
 // are never what pays: the cap sits exactly on them.
-const STANDARD = { farmer: 6, miner: 6, knight: 8, tank: 1, plains: 4, mine: 3, barracks: 3,
-                   fireball: 3, arrows: 3, heal: 1, landslide: 4, timewarp: 1, tactics: 3,
-                   scout: 2, traitor: 2 };
+// The warder's two places come out of the spells, not out of the muster. Paid
+// for in knights it cost the machine a man and a half of army, and an army
+// thinner by that much stopped spreading across the lanes -- it was holding
+// one with two men where it used to hold two with three.
+const STANDARD = { farmer: 6, miner: 6, knight: 8, tank: 1, mage: 2, plains: 4, mine: 3,
+                   barracks: 3, fireball: 3, arrows: 3, heal: 1, landslide: 3, timewarp: 1,
+                   tactics: 2, scout: 2, traitor: 2 };
+
+// The machine's own muster, which is the one above without the warder.
+//
+// Knowing when to post one is a tuning problem of its own and not a small
+// one: too eager and it spends its turns warding instead of fielding an army,
+// too cautious and the card sits in a hand it cannot afford, which makes the
+// hand four cards wide and the machine go half a minute at a time building
+// nothing -- the old gold-stall wearing a new hat. Both of those were real
+// and both were measured. Rather than ship a worse opponent to get a card
+// out, the warder is the player's alone for now and the machine's armies are
+// exactly what they were. Giving it back is a change to this table and the
+// branch in aiPlay, which is already written and waiting.
+const AI_MUSTER = { farmer: 6, miner: 6, knight: 8, tank: 1, plains: 4, mine: 3, barracks: 3,
+                    fireball: 3, arrows: 3, heal: 1, landslide: 4, timewarp: 1, tactics: 3,
+                    scout: 2, traitor: 2 };
 // Written for when the AI gets decks of its own. It plays the standard muster
 // today; these are here so the shapes are settled when that work starts, and
 // nothing reads them yet.
@@ -1161,7 +1198,7 @@ const STANDARD = { farmer: 6, miner: 6, knight: 8, tank: 1, plains: 4, mine: 3, 
 // will keep, how thick it lets a square get, how hungry it is willing to be,
 // and how readily it spends gems.
 const AI_DECKS = [
-  { name: 'the standard muster', cards: STANDARD,
+  { name: 'the standard muster', cards: AI_MUSTER,
     way: { miners: 3, farmers: 4, stack: 2, hunger: 1, spells: 1 } },
 
   // Bodies, early, and few spells to buy them with. It keeps barely enough
@@ -1178,7 +1215,7 @@ const AI_DECKS = [
              barracks: 2, fireball: 4, arrows: 4, landslide: 3, timewarp: 2, traitor: 2 },
     way: { miners: 5, farmers: 4, stack: 3, hunger: 1, spells: 0.7 } }
 ];
-const DECK_ORDER = ['knight','tank','farmer','miner','plains','mine','barracks',
+const DECK_ORDER = ['knight','tank','mage','farmer','miner','plains','mine','barracks',
                     'fireball','arrows','landslide','tactics','heal','timewarp','scout',
                     'traitor'];
 const deckTotal = c => DECK_ORDER.reduce((t, k) => t + (c[k] || 0), 0);
@@ -1222,6 +1259,10 @@ const CARD = {
   miner:    { kind:'creature', name:'miner',     pay:'gold', cost:R.unit.miner.cost  },
   knight:   { kind:'creature', name:'knight',    pay:'gold', cost:R.unit.knight.cost },
   tank:     { kind:'creature', name:'tank',      pay:'gold', cost:R.unit.tank.cost   },
+  // Paid for out of both purses, like the traitor: the gold buys the man and
+  // the gems buy what he knows. The only creature that costs a gem at all.
+  mage:     { kind:'creature', name:'mage',      pay:'both', cost:R.unit.mage.cost,
+              gem:R.unit.mage.gem },
   plains:   { kind:'field', name:'plains',   pay:fieldPay('plains'),   cost:R.field.plains.cost   },
   mine:     { kind:'field', name:'mine',     pay:fieldPay('mine'),     cost:R.field.mine.cost     },
   barracks: { kind:'field', name:'barracks', pay:fieldPay('barracks'), cost:R.field.barracks.cost },
@@ -1238,7 +1279,7 @@ const CARD = {
   // Paid for in gold rather than gems: digging for a card costs you a body,
   // not a spell, which is the trade worth making the player feel.
   scout:    { kind:'spell', name:'scout',     pay:'gold', cost:R.scoutCost, colour:'none', mode:'scout' },
-  // The only card that opens both purses, so it carries a second price: `cost`
+  // One of the two cards that open both purses, so it carries a second price: `cost`
   // is the gold, as everywhere else, and `gem` the rest. Cast at a hand rather
   // than at ground, so it answers to no colour and needs no target.
   traitor:  { kind:'spell', name:'traitor',   pay:'both', cost:R.spell.traitor.gold,
@@ -1299,6 +1340,10 @@ const SW = 44, SH = 36;
    soldier in gilded harness with a red shield and crest; the sheet has no
    officer of its own. */
 const UNIT_SRC = {
+  mage_f: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAABy0lEQVRYCe2XsUrEQBCGc2J1xXWCKNwL+AbiA9jZKZydpBKrK3wAC4UrrjrE4rS01kprETtLWysRwVqMNrrM8ZPbzWbyr+aUhFwzmZ1/Zicfm0kuippfQ6Ah0BBoCPwngVbA5l+kNqQmWTKVzaWX1bhiaAjZ/dUz6o4GdzvQMbWhpe08rTTCxYWlEPlMtBqFDFmm4ZfXZ2k0j/Tb01jqtjux6FqdSOshc9MUYaZRVA7RIifEFjY8RUrqDjeurfrHD3uWDwe6/uW6EB331hByrcTNIkW6sGG3us9PksS3PJM1rWHcsRAAMXSRRxbxPNt+7Evo9ATEb/Ok3nWtYW/C9OJfksW+v2oYRRgbn4PkhGzqc2cXe1TuTUcTxnxlxxb0IFOWrSVhmRZmHsu0wDfF7spIoA3vYwter3sg/sf7p7VellM5wpi1GgDvHHYTcGaLzvjW9o2kLm8eogTTA7RR5QjTUwK3yJI03xCS4r4hry4mhFEv1NaXMM7e4KgbBAWkkaR8tUGi2loSlqfYPNXWHFYx2EFMAcm3Q+FeLQmrcxhTw2WF6YB/HG78pz491vIaczdmdW4e6+N8afpSzp7ZAHuhHnxt70yscmf4GzCoaQnFQRKkAAAAAElFTkSuQmCC',
+  mage_fa: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAACH0lEQVRYCe2WsUvDQBTGr+KkkE0QheouuLiJf4Cbm0NH6SROHRwcRTo4dBJxqG4Kurk5i7g5uquoCG6CWF3q9aNfzd3lkpdSWhMSaN/du3fv3vvl5SVKFVdBoCBQEPhXBNofqt359RvUWL8bR7WvlOJgKZVIn6RaChTWP5+b8DcRVBEC9UnxZI7weFJGeh0ktpdPBKZK7d9u2HcCREmwWVmx1+GX+urZTeQd4uGSgGmrpqdmeuNRDeKycchKAn57fzVy0cQ551nw274OoD8+WoTUZG07zg0pIiwJlF7T2HJPGsmso/YYtcYa9gV0eL9l+NhcOMC8drlKPc+CX12z0JOs7iK4WOvcZEsRYXuTb95qtXxLA9PHBWwQkZJlZI27KoaNtStITdq4Y7SjTCJLu7iAaZMoh0GWQQwkYDqLknbXiLJJo8vlmw4ASMpXyz5Ktv3LxY5p+td/Tb1nljnC7ASefKA2nm5fP2ZXoKNKeRfD768fyLnyPGQwuQfJ/qsnkhiwp/OXOcJxXQJk2Ud7KXoGtaUmVvqtdY9bR50LwiDLp/n81Ezy8ekBCtakuerOQt8SWOQ3hGsp0+SCMJ7a2fV6tzvUjdTZJQzlECe5IExedn8EcfvNRWOBhD/df7t3Ll3/pf/MEbYpMpGwBJFO7cbRZf/lRts21C0kZ9KNI+NeHI6xHZRjEFKksQ1tSxxKsmXNJToTGkjO9LrKXA3/Am8LfY5zQUvpAAAAAElFTkSuQmCC',
+  mage_b: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAABt0lEQVRYCWNgGAWjITAaAqMhMBoCAxkCjCRY/h+HWlLMwGEE8cJMxCsdHCqJCR1wyPb578Dq4qKNHjBxYsyCqSWbHlYhjDdk0YMIV0h/fTIHbA4XXwpYCyMfA0UxMeRCmAU9pND5L14/AwtJiEqhS+Hlz4mywVWqwMTJCulhEcIoaffhowfgkMQV0jBxWCkCTMuwEATr47pXBKbnzrAB0wwMR6A0eRTBJCEvpwA2GeYw8qyhni6CDoZZ9fP7L6wOh4nD1MHolGWwkISELIJPWSlBtINxhTRMHOZQWtM4HQxLAuilA64QpbVDYebjdDBMATpN7xBFtx+bg8HlY9exJHBuL7Oah64HKx+oHqs4tQWHXDmMrbZBKYcpDaHw6ENgI6TD2mBGYbMTJkeQHnIhjC0No/gSV2mBogjIgdWI7JxsKFLbN0BCGEWQAs7wCWFY2ps4QYWo8Jh4PgOrujkKsDYEVmmSBYdFCINzMTBXg0uLfMMZpIYCrBQA6ydVMyH1BDPdQNds6B7A5mCyymFc7WF0CynlY3Mw2ExYcUapBdTWD0tvyOZSK+3BzIaZB+Mj20Uye8iVEgA5R2ca7jyNHAAAAABJRU5ErkJggg==',
+  mage_ba: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAABxklEQVRYCe2XsUoEMRCG90QUr7hOEAXdyoc47gHs7BS0vcL6CgsfwFKws1ivtLCzsxZ730BUVAQ7QUSbMzfrL0yYZLPZeGeWXTgmM0lmJt8Os7kkaZ6GQEOgITAVAqO3ZDT+hQ4+E9rhX/trlQhgosV8gGqrk5D9/TGjfe1On0LBXiIuWxod4VmWvqwQoaPNS3F2cLEB8kQUBLOdHuz6PtjZm9EXmfRaEbaSBQGQ10ljvn07oOHpSe/HdI0pL1kLwlayL6/PRGZpcdlKqH8GkjlZ6KqL0KNq3eupBWF2chCF8fPjC0MmhVpm81DQRaCXlS5tjflcW02ZPmmlMGET0UkniniFCU+bKBKFNCaM2i3qBnCE9dCfzg8wzOVv1+Dmslp0XcL2Pad+vN8dOkHAmwDp9TTfh/6rnNhiOcUYL4qOsFTD1i+dCcX9wx1NzS/MmZYEsUdNmJFFLQILahS6Lo9v9pgpS3E7Y+bKStSE6fTbu1ckV7YOSbp2icroHB1ETZj6pCJLtYwDe9wlyI/qv/ATpP8iH6mtYY7kf7tLSKdn3YJl76Co/3ZYJfnGnLc0EtbbmneEwBslCqi9qqEk31V9xneX+AZ4fmukdjZEiAAAAABJRU5ErkJggg==',
   farmer_f:   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAMAAADFCSheAAAAYFBMVEUAAAA1JRhPNiUbEw/gqCYsMz3ps5bPmSXMUhygemWsfCCfLxjDl3+OWkF4Wxg0RFV2RzFlUEQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADoIShjAAAAIHRSTlMA//////////////////////8AAAAAAAAAAAAAAAAAAFCw8GQAAAE2SURBVHja7ZTbcsMgDESzEhgwF8P//2wlHNdpCzTT5+54BGMfNiB28nj8ayHCJXoDvvUbCjjjnDH6OMIaLkWwp1wptLJFuXxPb3kz2+xe8GIssAeVMsRBZkf15t6z97J4BIuvE5iivxWjwG6AE/bdOCr+i0jhUVNAn+e6B2cmexbv78r7XmnSuLHGcMhoIeRag9YsBRRomBFQCsgppawlaEloqY0DJdHhvG2JpGy5JqmgRtPr5iZIVTg0WZZWOQUz1PApAmOZJMi5LtlpjkSMSPalZ9ZG4pltjL5aK0OXsFYHjH0lDPUkVCRTjQeP+6wdY3vYU8fRT9smef4Jb2/Ax9FXME2diaRbTeDL2jL0DU3bzB1m9B+QYdFo+dj/XfQm+2R1g9K+qizOVbWu4S6cMbmmf4Q/AHRHDtb5YtaKAAAAAElFTkSuQmCC',
   farmer_fa:  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAMAAADFCSheAAAAYFBMVEUAAAA0JRhQNiSsfCDPmSUbEw/gqCbps5bMUhygemUsMz2OWkHDl39lUESfLxh4Wxh2RzE0RFUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADSefLNAAAAIHRSTlMA//////////////////////8AAAAAAAAAAAAAAAAAAFCw8GQAAAD5SURBVHja7ZThjoQgDITtlIoFBPb9X/YAd73NrQL7/yZITPwyaaeNy/KvjgAiHNcMfGrIEq/G1LMapgGbmNeXTOp7IxXmOPVBxxuEvNUaTEPNVtrsBYE3mCuM+96AuP0qEkyia1s2K/+VYb6KsLisrYI3spVz3SXxGYQ539JNi5T4U3dwie5Tt3MhqZ/Fe4GqZq+9oTRYRFX2YK1Xi+52VFyC1cIG+BHcnENhi3MpY7ClUkS2SWm80BLjfmiZgltoMjYW1A2Ci3EGzqoecMAETHsISu7xcDOwtw12X8EzDbZtclO+R3Yy94t5DrGgOc95Sxu5fAHLFfwD0xEJFoTfkOEAAAAASUVORK5CYII=',
   farmer_b:   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAMAAADFCSheAAAAYFBMVEUAAAAzJRkbEw9PNiXgqCbPmSU0RFXMUhx4WxgsMz2fLxisfCDps5ZlUER2RzGgemXDl38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABZW22lAAAAIHRSTlMA/////////////////////wAAAAAAAAAAAAAAAAAAAEzjGe4AAAEWSURBVHja7ZTbcsMwCEQNa0USuHb//2sLcuJLRyh56GN3JpEHndnZAPE0/WsgUBMI+AA+9Q4lSmme22dOoDFcinEvaRkbl8PXj4RRBtLTtwWJkzT46du81boSoLBLyZcYOVus0vVGSQrJKXnYppyhs6699jqiWfIpEU3dDgJqN0ZfZaVZtfcjCXr07HL0MxOVniiAfX06CvaN+Y6xF8Kh+CXfFO/SbnUzHi4H08WbKIaZBNWQF1sh4MhWJK+1kjEiHuP50PVlm5nBJmPgJ6wS9Bnfy/LF9XGIabFKALerx9/DwLZtO+x57YvJK9F/xXaDHbXmNXgwbZ8gtbeLj709jCY4MdbG7PC6DuHpvkpv3kh0W7vf8A8LLgtzUIC0ygAAAABJRU5ErkJggg==',
@@ -1996,6 +2041,11 @@ const slotOf = (side, lane) => G.slots.find(s => s.side === side && s.lane === l
 const purse = side => side === 'you' ? G.you : G.ai;
 const tanksIn = s => (G.knights || []).reduce((n, k) =>
   n + (k.isTank && !k.dead && !k.gone && k.side === s.side && k.lane === s.lane), 0);
+// The warder standing behind a square, if one is. He holds a place of his own
+// rather than one of the three, so he is counted apart from capacity -- a
+// square may field a full rank and keep him -- but there is only ever one.
+const mageIn = s => (G.knights || []).find(k =>
+  k.isMage && !k.dead && !k.gone && k.side === s.side && k.lane === s.lane) || null;
 // A posted Tank stands on the field rather than in the roster, so that he can
 // walk his square, but he takes up a place in that square like anyone else.
 const capLeft = s => R.capacity - s.units.length - tanksIn(s);
@@ -2251,7 +2301,8 @@ function billboard(tex, w, h, bottom, extra) {
 function attachVisual(u, side) {
   // your units face away (back view), the enemy's face you
   u.facing = side === 'you' ? 'b' : 'f';
-  u.art = u.type === 'knight' ? (u.isTank ? 'tank' : u.isIgris ? 'igris'
+  u.art = u.type === 'knight' ? (u.isMage ? 'mage' : u.isTank ? 'tank'
+                               : u.isIgris ? 'igris'
                                : u.isGeneral ? 'general' : 'knight') : u.type;
   // alphaTest discards the empty pixels before they reach the depth buffer,
   // so the sprite's rectangle stops cutting a hole in the lit ground
@@ -2345,7 +2396,7 @@ function snapshot() {
           u: s.units.map(snapUnit) })),
     kn: G.knights.filter(k => !k.dead && !k.gone).map(k => ({
           i: k.id, s: k.side, l: k.lane, g: k.isGeneral ? 1 : 0, q: k.isIgris ? 1 : 0,
-          tk: k.isTank ? 1 : 0, sn: k.station || 0,
+          tk: k.isTank ? 1 : 0, mg: k.isMage ? 1 : 0, sn: k.station || 0,
           h: k.hp, mh: k.maxHp, x: k.x, z: k.z, sw: k.swingT || 0, ac: k.actT || 0,
           hu: k.hunger || 0, st: k.state, co: k.col, xo: k.xoff, vz: k.vzOff,
           fc: k.facing })),
@@ -2434,7 +2485,8 @@ function applySnapshot(s) {
   }
   reconcile(G.knights, s.kn,
     r => { const k = { id: r.i, side: r.s, lane: r.l, isGeneral: !!r.g,
-                       isIgris: !!r.q, isTank: !!r.tk, station: r.sn || 0,
+                       isIgris: !!r.q, isTank: !!r.tk, isMage: !!r.mg,
+                       station: r.sn || 0,
                        type: 'knight', hp: r.h, maxHp: r.mh,
                        facing: r.fc || (r.s === 'you' ? 'b' : 'f'),
                        prog: 0, actT: 0, gone: false, born: s.t };
@@ -2531,6 +2583,7 @@ function mirrorSnap(s) {
       else if (c[0] === 'rock' || c[0] === 'mend'
                || c[0] === 'quick' || c[0] === 'shift') c[1] = otherSide(c[1]);
       else if (c[0] === 'betr') c[1] = otherSide(c[1]);
+      else if (c[0] === 'ward') c[1] = otherSide(c[1]);
       else if (c[0] === 'slash') c[3] = flipZ(c[3]);
       return c;
     })
@@ -2861,6 +2914,19 @@ function pushSnap(force) {
 /* ===================================================================
    PLACEMENT + CARD PLAY
 =================================================================== */
+// The fourth place: dead centre of the lane and a stride behind the rank, so
+// the three in front read as the square's men and he reads as what is behind
+// them. Back from the front edge rather than forward, since he is the one
+// body in the game that never advances.
+const MAGE_BACK = 1.5;
+// far enough to cover the square he stands behind, and no further
+const MAGE_REACH = 3.4;
+function magePos(slot) {
+  const z = slot.side === 'you' ? YOU_Z : FOE_Z;
+  return { x: LANE_X[slot.lane],
+           z: z + (slot.side === 'you' ? MAGE_BACK : -MAGE_BACK) };
+}
+
 function unitSlotPos(slot, index) {
   const z = slot.side === 'you' ? YOU_Z : FOE_Z;
   return { x: LANE_X[slot.lane] + (index - 1) * 1.6,
@@ -3085,13 +3151,27 @@ function tankHome(k) {
 }
 function tankPost(k) { return tankHome(k).z; }
 
-function launchKnight(side, lane, isGeneral, isIgris, isTank) {
-  const spec = R.unit[isTank ? 'tank' : isGeneral ? 'general' : 'knight'];
-  const k = { id: nextId++, side, lane, isTank: !!isTank,
-              isGeneral: !!isGeneral && !isTank, isIgris: !!isIgris && !isTank,
+function launchKnight(side, lane, isGeneral, isIgris, isTank, isMage) {
+  const spec = R.unit[isMage ? 'mage' : isTank ? 'tank' : isGeneral ? 'general' : 'knight'];
+  const k = { id: nextId++, side, lane,
+              isTank: !!isTank && !isMage, isMage: !!isMage,
+              isGeneral: !!isGeneral && !isTank && !isMage,
+              isIgris: !!isIgris && !isTank && !isMage,
               hp: spec.hp, maxHp: spec.hp,
-              z: side === 'you' ? YOU_Z : FOE_Z, swingT: rng() * 0.5, state: 'march',
+              z: side === 'you' ? YOU_Z : FOE_Z, swingT: rng() * 0.5,
+              state: isMage ? 'hold' : 'march',
               type: 'knight', prog: 0, actT: 0, gone: false, born: G.t, hunger: 0 };
+  // The warder is posted the moment he is paid for, in the one place behind
+  // the square that is his, and he is never anywhere else: no station, no
+  // file, no march.
+  if (isMage) {
+    const seat = magePos(slotOf(side, lane) || { side, lane });
+    k.xoff = 0; k.vzOff = 0; k.z = seat.z; k.x = seat.x;
+    attachVisual(k, side);
+    G.knights.push(k);
+    placeVisual(k, k.x, k.z);
+    return k;
+  }
   // men fill three abreast before anyone forms a second rank, so a melee reads
   // as two facing blocks rather than one pile
   if (isTank) {
@@ -3155,6 +3235,9 @@ function canPlay(side, code, slot) {
   if (c.kind === 'field')  return own ? null : 'that land is theirs';
   if (c.kind === 'creature') {
     if (!own) return 'that land is theirs';
+    // The warder stands behind the square rather than in it, so a full rank
+    // is no reason to refuse him -- but there is only the one place.
+    if (code === 'mage') return mageIn(slot) ? 'a mage already warding' : null;
     // after the wall, knights never sit in a slot, so capacity doesn't apply to
     // them. A Tank is not a marching man: he holds the square, and three men
     // hold a square.
@@ -3226,6 +3309,11 @@ function playCard(side, code, slot, castleSide, extra) {
   // machine's, the guest's by way of the host, and a test's.
   if (c.mode === 'tactics' && slot && extra && extra.men
       && !extra.men.some(k => tacticTakes(k, slot))) return;
+  // One warder to a square, refused here as well as in the hand. canPlay is
+  // what the hand obeys; this is what the machine, a message from the other
+  // player and a test obey, and without it a second could be stood on top of
+  // the first -- paid for, and warding nothing the first did not already.
+  if (code === 'mage' && slot && mageIn(slot)) return;
   const paid = priceOf(c);
   p.gold -= paid.gold;
   p.gems -= paid.gems;
@@ -3240,7 +3328,10 @@ function playCard(side, code, slot, castleSide, extra) {
     // A Tank takes the field the moment he is paid for, in either phase. He
     // has nothing to wait for: the wall he would have waited behind is the one
     // he is there to stand in front of.
-    if (code === 'tank') launchKnight(side, slot.lane, false, false, true);
+    // The warder is posted at once in either phase, like a tank: there is no
+    // wall for him to wait behind, since he never crosses one.
+    if (code === 'mage') launchKnight(side, slot.lane, false, false, false, true);
+    else if (code === 'tank') launchKnight(side, slot.lane, false, false, true);
     else if (code === 'knight') {
       if (G.phase === 'war') launchKnight(side, slot.lane, slot.field === 'barracks');
       else addCreature(side, slot, 'knight');
@@ -3391,8 +3482,34 @@ function marksIn(slot) {
 // for him, so no die is shown and no wound is taken. One general in twenty.
 const IGRIS_CHANCE = .05;
 const rankOf = u => u.type !== 'knight' ? 'worker'
+                  // Stone is the one thing he has no answer to: it buries him
+                  // on a worker's odds, and he does not ward it off the rest.
+                  : u.isMage ? 'worker'
                   : u.isTank ? 'tank'
                   : u.isIgris ? 'igris' : u.isGeneral ? 'general' : 'knight';
+
+// The warder's one trick. A fireball or a volley aimed at his square breaks
+// on him instead of on the men in it: nobody else is touched, and he pays for
+// it -- a fireball kills him outright, a volley leaves him on one.
+//
+// Only his own square. A spell thrown at a keep never reaches him, and a
+// landslide goes through him as though he were not there: stone is not a
+// thing a mage has an answer to, and it buries him like any other worker.
+function wardOff(slot, kind) {
+  const m = slot && mageIn(slot);
+  if (!m) return false;
+  FX.ward(slot, kind === 'fireball');
+  if (kind === 'fireball') { m.hp = 0; strikeMage(m); }
+  else { m.hp = Math.max(0, m.hp - 1); if (m.hp <= 0) strikeMage(m); }
+  return true;
+}
+
+function strikeMage(m) {
+  if (m.dead || m.gone) return;
+  m.dead = true; m.gone = true;
+  FX.fold(m.sprite && m.sprite.material.map, m.x, m.z);
+  dropVisual(m);
+}
 
 function save(e, x, z, table, slay) {
   const u = e.u;
@@ -3450,13 +3567,16 @@ function castSpell(side, code, slot, castleSide, extra) {
     // leaves the hand. The square is read again at that moment, so a man who
     // walks into it on the way down is caught and one who walks clear is not.
     G.timers.push({ at: G.t + FIRE_LAND, fn: () => {
+      // The ground still burns -- he wards the men, not the field.
       slot.field = 'barren'; slot.building = null; syncFieldArt();
+      if (wardOff(slot, 'fireball')) return;
       scatterBoars(slot);
       for (const m of marksIn(slot)) save(m.e, m.x, m.z, R.saves.fireball);
     } });
   } else if (code === 'arrows') {
     FX.arrows(sx, sz, LANE_W * .92, ZONE_D * .82);
     G.timers.push({ at: G.t + ARROW_LAND, fn: () => {
+      if (wardOff(slot, 'arrows')) return;
       scatterBoars(slot);
       for (const m of marksIn(slot)) save(m.e, m.x, m.z, R.saves.arrows);
     } });
@@ -3499,6 +3619,15 @@ function castSpell(side, code, slot, castleSide, extra) {
 // no room for him. One predicate, used by the order and by the hand that
 // gives it, so what you are told and what happens cannot disagree.
 function tacticTakes(k, destSlot) {
+  // A warder answers an order the way a tank does -- his own ground only --
+  // but what he needs at the far end is the fourth place, not one of the
+  // three. A square with a full rank will take him; a square that already
+  // has a warder will not.
+  if (k.isMage) {
+    if (destSlot.side !== k.side) return false;
+    if (destSlot === slotOf(k.side, k.lane)) return true;
+    return !mageIn(destSlot);
+  }
   if (!k.isTank) return true;
   if (destSlot.side !== k.side) return false;
   if (destSlot === slotOf(k.side, k.lane)) return true;
@@ -3511,6 +3640,16 @@ function orderTactic(men, destSlot) {
   for (const k of men) {
     if (!tacticTakes(k, destSlot)) continue;
     k.lane = destSlot.lane;                  // the rules move at once; the body catches up
+    if (k.isMage) {
+      const seat = magePos(destSlot);
+      k.xoff = 0; k.vzOff = 0;
+      k.order = { z: seat.z };
+      k.foes = [];
+      k.state = 'march';
+      const back = (seat.z - k.z) * dirOf(k.side) < 0;
+      k.facing = back === (k.side === 'you') ? 'f' : 'b';
+      continue;
+    }
     if (k.isTank) {
       k.station = tankStation(k.side, destSlot.lane, k);   // a free patch in the new square
       k.col = TANK_COL[k.station % TANK_COL.length];
@@ -3987,6 +4126,13 @@ function quickenAt(slot) {
   markColumn(slot, WARP_TEX, HALO_SEC, 14, s => G.t < s.warpUntil);
 }
 function shiftAt(slot) { firePop(slot, '#9bdcff'); }
+// A spell breaking on the warder. A placeholder until the real one arrives:
+// his own blue, brighter when the thing that broke on him kills him.
+function wardAt(slot, fatal) {
+  if (!slot) return;
+  slotHalo(slot, fatal ? 0xbfe6ff : 0x8fd0ff);
+  firePop(slot, fatal ? '#d8f1ff' : '#9bdcff');
+}
 
 // While a square is quickened it keeps sending arrows up, so you can see
 // which one is running hot without counting the clock. Driven by the state
@@ -4149,9 +4295,11 @@ function dropWall() {
 }
 
 const CONTACT = 1.6;                 // how close counts as "in the same square"
-const dmgOf = u => u.isTank ? R.tankDmg : u.isGeneral ? R.generalDmg : R.swingDmg;
+const dmgOf = u => u.isMage ? R.mageDmg
+                 : u.isTank ? R.tankDmg : u.isGeneral ? R.generalDmg : R.swingDmg;
 // Igris swings on a shorter clock, so the pace of a fight is his, not the field's
-const swingSecOf = u => u.isTank ? R.tankSwingSec
+const swingSecOf = u => u.isMage ? R.mageSwingSec
+                      : u.isTank ? R.tankSwingSec
                       : u.isIgris ? R.igrisSwingSec : R.swingSec;
 
 function killCombatant(t) {
@@ -4191,7 +4339,11 @@ function combatTick(dt) {
     for (let j = i + 1; j < list.length; j++) {
       const a = list[i], b = list[j];
       if (a.side === b.side || a.lane !== b.lane) continue;
-      if (Math.abs(a.z - b.z) > CONTACT) continue;
+      // The warder reaches his whole square rather than arm's length: he
+      // stands a stride behind the rank and strikes anything that sets foot
+      // in front of him, which is the only sense in which he is ranged.
+      const reach = (a.isMage || b.isMage) ? MAGE_REACH : CONTACT;
+      if (Math.abs(a.z - b.z) > reach) continue;
       a.foes.push(b); b.foes.push(a);
     }
 
@@ -4226,7 +4378,9 @@ function combatTick(dt) {
   for (const [c, t] of blows) {
     c.actT = .42;
     FX.slash(c.x !== undefined ? c.x : LANE_X[c.lane], 1.25, (c.z + t.z) / 2);
-    t.hp -= dmgOf(c);
+    // Igris walks through a mage's work as he walks through every other
+    // spell: what the warder throws is spellcraft, and it breaks on him.
+    t.hp -= (c.isMage && t.isIgris) ? 0 : dmgOf(c);
   }
   for (const [, t] of blows) if (t.hp <= 0) killCombatant(t);
 
@@ -4245,6 +4399,10 @@ function combatTick(dt) {
   // movement, for knights not currently in a melee
   for (const k of G.knights) {
     if (k.dead || k.gone || (k.foes && k.foes.length)) continue;
+    // The warder never advances, never falls back and never batters a gate.
+    // He is moved by one thing only, which is a Tactics order, and that is
+    // handled where a tank's is.
+    if (k.isMage && !k.order) { k.state = 'wait'; continue; }
     const dir = dirOf(k.side);
     const home = k.side === 'you' ? 1 : -1;
     const castleZ = k.side === 'you' ? FOE_HIT_Z : YOU_HIT_Z;
@@ -4646,6 +4804,34 @@ function aiPlay() {
   // wants a comfortable surplus in both purses, since a gold is a third of a
   // tank and this puts nothing in the field -- and a hand across the way with
   // enough in it that two leaving is a real loss.
+  // A warder goes down on the square worth keeping: the one with the most of
+  // its own standing on it, and only where there is not one already. He buys
+  // nothing on the field, so he comes after the spells that do -- but before
+  // the traitor, because a square of workers under a fireball is a worse loss
+  // than two cards out of a hand.
+  if (has('mage')) {
+    const mp = priceOf(CARD.mage);
+    let best = null, most = 1;
+    for (const s2 of G.slots) {
+      if (s2.side !== 'foe' || mageIn(s2)) continue;
+      const n = s2.units.length;
+      if (n > most) { most = n; best = s2; }
+    }
+    // The gate wants to be loose enough that the card is playable at all. At
+    // three of each in hand it needed four gold and five gems at once, which
+    // against two gems a minute it rarely held -- so the warder sat in hand
+    // for whole matches, the hand was four cards wide, and the machine went
+    // half a minute at a time building nothing. That is the old gold-stall in
+    // new clothes. A modest surplus and a larder that is not going backwards
+    // is the whole of what it should wait for; the square test below does the
+    // rest of the work.
+    if (best && !famine && p.gold >= mp.gold + 1 && p.gems >= mp.gems + 1
+        && !canPlay('foe', 'mage', best)) {
+      playCard('foe', 'mage', best);
+      return true;
+    }
+  }
+
   const tp = priceOf(CARD.traitor);
   if (has('traitor') && G.you.hand.length >= 3
       && p.gold >= tp.gold + 3 && p.gems >= tp.gems + 3
@@ -4730,6 +4916,8 @@ const FX = {
   // were. The places travel because only the hand that lost them can say
   // where to put the marks, and the names because the other player is owed
   // the one thing the robbed player gets for free: knowing what went.
+  ward:  (slot, fatal)     => { note('ward', [slot.side, slot.lane, fatal ? 1 : 0]);
+                               wardAt(slot, fatal); },
   betray:(side, idx, codes) => { note('betr', [side, idx.join(','), codes.join(',')]);
                                  betrayalSeen(side, idx.join(','), codes.join(',')); },
   say:    msg               => { note('say',  [msg]);                     toast(msg); },
@@ -4757,6 +4945,7 @@ function playEvents(ev) {
     else if (k === 'quick') quickenAt(slotOf(e[1], e[2]));
     else if (k === 'shift') shiftAt(slotOf(e[1], e[2]));
     else if (k === 'betr') betrayalSeen(e[1], e[2], e[3]);
+    else if (k === 'ward') wardAt(slotOf(e[1], e[2]), !!e[3]);
   }
 }
 
@@ -4771,7 +4960,7 @@ const CARD_ICON = {
   plains:'plains', mine:'mine', barracks:'barracks',
   fireball:'fireball', arrows:'arrows', landslide:'landslide',
   heal:'heal', timewarp:'energize', tactics:'tactics', scout:'scout',
-  traitor:'traitor'
+  traitor:'traitor', mage:'mage'
 };
 function cardArt(code) { return iconImg(CARD_ICON[code] || 'chest'); }
 /* CARDART:BEGIN — the card faces as 32x32 images.
@@ -4792,6 +4981,7 @@ const CARD_FACE = {
   heal: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAEBElEQVR4XrWXW0hUQRjHv7N5Ta3ES3mjKNLQIhGLRAQFCRF8iaIHCYMgqF6CInyToCCpp6DLi9AFH8LqRehBFA2JokIMUUooNHU13cVbpq7pif+03+6cc2b2rEE/WHTPmfn+33yXmVmiKHk53GNGOVSM3cz4qFEZ/XbvrMWxzYobUasHYSdO5FcaEE9L/0l+XzLtvfTIkN9FazfqgTIsLMNORCvMeDY7wS6+/fRzIYpIzD87adpT4oaYfLz2qrk0+oXitm6j7g+tjlUgtHLIGRYHEOfnckowz+5E1ZF6M/BrgZJ2F5AH4uOp+2i+5jzFZmSJl/YJKiOyOLB/Bzpx6EAPup61mUny7Mql1PpK6nh1x4BnOlBoundyBCKNg33oQA+6ogY2psbdUuUIuywoo4qEDugKB3Jnv9JSVx81nLplzswuK9OgEmEn+K+bONIL+wB6INQFsXlpNHC0jHJydopCVNWCvBFBDMUGcfxlcd1GlJ9dbcJuRmoildx+Haoz1zYsL6oz8eFOkCOBXNv7H4WHD0QgirnaHBBRjP0lKrSib9HsLkkxYGC2uJaGWi8YSZcLlIZ0BZfe3U593k4jpuqBWU5kvhlsF07NtbZQvCTqGgFUKkC3qNAdOjwe8znvKiwOoA7QmyiQg1faHSt2CyeDyCGSMlj9Sv8QmUVlQocJObA25qf1PbmUUFxIq60tltZESmBQtRL7ZoPiRaFlJaWLeSwUmFqg390vKKWuwuKYhz3FgI3eTxbvmOXAutg8YBg7pzKWNh63NRqYx6DnYzOz/6ZzzC/00P4eGEa+zK428RJRSG68RsbgW4cO9u6R/n5tKpCiiYkfYpy8egB7iQ/vCvsAemIXxhdEISc7MyTITsiUvpsz4eye4mIhoAKHWVl5NS3faBJRY7ByiKsI9TVCO+Gdpvj6c+SpOKyN8sdjOwyMhffyyYnCg3N2cTtIM2pssP+J0A4XYbDNuBZ0ILQoMDuoD19VnXYegDjsy4QcwGqQBuTGzQmAXPN2jdyjQw69d9YNw+Kwz6u3RAAgx6X7CyM60VuSYqDCcWbIIPd4rgqBTtzhAIAReKiLBFe3/eb0L+JKB5hITui2X/tzeeVyl8k4DiOZtWkvxRGJmkhQxTYCW0bGaSVYcLDTEax6O66HEQOD/4OIEQB8XVtsHxfnRCAvjZopXdyevo8MiDHYmBoKy83mPrTnKG2M+UOrd7vuaS+Z2FjQ2yogyHsBig/OYNzkko9wvVeBNh32djr0tBGA+NOL4WMTPzzCjJDf56PrPQdCj5oqPwfHhK8buC3xT7eam+oURlUDbATAKD4q5HeyuNV5KxFr4Mx9vzR6Nfj/qiUFDKJhTUF4PEBEh71Ot/8AMfd3T3UBty0AAAAASUVORK5CYII=',
   scout: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABj0lEQVR4XmNgGAUjHTDSKwCsNIT+w+w6duMd3F4mejgAZPmmC2+xWsVCKwcg+3jTgiyc1tDEASDLewosGNQMjOAWr7r2kbYhAPMxPt9iA1RJAzAf4wK3LpyjfhRgj+MTKBaBLN537B5YTMgMuxvISgPY4hgZIFtMCBDtAFLiGOZrZLAkSon8NEBMHM+YtgarBU5WSgzbTr0CFz4wjKwQZwiQGsfoAGQpCMAsxxUVWB1AaRwTshQZYM2G6IUIOsAWxzAfgwByWU8IoIRAS5zGf2SDYABfqgbFccmEE3BLRSxaCNmJAvDmAnwWExvHhADOkhCUqrEFNXLCsvEoIGQ+QYDVAdSMY0KAYF2Ano9FLFpwZilyAFbD0BMjeqpGLiOQASmpHwawOgBkASHDKkL04E2sO88+MKw59oiskMEaBYQspyYgmAawAZDvQb4GARCtIiXAEGIlBw8RUgDJDoBZjhzkHWsuMZLrCJIcgM1yGCDXEUQ7AJ/llDiCaAfQChDlAGJ8T0kokA1ADiM39cMAAI+U8FK0Uk1UAAAAAElFTkSuQmCC',
   traitor: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAC4klEQVR4Xu1WMWgUQRT9WcSIWIhF0BzGeIqlAYugjcHCRouoIFgIWmiXgIg26WxsFBGS0kLBziKmMI1YJE0khRDBJugRlYuSQiKIGItbeT/7Jn9mx3WFXQLig+Pu9mbmvf//+39O5F9E7+7+dNPiAnn65kRaVkRSl9LWvW2blwlmoUwmassAsLbwSdov9hdmolYB3ed7/1jhWgWUQe0C5m+edjrgjbA7KhcAAtR97OqQI77UvLz+/GNT8LIiKhegONQlZ3bukJXRo9Lf96WwElvK1OlvMT98KrcFWVl7spx7XmkGkNrJIyNKwsiXPuxypN0De/QFsAyVCbDkQM/onEeOsugrA31RiYCQfPDOM1kZPyaDU9PydPXbRtoXUx1OICfUAzhg+fOSk1d0kdh1vwPIQ8TqD3SBDBdH8/oPtweGoZsBmAo1RT3Pvppw6yAmF/3UtLq/Z/ylIGILRE+AD/tdF0AEDUJyqMY4Hbj4QL7OnlMRkzLi0vpIHqY2nSSnaHxXBEIs1APezM7MouRw7GLqhGlUItrjgCUnuKYMOaACvPpkalWUcS1cjd/cwRkoxj6nCA/mLAtvEKFGNhuNfW9FOolI0tE97fcH9V17fHWrT5BB9xi0nx9w33A2gmX9NQMwAg3IBVjU2NtScnU9RHSS3OEEogcx93A93hGUmg8tmHkq5wGCpUDtcWkQEEEhsXaC65VUxK0N25UdEO73el87IfgToVFlgCi25P3X6yW4dvin+x21D9crsgEE2PQDngdYAguIsrCtRmA+0IQQyVTbjMbIATeKkTKob9747hFyNmAOINWxmw7A87Gh4/r51sQFfUdA2I/0h+cSG7dDBh3DSUdad7fLwuMr0fscLcmaggTCkAVv7ovI7ZlZPZXdFBvjOQEARaDtGDGvV5A3Tr5zpqNYRMq/XxQCAUXkQFSAFREF29Pc65wVCs4O0xnxgwoEeIcHiKXS3qC8pMrcnP/xC1jekg/Z/XDfAAAAAElFTkSuQmCC',
+  mage: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADkklEQVR4Xr2XW2xTdRzHP+ff9rRbpZStG8wYirAtU2A6TIdIiILTRZ9M1AcfNDE+mamwB0OC0Rd90CgJD0Z9MMbEGMB4Sbxh+jJwUnaR1cwqSLfBZKTVbl3LRmd7zukx/2O2cNlcWS/f5Dx/vt/f7ZyjUAGt83nNqzHxyZRSAex/kvA3nwmYj25vM7FhPVcbKqsTCdrf2UjfYy+QMLYihKDlIQ9OXHzatNmqhL3cpej+Koa/rRWBjmkKIk33WMinxoc57G81y2ZApu/aE0CIKxy0VeG7nGbS48L76ud0PncHc0rWMiLKUQEJj0+nQOh0bK3hWOZlnj7ThfjgNYycj+D7SRyGozwGJDw9mebtJ7dx/51e7IZOXlSTdh9Ez83h7vkJzcxRm1EtAyUfQmlg+8YGdm2qBkx6z81xe+uHqMJAMd18m+jHrgvWJw4xeCFeWgMSvq25ETWn0d5kZ+fm23D7kqgeJ6g2cnEN2yo3wR8SHPisn7o1qyn5EDqyGpqu0xfNoxJjR+saqr0KiuYmdlnj1IlZQqOzFrykayjT/zWVItDRjEuY7Hm81ro6r781bq3fd6ej+GrcCzM/fw1LUgEJf7ajjSoMbHYdxXDiynpQEHT4nfwy7bDgi53gog1I+Bb/OmrIsOvuBrzrDQyRJ9L/Dx+fvMTQ2ISVejF4ye6ADRtzpopimJAzEcYtXLGpmDj/F170Gsr07ZsaeGdvC4qqEQpOcvTnWY6FIygK1Nd4l0w+rxW3QMIf8Hu4r7mOmaxKlUyt6Az9eZa1td5lk89rRYdIwj/qepA6R47e3+NkcfDKkVBBia/XTVdAwg90tlDvyhP6LcHxM2kGLv69IrjUTRmQ8C/23YtdsTMwHKNnxLDgS014ISrYgAXv3o1LzxHPVxMcnaHv/KWi4AWvoQV/PkBeyzPjEIQi4/SNFQ9ftgXz327tG9YyODqDlp9l/5FT1PuWX69CteQWSPjh7kew61nCf4xydsrGl6fHCl6vQrXoF5GE51Mp1Nw0DnsGjVW8FwyXHL7oJZTwvQ83It9bOUx+jGYYOB8rC/yGGZDwN14KsKNFkBxx80nPRQtezJotpxtasMWewdAdDP06wdfhaFnh17RApv/mxZ3oAgzFwROHjpcdvmBAwo/u243A5N3vhzlxLlkRuDUDEn7XhlvpjUwRHkly8kLl4AtD6ESlP5picHyiYsmvkazC9b/QldK/M7GLqOKpqzMAAAAASUVORK5CYII=',
   tactics: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA90lEQVR4XmNgoBMQ4Zf5j80qJnrYD7K8+qYDVkfQ3AEwy3EBRpgEriCiFIB8vn/3VYZjOa8Z3nx8ArcPBlhADJDlbobMYLE0X31K7QSDWZsvgmmQ5fgAzaMABHD5HgTAIYAMTl17QZUQIBbQPATw+R4EMBLhhRMzGCQVTYj1AFbw/P4ZhqwztQSDHwTgIYAthVIKCPkexQEDBTASITI4sHEmSe5y8E+HqyfG91hzATJANpBWgOa5gBCgWRQQC/A6YDQKKMkFxILRKBjNBQNeEA0eB9CiUUqMmeAGCS0bpbvO/8Xb1hjwKBj+jVJCgOY9I1q0NYcXAABUUGIWKUHOFAAAAABJRU5ErkJggg==',
   energize: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACF0lEQVR4Xr2WsUoDQRCGT7G3EVJo3iB2msq8gCkS0CqdB3kBS0EQ7H0AhbMXhaQ4H8DYGO3MG6hFwMYniMzqf8zt7e7M5tAPwuX2lv3/nZmduySx2FjfWjzdLBZ0tZ/9ORA/GTz8m4lV7IrE86u3ZDyamCG60r0UCem5RGFgGWC6jokVEsZCPrrDZvL59W7muiLW63ecczQUi2IXFHak4DIfmP8hcaAxQRr2WkUK7AfANx6LL11ryy5E0K45FL3usFnZJS9we050EVJEqCboB+jEYExKl326og24aqJOukop+N1d0QHr5p+fLl+6KjVQV5TDN+Q7XdFFSODI8jrAuL0Bunc1KsyLMoCFOt2e9/BM8rFJoTaSpe4WgsS5cJqmlelZlhVjk3xcMsGjwM2pDHBxW3h/bzO5f/wohKfT52Q2ezX3tgkXogGXOIn6OLsYmUdaE8E+oBE/TM9LXs6O++a+1do2V0qbqwiBqhEh7K6dU5htYEKD14BddKGwu2i3d4vhUBTECLiqXYIXpYRoIJYYcUJlAOG3Cw40GjvmL8TRDzTRUxnAwrfZaSUg8/mLGYMJAsK8MflQGZC4vvs5CUcH/ha9tAFpF4gOmYCRGIKdEEcRTcU+36GCC70XOKoUoK2izboKjiNFjRP1LkAkeJOxscWlF5JogLC7Iocq3rdjSZxQGZBMuNCIRxmACboKX0RmrvaL6Bu6eFiRRWlocwAAAABJRU5ErkJggg==',
   chest: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACn0lEQVR4Xu2VTWgTQRTH/ykhDSFLtrGGCpu6aFgPag8eFEQU0YuoiCfx0Ls38VAUPAuC9OxV8NSLRSx48QNFBSt4U6RUKU3AEjVubVhiCV15b3cms9PdplaDHvKDhJ19M+973gJ9+vxjUmT/5t0Zf+HWjXWuFM5dgDk2xu+bzx/h27Onie6uZHLYf/kKy/1sDqmWB13ntmPHWW4cPIxr42fYdlrVuMPIRAx4mjldrlIu5Nlwkr5GsxXr/EDs279EumB21RTJgO5lFkBpmP6BJpAYBVGECyvcG5DFm1odg6m1DZ2IOCAo5gOjq2Y0AvE+jrho1ZIllSDiwEYGtgI51V52u2dgu1XE59Ta+hK40cNJUYgS6FS1ErTNEm8he4KeNuFmkCX46Q/IhhGl0K+hWiJKr7d7LzJvX7KdnvVA/Wvn/qpGvBPnseuAg6WP72Sg6l4aRJvuAUHcNVQRDTV4aQKYfYWlx9MYmbiKT/dmeEru1HKu90Ds7aGX5LkYkxHUa2g78MImymgTj2SFUCagqajrNJwKi7/UGnIfO0Dpyh89KV/SWh2rtDZKwzSVeI8f7nxfb2IE4FKw0lbQNeKs0Cn0iXO0FvAHgbg+eceff/FaCipHDvFz23WxfH+Kn8tWcI0o7ZQ1oVj/UHHktsN7SWe6Ogf74jg/E1PTt6VdeQs4whA6YJRO82qFfpkcjFWPIyZ+PJlF2q3L/fO17xiSqwChr2INYaGqCRX+nzlAdSNvCfJY1FFEQlkQ1B4+iIREaVTl1JD6pzk/OgqgU2KZ7eTkdKD09wrpQHNxkWtJ6F6JHvgTSH8csRlol4MOVlFT3I1Ctw0KEQfsfXukSPXYOnX2N1QCadPsnLcdWNqQinVAnQG9ojH3oVeq+/TZOr8AKk3oEuZCiFcAAAAASUVORK5CYII='
@@ -5220,7 +5410,8 @@ function rates(side) {
 // every 30s where everyone else has a minute. Every count of mouths asks
 // here, so the larder, the countdown and the man who falls next cannot
 // disagree about what the army costs to feed.
-const mealSecOf = u => u.isTank ? R.tankEatSec : 60 / R.eatPerMin;
+const mealSecOf = u => u.isMage ? R.mageEatSec
+                     : u.isTank ? R.tankEatSec : 60 / R.eatPerMin;
 
 function eachMouth(side, fn) {
   for (const slot of G.slots) {
@@ -5979,6 +6170,7 @@ const CARD_SAY = {
   heal:     'Mends your own, wherever they are standing — cast it on their square and it picks out your raiders and ignores the defenders. On your keep it repairs the wall.',
   timewarp: 'Doubles what a square produces for a minute.',
   tactics:  'Sends the men you pick one lane across, to defend your own square or to flank theirs. Tap the card, tap the men you want, then drag it to the lane they are going to.',
+  mage:     'Stands behind a square rather than in it, so a full rank keeps him. A fireball thrown at that square breaks on him and kills him; a volley breaks on him and leaves him on one. Stone goes straight through: it buries him like a labourer and the square with him. He strikes anything that sets foot in front of him, slowly, and Igris walks through his work untouched.',
   traitor:  'Burns two cards out of their hand at random. Every played card is spent, but these are lost unspent \u2014 taken before their owner could use them \u2014 and the deck stays two shorter for the rest of the match. They draw two in their place. You are told what deserted; they only see it go.'
 };
 
@@ -6023,6 +6215,17 @@ function plainly(code) {
   if (c.kind === 'creature') {
     const u = R.unit[code];
     out.push(u.hp + ' health.');
+    const mage = code === 'mage';
+    if (mage) {
+      out.push('Stands behind the square, not in it: a full rank still takes him.');
+      out.push('One to a square.');
+      out.push('A fireball on that square breaks on him. Nobody else is touched, and he dies.');
+      out.push('A volley breaks on him too. He lives, on 1.');
+      out.push('A landslide ignores him: he is buried on a labourer\u2019s odds like anyone else.');
+      out.push('Strikes for ' + R.mageDmg + ' every ' + R.mageSwingSec + ' seconds.');
+      out.push('Igris takes nothing from him.');
+      out.push('Never advances. Tactics moves him, to your own ground only.');
+    }
     const dmg = code === 'tank' ? R.tankDmg : code === 'knight' ? R.swingDmg : 0;
     if (dmg) out.push('Swings for ' + dmg + ' damage every '
                     + swingSecOf({ type: 'knight', isTank: code === 'tank' }) + ' seconds.');
@@ -6039,7 +6242,9 @@ function plainly(code) {
       out.push('A knight who finishes training in barracks comes out a general: '
              + R.unit.general.hp + ' health, ' + R.generalDmg + ' a swing.');
     }
-    out.push('Three bodies to a square, no more.');
+    // The warder is the one body the rule does not bind, so saying it of him
+    // would read as a contradiction of the line three above it.
+    if (!mage) out.push('Three bodies to a square, no more.');
   } else if (c.kind === 'field') {
     out.push('Takes ' + R.buildSec[code] + ' seconds to raise.');
     if (code === 'plains') out.push('A farmer standing here grows '
@@ -6621,6 +6826,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   get tacticChosen() { return tacticChosen.slice(); },
   get tactic() { return tactic; },
   tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf, slotRoster,
+  mageIn, magePos, addCreature,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,
   larder, nextMeal, nextWheat, wheatLine, eachMouth, production, fallsIn, foresee,
   mealSecOf, dmgOf, CARD, ZONE_D, YOU_Z, FOE_Z, YOU_HIT_Z, FOE_HIT_Z, CONTACT,
