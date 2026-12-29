@@ -125,7 +125,7 @@ def main():
 
         check('a second is refused', page.evaluate(
             "() => __inner.canPlay('you', 'mage', __inner.slotOf('you', 1))"),
-            'a mage already warding')
+            'the back rank is taken')
         check('but another square will have him', page.evaluate(
             "() => __inner.canPlay('you', 'mage', __inner.slotOf('you', 2))"), None)
         check('never theirs', page.evaluate(
