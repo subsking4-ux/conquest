@@ -1892,12 +1892,12 @@ const R = {
     knight:  { cost: 2, hp: 5 },
     general: { cost: 2, hp: 7 },  // and hits for generalDmg
     tank:    { cost: 3, hp: 9 },  // tankDmg, tankSwingSec, and he never crosses
-    // The warder. Two gems and a gold, because what he does is spellcraft
-    // bought with a body. He holds the fourth place in a square -- his own,
+    // The warder. A gem and a gold, the traitor's price, because what he does
+    // is spellcraft bought with a body. He holds the fourth place -- his own,
     // behind the three -- so a square can field a full rank and still keep
     // him. Nine health between the tank and two here: he is not meant to be
     // fought through, he is meant to be answered.
-    mage:    { cost: 1, gem: 2, hp: 2 }
+    mage:    { cost: 1, gem: 1, hp: 2 }
   },
   spell: {
     heal:      { cost: 1 }, arrows: { cost: 2 }, landslide: { cost: 2 },
@@ -5972,8 +5972,9 @@ function aiPlay() {
       if (n > most) { most = n; best = s2; }
     }
     // The gate wants to be loose enough that the card is playable at all. At
-    // three of each in hand it needed four gold and five gems at once, which
-    // against two gems a minute it rarely held -- so the warder sat in hand
+    // three of each in hand it needed four gold and five gems at once -- the
+    // warder cost two gems then -- which against two gems a minute it rarely
+    // held, so the warder sat in hand
     // for whole matches, the hand was four cards wide, and the machine went
     // half a minute at a time building nothing. That is the old gold-stall in
     // new clothes. A modest surplus and a larder that is not going backwards
