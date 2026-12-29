@@ -274,6 +274,14 @@
     font-size:11px;background:rgba(26,22,38,.86);border:1px solid rgba(240,138,155,.55);
     color:var(--foe);padding:7px 12px;border-radius:999px;opacity:0;transition:opacity .2s,transform .2s}
   .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  /* Louder than a toast, for an order that has been thrown away: the player
+     has to start again, so it has to be impossible to miss. */
+  .popup{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) scale(.94);
+    z-index:7;pointer-events:none;font-size:15px;letter-spacing:.04em;
+    background:rgba(26,22,38,.95);border:2px solid var(--foe);color:var(--foe);
+    padding:14px 22px;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.35);
+    opacity:0;transition:opacity .14s,transform .14s}
+  .popup.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
   .over{position:absolute;inset:0;z-index:6;display:none;place-items:center;
     background:radial-gradient(62% 62% at 50% 44%, rgba(22,17,32,.74), rgba(12,9,20,.93))}
   .over.on{display:grid}
@@ -342,6 +350,7 @@
           </div>
         </div>
         <div class="toast" id="toast"></div>
+        <div class="popup" id="popup"></div>
       </div>
       <div class="waitbar" id="waitbar" hidden>Waiting for the other player…</div>
       <div class="bigcount" id="bigcount" hidden><span id="bigcount-n"></span>
@@ -1727,11 +1736,13 @@
     <h3>Spells</h3>
     <p>Red spells reach anywhere on the field. Green spells only reach your own
        side. Tactics is the odd one: it moves men one lane across, and it is
-       asked in two gestures rather than one. Tap the card to arm it, tap the
-       men you want — they light up, and tapping one again puts him back —
-       then drag the card to the lane they are going to. Everyone you pick
-       must come from the same lane, since the order moves one lane across and
-       the card has only one destination.</p>
+       asked in taps rather than in one drag. Tap the card to arm it, tap up
+       to three men — they light up, and tapping one again puts him back —
+       then tap the square they are going to. Everyone you pick must come from
+       the same lane, since the order moves one lane across and the card has
+       only one destination. Pick nobody, pick men from two lanes, or point at
+       a lane that is not next door, and the order is thrown away and told so;
+       tapping the card again part way through starts it over.</p>
     <p>A mage is the one answer to any of this. He stands behind a square
        rather than in it, so a full rank of three keeps him, and only one may
        hold a square. A fireball or a volley thrown at that square breaks on
@@ -3040,6 +3051,7 @@ function tacticPickOne(side, x, z) {
 // let go; this way the choosing is explicit and the drag only says where.
 let tacticArmed = false;
 let tacticChosen = [];                 // ids, in the order they were tapped
+const TACTIC_MAX = 3;                  // three men to an order, no more
 
 function armTactic(on) {
   tacticArmed = on;
@@ -3065,6 +3077,52 @@ function clearChosen() {
   hideRing();
 }
 
+// An order that cannot be carried out ends the whole thing rather than
+// waiting to be corrected: the card disarms, the men let go, and a popup
+// says so. Starting over is one tap, and a half-built order that has gone
+// wrong is worse to unpick than to rebuild.
+function badTactic(msg) {
+  armTactic(false);
+  popup(msg || 'Invalid use of tactic');
+}
+
+// One tap on the field, meaning whichever of two things it can mean. A man
+// of yours is picked or let go; anything else is where the order is going.
+function tacticTap(cx, cy, g) {
+  const k = tacticPickOne('you', g.x, g.z).men[0];
+  const held = chosenMen();
+  if (k) {
+    const at = tacticChosen.indexOf(k.id);
+    if (at >= 0) {                                  // tapped again: let him go
+      tacticChosen.splice(at, 1);
+      tintChosen(k, false);
+      const n = chosenMen().length;
+      return toast(n ? n + (n > 1 ? ' men picked' : ' man picked') : 'nobody picked');
+    }
+    // Everyone comes from one lane: the order moves a lane across, so two
+    // lanes of men would have two destinations and the card has one.
+    if (held.length && held[0].lane !== k.lane) return badTactic();
+    if (tacticChosen.length >= TACTIC_MAX) return toast('three men at most');
+    tacticChosen.push(k.id);
+    tintChosen(k, true);
+    const n = chosenMen().length;
+    return toast(n + (n > 1 ? ' men picked' : ' man picked'));
+  }
+  // Nothing of yours under the finger, so this tap says where they go.
+  if (!held.length) return badTactic();                        // nobody to send
+  const { slot } = pickTarget(cx, cy);
+  if (!slot) return badTactic();
+  if (Math.abs(slot.lane - held[0].lane) !== 1) return badTactic();   // not next door
+  if (G.you.gems < CARD.tactics.cost) return badTactic('not enough gems');
+  // An order nobody can answer used to cost two gems and move no one.
+  if (!held.some(x => tacticTakes(x, slot)))
+    return badTactic(held.every(x => x.isTank && slot.side !== x.side)
+                     ? 'a tank holds his own ground' : 'that square is full');
+  const men = held;
+  armTactic(false);
+  queuePlay('you', 'tactics', slot, null, { men });
+}
+
 // A tap on the field while the card is armed takes a man in or puts him back.
 function toggleChosen(x, z) {
   const { men } = tacticPickOne('you', x, z);
@@ -3078,23 +3136,13 @@ function toggleChosen(x, z) {
     return 'all from one lane';
   const at = tacticChosen.indexOf(k.id);
   if (at >= 0) { tacticChosen.splice(at, 1); tintChosen(k, false); }
-  else { tacticChosen.push(k.id); tintChosen(k, true); }
-  showChosenRing();
+  else {
+    if (tacticChosen.length >= TACTIC_MAX) return 'three men at most';
+    tacticChosen.push(k.id); tintChosen(k, true);
+  }
   return null;
 }
 
-// The circle sits over the men who are coming, so what is drawn is what will
-// move rather than wherever the pointer happens to be.
-function showChosenRing() {
-  const men = chosenMen();
-  if (!men.length) return hideRing();
-  let cx = 0, cz = 0, far = 0;
-  for (const k of men) { cx += k.x; cz += k.z; }
-  cx /= men.length; cz /= men.length;
-  for (const k of men)
-    far = Math.max(far, Math.hypot(k.x - cx, k.z - cz));
-  showRing(cx, cz, true, Math.max(PICK_ONE_R * .9, far + PICK_ONE_R * .7));
-}
 
 const shadowTex = softTex(32, 32, (x, w, h) => {
   const g = x.createRadialGradient(w/2, h/2, 0, w/2, h/2, w/2);
@@ -6060,6 +6108,13 @@ function playEvents(ev) {
   }
 }
 
+function popup(msg) {
+  const p = el('popup');
+  p.textContent = msg;
+  p.classList.add('on');
+  clearTimeout(popup._t);
+  popup._t = setTimeout(() => p.classList.remove('on'), 1700);
+}
 function toast(msg) {
   const t = el('toast'); t.textContent = msg; t.classList.add('on');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 1300);
@@ -6293,6 +6348,16 @@ function wireDrag(card, code) {
       queuePlay('you', spell, null, null, { discard: want });
       return;
     }
+    // Tactics is a tap, not a drag: the card arms, and the field does the
+    // rest. Tapping it again part way through starts the order over.
+    if (CARD[code].mode === 'tactics') {
+      if (tacticArmed) { armTactic(false); return toast('order dropped'); }
+      const why = canPlay('you', code, null);
+      if (why && why !== 'pick a target') return toast(why);
+      if (G.phase !== 'war') return toast('your men are still behind the wall');
+      armTactic(true);
+      return toast('tap up to three men, then where they go');
+    }
     drag = { card, code };
     card.classList.add('dragging');
     const g = ghost.querySelector('canvas'); const gx = g.getContext('2d');
@@ -6307,13 +6372,6 @@ function wireDrag(card, code) {
   card.addEventListener('pointermove', ev => {
     if (!drag || drag.card !== card) return;
     moveGhost(ev.clientX, ev.clientY);
-    if (CARD[code].mode === 'tactics') {
-      // the circle stays on the men who are coming; the drag only says where
-      const { slot } = pickTarget(ev.clientX, ev.clientY);
-      const men = chosenMen();
-      highlight(men.length && slot && Math.abs(slot.lane - men[0].lane) === 1 ? slot : null);
-      return;
-    }
     const { slot } = pickTarget(ev.clientX, ev.clientY);
     highlight(slot || null);
   });
@@ -6329,35 +6387,6 @@ function wireDrag(card, code) {
       scouting = { code };
       showScouting(true);
       toast('pick a card to send to the bottom');
-      return;
-    }
-    // Tactics takes two gestures, but in the other order now: the men are
-    // picked by tapping them, and the drag says only where they go. A release
-    // back over the hand is the tap that arms or disarms the card.
-    if (CARD[code].mode === 'tactics') {
-      const { slot } = pickTarget(ev.clientX, ev.clientY);
-      endDrag(true); highlight(null);
-      if (!slot) {
-        if (tacticArmed) { armTactic(false); return toast('order dropped'); }
-        const why = canPlay('you', code, null);
-        if (why && why !== 'pick a target') return toast(why);
-        if (G.phase !== 'war') return toast('your men are still behind the wall');
-        armTactic(true);
-        return toast('tap your men, then drag this to their new lane');
-      }
-      if (!tacticArmed) return toast('tap the card first, then your men');
-      const men = chosenMen();
-      if (!men.length) return toast('tap the men you want to move');
-      if (Math.abs(slot.lane - men[0].lane) !== 1) return toast('one lane over only');
-      if (G.you.gems < CARD[code].cost) { armTactic(false); return toast('not enough gems'); }
-      if (!men.some(k => tacticTakes(k, slot))) {
-        const why = men.every(k => k.isTank && slot.side !== k.side)
-          ? 'a tank holds his own ground' : 'that square is full';
-        armTactic(false);
-        return toast(why);
-      }
-      armTactic(false);
-      queuePlay('you', code, slot, null, { men });
       return;
     }
     const { slot, castleSide } = pickTarget(ev.clientX, ev.clientY);
@@ -6397,18 +6426,14 @@ function cancelTactic(msg) {
   tactic = null; hideRing(); highlight(null); armTactic(false);
   if (msg) toast(msg);
 }
-// While the card is armed, a press on the field takes a man into the order
-// or puts him back. The destination is the card's own drop, not this.
+// While the card is armed every press on the field is part of the order:
+// a man of yours joins it or leaves it, anything else is where it goes.
 view.addEventListener('pointerdown', ev => {
   if (tacticArmed && !drag && G.phase !== 'over' && !G.paused) {
     ev.preventDefault();
     const g = pickGround(ev.clientX, ev.clientY);
     if (!g) return;
-    const why = toggleChosen(g.x, g.z);
-    const n = chosenMen().length;
-    if (why) toast(why);
-    else toast(n ? n + (n > 1 ? ' men picked' : ' man picked') + ' \u2014 now drag the card'
-                 : 'nobody picked');
+    tacticTap(ev.clientX, ev.clientY, g);
     return;
   }
   if (!tactic || G.phase === 'over' || G.paused) return;
@@ -7314,7 +7339,7 @@ const CARD_SAY = {
   landslide:'Strips a square back to bare ground and buries the building on it. Half the labourers beneath are buried outright and the rest are hurt; armoured men take two, which a knight lives through.',
   heal:     'Mends your own, wherever they are standing — cast it on their square and it picks out your raiders and ignores the defenders. On your keep it repairs the wall.',
   timewarp: 'Doubles what a square produces for a minute.',
-  tactics:  'Sends the men you pick one lane across, to defend your own square or to flank theirs. Tap the card, tap the men you want, then drag it to the lane they are going to.',
+  tactics:  'Sends up to three men of one lane across to the next, to defend your own square or to flank theirs. Tap the card, tap the men, then tap the square they are going to.',
   mage:     'Stands behind a square rather than in it, so a full rank keeps him. A fireball thrown at that square breaks on him and kills him; a volley breaks on him and leaves him on one. Stone goes straight through: it buries him like a labourer and the square with him. He strikes anything that sets foot in front of him, slowly, and Igris walks through his work untouched.',
   traitor:  'Burns two cards out of their hand at random. Every played card is spent, but these are lost unspent \u2014 taken before their owner could use them \u2014 and the deck stays two shorter for the rest of the match. They draw two in their place. You are told what deserted; they only see it go.'
 };
@@ -7980,7 +8005,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   get tacticArmed() { return tacticArmed; },
   get tacticChosen() { return tacticChosen.slice(); },
   get tactic() { return tactic; },
-  tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf, slotRoster,
+  tacticTap, badTactic, TACTIC_MAX, tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf, slotRoster,
   ART_DX, ART_INK, WARD_Y, BOLT_FLY, MAGE_REACH, CONTACT,
   mageIn, magePos, addCreature,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,

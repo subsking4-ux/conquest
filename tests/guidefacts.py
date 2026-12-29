@@ -106,9 +106,16 @@ def main():
         check('no sweeping claim that fields are free',
               'barracks are free' in prose, False)
 
-        # tactics takes one man unless told otherwise
+        # tactics is three taps now: the card, the men, the square
         says('that tactics is tapped, not dropped', 'tap the card to arm it')
-        says('and that the men are tapped too', 'tap the men you want')
+        says('and that the men are tapped too', 'tap up to three men')
+        says('and the square after them', 'tap the square they are going to')
+        check('it no longer tells you to drag the card',
+              'drag the card to the lane' in prose, False)
+        says('that three is the cap', 'up to three men')
+        says('that one lane is the rule', 'the same lane')
+        says('that a bad order is thrown away', 'the order is thrown away')
+        says('and that the card restarts it', 'starts it over')
         says('and that they come from one lane', 'same lane')
 
         # the two spells that need a field under them, named by what they do

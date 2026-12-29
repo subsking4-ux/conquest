@@ -42,7 +42,7 @@ def live_men(page):
     meant for the second man landed on the first and took him back out."""
     return page.evaluate(
         "() => __inner.G.knights.filter(k => k.side === 'you' && !k.dead && !k.gone)"
-        " .map(k => ({ id: k.id, x: k.x, z: k.z })).sort((a, b) => a.z - b.z)")
+        " .map(k => ({ id: k.id, x: k.x, z: k.z, lane: k.lane })).sort((a, b) => a.z - b.z)")
 
 
 def three_men(page):
@@ -82,10 +82,11 @@ def main():
         check('and theirs are never ours to move', page.evaluate(
             "([x, z]) => __inner.tacticPickOne('foe', x, z).men.length", list(at)), 0)
 
-        # ---- the gesture: tap the card, tap the men, drag to the lane ----
-        # The order changed: the men are chosen by tapping them, and the drag
-        # says only where they go. Picking used to be guessed from wherever
-        # the drag was released, which is why it needed a circle at all.
+        # ---- the gesture: tap the card, tap the men, tap the square ----
+        # Three taps and no drag. There is no circle any more either: what is
+        # coming is shown by the men themselves lighting up, and an order
+        # that cannot be carried out is thrown away with a popup rather than
+        # left half-built for the player to unpick.
         men = three_men(page)
         page.wait_for_timeout(150)
         card = page.locator('.hand .card').first.bounding_box()
@@ -133,12 +134,13 @@ def main():
         chosen = page.evaluate("() => __inner.tacticChosen.slice()")
         check('two are going', len(chosen), 2)
 
-        # and the drag to the next lane sends exactly those
+        # and a tap on the next lane sends exactly those. The card is no
+        # longer dragged anywhere: every step of the order is a tap, and the
+        # tap that lands on nothing of ours is the one that says where.
         gems = page.evaluate("() => __inner.G.you.gems")
         sx, sy = ground(page, page.evaluate("() => __inner.LANE_X[1]"), 4.5)
-        page.mouse.move(cx, cy)
+        page.mouse.move(sx, sy)
         page.mouse.down()
-        page.mouse.move(sx, sy, steps=10)
         page.mouse.up()
         page.wait_for_timeout(500)
         check('the men picked went one lane over', page.evaluate(
@@ -178,6 +180,97 @@ def main():
         page.wait_for_timeout(120)
         check('and tapping the card again disarms it',
               page.evaluate("() => __inner.tacticArmed"), False)
+
+        # ---- the three ways to get it wrong ----
+        # Each one ends the order outright: the card disarms, the men let go,
+        # and the popup says so. Half-built orders are worse to correct than
+        # to rebuild, and the player has to be told which it was.
+        def popped():
+            return page.evaluate(
+                "() => { const e = document.getElementById('popup');"
+                " return e && e.classList.contains('on') ? e.textContent : ''; }")
+
+        def clear_popup():
+            page.evaluate("() => document.getElementById('popup')"
+                          ".classList.remove('on')")
+
+        def arm():
+            page.evaluate("() => __inner.armTactic(false)")
+            clear_popup()
+            page.wait_for_timeout(60)
+            page.mouse.move(cx, cy); page.mouse.down(); page.mouse.up()
+            page.wait_for_timeout(120)
+
+        def tap_ground(wx, wz):
+            gx, gy = ground(page, wx, wz)
+            page.mouse.move(gx, gy); page.mouse.down(); page.mouse.up()
+            page.wait_for_timeout(140)
+
+        three_men(page)
+        page.wait_for_timeout(150)
+        lane1 = page.evaluate("() => __inner.LANE_X[1]")
+        lane2 = page.evaluate("() => __inner.LANE_X[2]")
+        lane0 = page.evaluate("() => __inner.LANE_X[0]")
+
+        arm()
+        tap_ground(lane1, 4.5)                      # a destination, nobody chosen
+        check('no men at all is an invalid order', popped(), 'Invalid use of tactic')
+        check('  and the order is thrown away',
+              page.evaluate("() => __inner.tacticArmed"), False)
+
+        arm()
+        m0 = live_men(page)[0]
+        tap_ground(m0['x'], m0['z'])
+        tap_ground(lane2, 4.5)                      # two lanes over
+        check('two lanes over is invalid', popped(), 'Invalid use of tactic')
+        check('  and that order goes too',
+              page.evaluate("() => __inner.tacticArmed"), False)
+
+        arm()
+        m0 = live_men(page)[0]
+        tap_ground(m0['x'], m0['z'])
+        tap_ground(lane0, 9.0)                      # nowhere, same lane
+        check('the lane they are already in is invalid', popped(), 'Invalid use of tactic')
+
+        # men from two lanes: put one of ours in the next lane and tap him
+        page.evaluate("() => { const G = __inner.G; G.you.gems = 40;"
+                      " const k = __inner.launchKnight('you', 1, false, false, false, false);"
+                      " k.state = 'wait'; k.order = null; }")
+        page.wait_for_timeout(150)
+        arm()
+        here = live_men(page)
+        a = [m for m in here if m['lane'] == 0][0]
+        b2 = [m for m in here if m['lane'] == 1][0]
+        tap_ground(a['x'], a['z'])
+        tap_ground(b2['x'], b2['z'])
+        check('men from two lanes is invalid', popped(), 'Invalid use of tactic')
+        check('  and nobody is left lit',
+              page.evaluate("() => __inner.tacticChosen.length"), 0)
+
+        # ---- three men at most ----
+        page.evaluate("() => { const G = __inner.G; G.knights.length = 0;"
+                      " G.you.gems = 40;"
+                      " for (let i = 0; i < 4; i++) {"
+                      "   const k = __inner.launchKnight('you', 0, false, false, false, false);"
+                      "   k.state = 'wait'; k.order = null;"
+                      "   k.x = __inner.LANE_X[0] + (i - 1.5) * 0.62; k.z = 4.2 + i * 1.5; } }")
+        page.wait_for_timeout(200)
+        arm()
+        for m in live_men(page)[:4]:
+            tap_ground(m['x'], m['z'])
+        check('a fourth man is refused',
+              page.evaluate("() => __inner.tacticChosen.length"), 3)
+        check('  but the order survives it',
+              page.evaluate("() => __inner.tacticArmed"), True)
+        check('  with no popup, since nothing was wrong', popped(), '')
+
+        # ---- the card is its own reset ----
+        check('the card again clears the men', page.evaluate(
+            "() => { const n = __inner.tacticChosen.length; return n; }") > 0, True)
+        page.mouse.move(cx, cy); page.mouse.down(); page.mouse.up()
+        page.wait_for_timeout(140)
+        check('tapping it mid-order starts over',
+              page.evaluate("() => __inner.tacticArmed || __inner.tacticChosen.length"), 0)
 
         # ---- the tank (item 13) ----
         check('a tank answers an order to your own ground', page.evaluate(
