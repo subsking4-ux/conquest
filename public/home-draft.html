@@ -54,6 +54,10 @@ body{
 .halo{fill:#e8d5ab;opacity:.85}
 .disc{fill:#eeddb4;stroke:#2e2213;stroke-width:1.4}
 .ring{fill:none;stroke:#2e2213;stroke-width:.9;opacity:.55}
+/* the hub carries a second rim and a heavier disc: hierarchy, not decoration */
+.ring2{fill:none;stroke:#2e2213;stroke-width:.7;opacity:.4}
+.primary .disc{stroke-width:1.9}
+.primary .halo{opacity:.95}
 .art{transition:transform .12s steps(3);transform-box:fill-box;transform-origin:center}
 .mark:hover .art,.mark:focus-visible .art{transform:translateY(-2px) scale(1.07)}
 .mark:hover .disc,.mark:focus-visible .disc{fill:#f6e8c4}
@@ -91,6 +95,11 @@ body{
 .ctx h1{font-size:clamp(22px,4.6vmin,46px);letter-spacing:.05em;line-height:1}
 .ctx span{font-size:clamp(9px,1.5vmin,14px);color:var(--ink-soft);line-height:1.2}
 
+/* strong motion is for state change; nobody needs a menu that breathes */
+@media (prefers-reduced-motion: reduce){
+  .art,.tagp,.disc{transition:none !important}
+  .mark:hover .art,.mark:focus-visible .art{transform:none}
+}
 .foot{
   position:absolute;left:0;right:0;z-index:4;text-align:center;
   bottom:calc(18px + env(safe-area-inset-bottom));
@@ -817,11 +826,12 @@ body{
     <path d="M205.6 244.7 L172.4 283.3" fill="none" stroke="#6b5438" stroke-width="1.3" stroke-dasharray="4 5" opacity=".6"/>
     <path d="M234.6 244.4 L271.4 285.6" fill="none" stroke="#6b5438" stroke-width="1.3" stroke-dasharray="4 5" opacity=".6"/>
     </g>
-  <g class="mark" tabindex="0" role="button" aria-label="Battle Hub" data-go="hub">
-    <circle class="halo" cx="220" cy="228" r="26"/>
-    <circle class="disc" cx="220" cy="228" r="18.5"/>
-    <circle class="ring" cx="220" cy="228" r="21.5"/>
-    <g transform="translate(207.04,214.57) scale(0.9259)"><g class="art">
+  <g class="mark primary" tabindex="0" role="button" aria-label="Battle Hub" data-go="hub">
+    <circle class="halo" cx="220" cy="228" r="34.8"/>
+    <circle class="disc" cx="220" cy="228" r="24.8"/>
+    <circle class="ring" cx="220" cy="228" r="28.8"/>
+    <circle class="ring2" cx="220" cy="228" r="32.8"/>
+    <g transform="translate(202.63,210.01) scale(1.2407)"><g class="art">
       <rect x="3" y="1" width="2" height="1" fill="#2e2213"/>
       <rect x="23" y="1" width="2" height="1" fill="#2e2213"/>
       <rect x="2" y="2" width="1" height="1" fill="#2e2213"/>
@@ -981,13 +991,13 @@ body{
       <rect x="3" y="27" width="5" height="1" fill="#2e2213"/>
       <rect x="20" y="27" width="5" height="1" fill="#2e2213"/>
     </g></g>
-    <g class="tagp" transform="translate(220,262)">
-      <rect x="-26.5" y="-10" width="53.0" height="16" class="tagbox"/>
-      <text class="tagtx" y="2.5">Battle Hub</text>
+    <g class="tagp" transform="translate(220,273.6)">
+      <rect x="-29.7" y="-11.2" width="59.4" height="17.9" class="tagbox"/>
+      <text class="tagtx" y="2.8" style="font-size:10.6px">Battle Hub</text>
     </g>
   </g>
   <g class="mark" tabindex="0" role="button" aria-label="Standings" data-go="standings">
-    <circle class="halo" cx="286" cy="144" r="26"/>
+    <circle class="halo" cx="286" cy="144" r="26.0"/>
     <circle class="disc" cx="286" cy="144" r="18.5"/>
     <circle class="ring" cx="286" cy="144" r="21.5"/>
     <g transform="translate(271.71,129.71) scale(1.7857)"><g class="art">
@@ -1034,13 +1044,13 @@ body{
       <rect x="13" y="13" width="1" height="1" fill="#2e2213"/>
       <rect x="3" y="14" width="10" height="1" fill="#2e2213"/>
     </g></g>
-    <g class="tagp" transform="translate(286,178)">
-      <rect x="-24.2" y="-10" width="48.4" height="16" class="tagbox"/>
-      <text class="tagtx" y="2.5">Standings</text>
+    <g class="tagp" transform="translate(286,178.0)">
+      <rect x="-24.2" y="-10.0" width="48.4" height="16.0" class="tagbox"/>
+      <text class="tagtx" y="2.5" style="font-size:9.4px">Standings</text>
     </g>
   </g>
   <g class="mark" tabindex="0" role="button" aria-label="Decks" data-go="decks">
-    <circle class="halo" cx="154" cy="170" r="26"/>
+    <circle class="halo" cx="154" cy="170" r="26.0"/>
     <circle class="disc" cx="154" cy="170" r="18.5"/>
     <circle class="ring" cx="154" cy="170" r="21.5"/>
     <g transform="translate(139.71,155.71) scale(1.7857)"><g class="art">
@@ -1113,13 +1123,13 @@ body{
       <rect x="14" y="12" width="1" height="1" fill="#2e2213"/>
       <rect x="2" y="13" width="12" height="1" fill="#2e2213"/>
     </g></g>
-    <g class="tagp" transform="translate(154,204)">
-      <rect x="-15.0" y="-10" width="30.0" height="16" class="tagbox"/>
-      <text class="tagtx" y="2.5">Decks</text>
+    <g class="tagp" transform="translate(154,204.0)">
+      <rect x="-15.0" y="-10.0" width="30.0" height="16.0" class="tagbox"/>
+      <text class="tagtx" y="2.5" style="font-size:9.4px">Decks</text>
     </g>
   </g>
   <g class="mark" tabindex="0" role="button" aria-label="How to Play" data-go="guide">
-    <circle class="halo" cx="158" cy="300" r="26"/>
+    <circle class="halo" cx="158" cy="300" r="26.0"/>
     <circle class="disc" cx="158" cy="300" r="18.5"/>
     <circle class="ring" cx="158" cy="300" r="21.5"/>
     <g transform="translate(145.50,288.28) scale(1.5625)"><g class="art">
@@ -1172,13 +1182,13 @@ body{
       <rect x="11" y="13" width="1" height="1" fill="#2e2213"/>
       <rect x="1" y="14" width="10" height="1" fill="#2e2213"/>
     </g></g>
-    <g class="tagp" transform="translate(158,334)">
-      <rect x="-28.8" y="-10" width="57.6" height="16" class="tagbox"/>
-      <text class="tagtx" y="2.5">How to Play</text>
+    <g class="tagp" transform="translate(158,334.0)">
+      <rect x="-28.8" y="-10.0" width="57.6" height="16.0" class="tagbox"/>
+      <text class="tagtx" y="2.5" style="font-size:9.4px">How to Play</text>
     </g>
   </g>
   <g class="mark" tabindex="0" role="button" aria-label="Profile" data-go="account">
-    <circle class="halo" cx="286" cy="302" r="26"/>
+    <circle class="halo" cx="286" cy="302" r="26.0"/>
     <circle class="disc" cx="286" cy="302" r="18.5"/>
     <circle class="ring" cx="286" cy="302" r="21.5"/>
     <g transform="translate(271.71,287.71) scale(1.7857)"><g class="art">
@@ -1233,9 +1243,9 @@ body{
       <rect x="12" y="13" width="1" height="1" fill="#2e2213"/>
       <rect x="4" y="14" width="8" height="1" fill="#2e2213"/>
     </g></g>
-    <g class="tagp" transform="translate(286,336)">
-      <rect x="-19.6" y="-10" width="39.2" height="16" class="tagbox"/>
-      <text class="tagtx" y="2.5">Profile</text>
+    <g class="tagp" transform="translate(286,336.0)">
+      <rect x="-19.6" y="-10.0" width="39.2" height="16.0" class="tagbox"/>
+      <text class="tagtx" y="2.5" style="font-size:9.4px">Profile</text>
     </g>
   </g>
   </svg>
