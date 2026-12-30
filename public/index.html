@@ -1350,8 +1350,9 @@
   .topbar .res .tick span{border-radius:0}
 
   /* the clock is the one thing you look up at, so it gets the display face */
+  /* 10px of #9a91b4 on the stone measured 4.48, a hair under */
   .topbar .clock{font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:.06em;
-    color:#9a91b4}
+    color:#a49bbf}
   .topbar #timer{font-family:'Press Start 2P',monospace;font-size:12px;color:var(--cream);
     letter-spacing:0}
 
@@ -1457,6 +1458,178 @@
     .topbar .res b{font-size:11px}
     .tray .card .nm,.tray .card .name{font-size:8px}
     .tray .refresh{font-size:9px;letter-spacing:.03em}
+  }
+
+  /* ══ the decks: a bookcase, and a book that opens ═════════════════
+     Each deck is a bound volume standing on the shelf; its spine carries
+     the name. Press a spine and the book opens into the builder for it.
+     Colours are the same --sp- set as the rest of the game, and every
+     piece of text here is measured against the leather or paper it sits
+     on, not against the dark panel this used to be.                    */
+  #deckwrap{background:rgba(6,5,12,.88)}
+  #deckwrap .deck-in{
+    background:linear-gradient(180deg,#171122 0%,#241a28 100%);
+    border:0;border-radius:0;padding:16px 16px 18px;
+    width:min(580px,94vw);
+    box-shadow:inset 0 0 0 2px var(--sp-oak-dk),0 10px 0 rgba(0,0,0,.45)}
+  #deckwrap .deck-in h3{
+    font-family:'Press Start 2P',monospace;font-size:13px;letter-spacing:0;
+    color:var(--sp-flame);margin:0 0 8px;text-align:center}
+  #deckwrap #deck-say{
+    color:#cfc2ad;font-size:12px;line-height:1.55;text-align:center;margin:0 0 14px}
+  #deckwrap #deck-note{color:#cfc2ad;text-align:center}
+  #deckwrap #deck-note.bad{color:#ff8c7a}
+
+  /* ---- the case ---- */
+  #deckwrap .bc{
+    position:relative;padding:14px 13px 0;
+    background:linear-gradient(180deg,#241710 0%,#311f14 100%);
+    box-shadow:
+      inset 0 0 0 3px var(--sp-oak-dk),
+      inset 0 0 0 10px var(--sp-oak),
+      inset 0 0 0 13px var(--sp-oak-dk),
+      inset 0 14px 22px rgba(0,0,0,.55)}
+  #deckwrap .bc-books{
+    display:flex;align-items:flex-end;justify-content:center;gap:6px;
+    min-height:206px;padding:0 3px}
+  #deckwrap .bc-board{
+    height:15px;margin:0 -13px;
+    background:linear-gradient(180deg,
+      var(--sp-oak-lt) 0 3px,var(--sp-oak) 3px 10px,var(--sp-oak-dk) 10px 15px)}
+
+  /* ---- a volume ---- */
+  #deckwrap .bk{
+    position:relative;width:64px;height:196px;padding:22px 5px;
+    display:flex;align-items:center;justify-content:center;gap:2px;
+    font:inherit;cursor:pointer;border:0;border-radius:0;text-align:left;
+    box-shadow:inset 0 0 0 2px rgba(0,0,0,.45),inset 3px 0 0 rgba(255,255,255,.09),
+               inset -3px 0 0 rgba(0,0,0,.30)}
+  #deckwrap .bk:hover,#deckwrap .bk:focus-visible{transform:translateY(-11px);outline:none}
+  #deckwrap .bk:focus-visible{box-shadow:inset 0 0 0 3px var(--sp-flame)}
+  /* the raised bands of the binding, above and below the lettering */
+  #deckwrap .bk::before,#deckwrap .bk::after{
+    content:'';position:absolute;left:0;right:0;height:4px;
+    background:rgba(0,0,0,.42);box-shadow:0 2px 0 rgba(255,255,255,.10)}
+  #deckwrap .bk::before{top:11px} #deckwrap .bk::after{bottom:11px}
+  #deckwrap .bk .ttl,#deckwrap .bk .sub{
+    writing-mode:vertical-rl;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;max-height:100%;position:relative;z-index:1}
+  #deckwrap .bk .ttl{font-weight:400;font-size:13px;letter-spacing:.02em}
+  #deckwrap .bk .sub{
+    font-style:normal;font-family:'Silkscreen',monospace;font-size:8px}
+
+  /* leathers. Lettering is parchment on the dark hides and gilt on the oak;
+     both were measured on the middle of the hide, where the title sits. */
+  #deckwrap .bk-std{background:linear-gradient(90deg,#3f2819 0%,#54371f 40%,#664528 100%)}
+  #deckwrap .bk-1{background:linear-gradient(90deg,#5e1212 0%,#7d1818 40%,#96211f 100%)}
+  #deckwrap .bk-2{background:linear-gradient(90deg,#1e3519 0%,#2a4425 40%,#355330 100%)}
+  #deckwrap .bk-3{background:linear-gradient(90deg,#241e38 0%,#332c45 40%,#403851 100%)}
+  #deckwrap .bk-std .ttl{color:var(--sp-flame-lt)}
+  #deckwrap .bk-std .sub{color:#e8c489}
+  #deckwrap .bk-1 .ttl,#deckwrap .bk-2 .ttl,#deckwrap .bk-3 .ttl{color:var(--sp-parch-lt)}
+  #deckwrap .bk-1 .sub,#deckwrap .bk-2 .sub,#deckwrap .bk-3 .sub{color:#e4d8bd}
+  /* an empty slot is a gap on the shelf, not a book */
+  #deckwrap .bk-empty{
+    width:54px;height:162px;
+    background:repeating-linear-gradient(180deg,#1d1828 0 5px,#221c2e 5px 10px);
+    box-shadow:inset 0 0 0 2px rgba(196,171,126,.40)}
+  #deckwrap .bk-empty::before,#deckwrap .bk-empty::after{display:none}
+  #deckwrap .bk-empty .ttl{color:#e0cfa8;font-size:12px}
+  #deckwrap .bk-empty .sub{color:#c9b68e}
+
+  /* the ribbon marks whichever deck the hub will take into a match */
+  #deckwrap .rib{
+    position:absolute;top:-7px;right:10px;width:9px;height:32px;z-index:2;
+    background:var(--sp-crimson-lt);box-shadow:inset -2px 0 0 rgba(0,0,0,.35)}
+  #deckwrap .rib::after{
+    content:'';position:absolute;bottom:-5px;left:0;width:0;height:0;
+    border-left:4.5px solid transparent;border-right:4.5px solid transparent;
+    border-top:5px solid var(--sp-crimson-lt)}
+
+  /* ---- the open book ---- */
+  #deckwrap #deck-edit{
+    padding:13px;background:linear-gradient(180deg,#311f14 0%,#241710 100%);
+    box-shadow:inset 0 0 0 3px var(--sp-oak-dk),inset 0 0 0 10px var(--sp-oak),
+               inset 0 0 0 13px var(--sp-oak-dk)}
+  #deckwrap .bk-open{
+    padding:15px 15px 17px;
+    background:
+      linear-gradient(90deg,transparent 46.5%,rgba(92,61,40,.26) 50%,transparent 53.5%),
+      repeating-linear-gradient(0deg,rgba(92,61,40,.05) 0 3px,transparent 3px 6px),
+      linear-gradient(180deg,var(--sp-parch-lt) 0%,var(--sp-parch) 100%);
+    box-shadow:inset 0 0 0 2px var(--sp-oak-dk)}
+  #deckwrap #deck-name{
+    display:block;width:100%;background:transparent;border:0;border-radius:0;
+    border-bottom:2px solid rgba(92,61,40,.45);color:var(--sp-ink);
+    font-family:'EB Garamond',Georgia,serif;font-size:19px;text-align:center;
+    padding:2px 0 5px;margin:0 0 13px}
+  #deckwrap #deck-name:focus{outline:none;border-bottom-color:var(--sp-crimson)}
+  #deckwrap #deck-name::placeholder{color:#7a6549}
+  #deckwrap .deck-rows{columns:2;column-gap:30px;display:block}
+  #deckwrap .deck-row{
+    break-inside:avoid;display:flex;align-items:center;gap:6px;
+    padding:3px 0;font-family:'EB Garamond',Georgia,serif;font-size:15px}
+  #deckwrap .deck-row span{color:var(--sp-ink)}
+  #deckwrap .deck-row em{
+    color:#5b4733;font-family:'Silkscreen',monospace;font-size:8px;flex:0 0 38px}
+  #deckwrap .deck-row b{
+    font-family:'Silkscreen',monospace;font-size:11px;color:var(--sp-ink);width:22px}
+  #deckwrap .deck-row button{
+    font-family:'Silkscreen',monospace;font-size:11px;width:22px;height:21px;
+    border:0;border-radius:0;color:var(--sp-ink);background:rgba(255,255,255,.42);
+    box-shadow:inset 0 0 0 2px rgba(92,61,40,.45);cursor:pointer}
+  #deckwrap .deck-row button:hover{background:#fff}
+  #deckwrap .deck-sum{
+    margin:14px 0 0;text-align:center;color:#3f2f1e;
+    font-family:'Silkscreen',monospace;font-size:10px}
+  #deckwrap .deck-sum.full{color:#1f5a2c} #deckwrap .deck-sum.over{color:#8c1c1c}
+  #deckwrap .deck-land{
+    margin:7px 0 0;text-align:center;opacity:1;color:#5b4733;
+    font-family:'Silkscreen',monospace;font-size:9px}
+  #deckwrap .deck-land.over{color:#8c1c1c}
+  #deckwrap .deck-why{
+    margin:8px 0 0;text-align:center;color:#8c1c1c;
+    font-family:'EB Garamond',Georgia,serif;font-size:15px;font-style:italic}
+  #deckwrap #deck-edit .lob-btns{margin-top:14px}
+  /* reading the standard: it is a reference, so there is nothing to change */
+  #deckwrap #deck-edit.reading .deck-row button,
+  #deckwrap #deck-edit.reading #deck-save,
+  #deckwrap #deck-edit.reading #deck-reset{display:none}
+  #deckwrap #deck-edit.reading #deck-name{border-bottom-color:transparent}
+
+  /* The dark theme's pills all but vanished on paper, and the one below the
+     case was a grey lozenge on a dark alcove. Ink on the page, oak below. */
+  #deckwrap .bk-open .restart{
+    font-family:'Silkscreen',monospace;font-size:10px;border-radius:0;border:0;
+    color:#3a2b1c;background:rgba(255,255,255,.44);opacity:1;padding:7px 11px;
+    box-shadow:inset 0 0 0 2px rgba(92,61,40,.55)}
+  #deckwrap .bk-open .restart:hover{background:#fff}
+  #deckwrap #deck-foot .restart{
+    font-family:'Silkscreen',monospace;font-size:10px;border-radius:0;border:0;
+    color:var(--sp-parch-lt);opacity:1;padding:8px 15px;
+    background:linear-gradient(180deg,var(--sp-oak-lt) 0%,var(--sp-oak) 100%);
+    box-shadow:inset 0 0 0 2px var(--sp-oak-dk),inset 0 2px 0 rgba(255,255,255,.18)}
+  #deckwrap #deck-foot .restart:hover{
+    background:linear-gradient(180deg,#8a5e3e 0%,var(--sp-oak-lt) 100%)}
+
+  /* a wide screen gets taller volumes, so the case is not mostly air */
+  @media (min-width:600px){
+    #deckwrap .bk{width:76px;height:228px}
+    #deckwrap .bk .ttl{font-size:14px}
+    #deckwrap .bk-empty{width:64px;height:190px}
+    #deckwrap .bc-books{min-height:238px;gap:8px}
+  }
+
+  @media (max-width:560px){
+    #deckwrap .deck-in{padding:13px 11px 15px}
+    #deckwrap .bk{width:58px;height:180px}
+    #deckwrap .bk .ttl{font-size:12px}
+    #deckwrap .bk-empty{width:48px;height:150px}
+    #deckwrap .bc-books{gap:5px;min-height:190px}
+    #deckwrap .deck-rows{columns:1}
+    #deckwrap .bk-open{background:
+      repeating-linear-gradient(0deg,rgba(92,61,40,.05) 0 3px,transparent 3px 6px),
+      linear-gradient(180deg,var(--sp-parch-lt) 0%,var(--sp-parch) 100%)}
   }
 
 </style>
@@ -1729,16 +1902,18 @@
           Nothing is barred — but an army eats, and spells want miners.</p>
         <div class="deck-shelf" id="deck-shelf"></div>
         <div class="deck-edit" id="deck-edit" hidden>
-          <input id="deck-name" maxlength="28" autocomplete="off" spellcheck="false"
-                 placeholder="name this deck">
-          <div class="deck-rows" id="deck-rows"></div>
-          <p class="deck-sum" id="deck-sum"></p>
-          <p class="deck-land" id="deck-land"></p>
-          <p class="deck-why" id="deck-why"></p>
-          <div class="lob-btns">
-            <button class="restart" id="deck-save">Save</button>
-            <button class="restart" id="deck-reset">Start from the standard</button>
-            <button class="restart" id="deck-cancel">Back</button>
+          <div class="bk-open">
+            <input id="deck-name" maxlength="28" autocomplete="off" spellcheck="false"
+                   placeholder="name this deck">
+            <div class="deck-rows" id="deck-rows"></div>
+            <p class="deck-sum" id="deck-sum"></p>
+            <p class="deck-land" id="deck-land"></p>
+            <p class="deck-why" id="deck-why"></p>
+            <div class="lob-btns">
+              <button class="restart" id="deck-save">Save</button>
+              <button class="restart" id="deck-reset">Start from the standard</button>
+              <button class="restart" id="deck-cancel">Back</button>
+            </div>
           </div>
         </div>
         <div class="lob-btns" id="deck-foot"><button class="restart" id="deck-close">Done</button></div>
@@ -7290,48 +7465,77 @@ async function enterMatch(asHost) {
 }
 // ---- the deck builder ----
 let editing = -1, draft = null;
+// The standard muster is a reference, not a deck of yours: its book opens
+// to be read, with nothing to change and nothing to save.
+let reading = false;
 
 function renderDeckList() {
   const shelf = el('deck-shelf');
   if (!shelf) return;
   shelf.textContent = '';
-  const row = (label, note, on, onPick, extra) => {
+  const bc = document.createElement('div'); bc.className = 'bc';
+  const books = document.createElement('div'); books.className = 'bc-books';
+  const board = document.createElement('div'); board.className = 'bc-board';
+  // A spine carries the name and little else, the way a spine does. The
+  // whole composition is too long to letter down one, so it rides as the
+  // tooltip and lives in full inside the book.
+  const book = (label, sub, cls, picked, full, open) => {
     const b = document.createElement('button');
-    b.className = 'deck-slot' + (on ? ' on' : '');
-    const n = document.createElement('b'); n.textContent = label;
-    const i = document.createElement('i'); i.textContent = note;
-    b.append(n, i);
-    if (extra) {
-      const e = document.createElement('span'); e.className = 'mini'; e.textContent = extra.label;
-      e.addEventListener('click', ev => { ev.stopPropagation(); extra.go(); });
-      b.append(e);
-    }
-    b.addEventListener('click', onPick);
-    shelf.append(b);
+    b.className = 'bk ' + cls + (picked ? ' picked' : '');
+    b.title = full;
+    const t = document.createElement('b'); t.className = 'ttl'; t.textContent = label;
+    const i = document.createElement('i'); i.className = 'sub'; i.textContent = sub;
+    b.append(t, i);
+    // the ribbon marks whichever deck the hub will carry into a match
+    if (picked) { const r = document.createElement('span'); r.className = 'rib'; b.append(r); }
+    b.addEventListener('click', open);
+    books.append(b);
   };
-  row('the standard muster', deckWords(STANDARD), deckPick === -1,
-      () => { deckPick = -1; renderDeckList(); });
+  book('the standard muster', 'reference', 'bk-std', deckPick === -1,
+       deckWords(STANDARD), readStandard);
   for (let i = 0; i < DECK_SLOTS; i++) {
     const d = myDecks[i];
-    if (d) row(d.name, deckWords(d.cards), deckPick === i,
-               () => { deckPick = i; renderDeckList(); },
-               { label: 'edit', go: () => editDeck(i) });
-    else   row('empty', 'build one', false, () => editDeck(i), null);
+    if (d) {
+      const n = deckTotal(d.cards);
+      book(d.name, n === DECK_SIZE ? String(DECK_SIZE) + ' cards'
+                                   : n + ' of ' + DECK_SIZE,
+           'bk-' + (i + 1), deckPick === i, deckWords(d.cards), () => editDeck(i));
+    } else {
+      book('empty', 'build one', 'bk-empty', false, 'nothing here yet',
+           () => editDeck(i));
+    }
   }
+  bc.append(books, board);
+  shelf.append(bc);
+}
+
+function readStandard() {
+  reading = true; editing = -1;
+  draft = Object.assign({}, STANDARD);
+  const ed = el('deck-edit'), nm = el('deck-name');
+  ed.classList.add('reading');
+  nm.value = 'the standard muster'; nm.readOnly = true;
+  ed.hidden = false;
+  el('deck-shelf').hidden = true;
+  el('deck-foot').hidden = true;
+  renderDraft();
 }
 
 function editDeck(slot) {
   editing = slot;
-  const d = myDecks[slot];
+  reading = false;
+  const d = myDecks[slot], nm = el('deck-name');
   draft = Object.assign({}, d ? d.cards : STANDARD);
-  el('deck-name').value = d ? d.name : '';
+  el('deck-edit').classList.remove('reading');
+  nm.value = d ? d.name : ''; nm.readOnly = false;
   el('deck-edit').hidden = false;
   el('deck-shelf').hidden = true;
   el('deck-foot').hidden = true;
   renderDraft();
 }
 function closeEdit() {
-  editing = -1; draft = null;
+  editing = -1; draft = null; reading = false;
+  el('deck-edit').classList.remove('reading');
   el('deck-edit').hidden = true;
   el('deck-shelf').hidden = false;
   el('deck-foot').hidden = false;
