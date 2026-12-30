@@ -771,6 +771,40 @@
     .keeperwork{grid-template-columns:1.15fr 1fr;gap:14px;align-items:start}
     .keeperwork .ledger{max-height:50vh;overflow-y:auto;overscroll-behavior:contain;
       padding-right:5px}
+
+    /* ---- the match, on a laptop ---------------------------------------
+       It was built to a fixed 1000px and a 16/9 stage, which adds up to
+       807px of height. A 13-inch laptop is 800 tall before the browser
+       takes its own chrome off the top, so the tray hung off the bottom
+       of the screen and the page scrolled during a match -- on the one
+       screen where scrolling costs you the game.
+
+       Height drives it now, the same way it already did on a phone: the
+       wrap takes the window, the stage takes what the bar and the rack
+       leave, and the width follows. The renderer already resizes to its
+       canvas, which is why the phone rule could drop the aspect ratio,
+       and this one can too. The board comes out larger on every laptop
+       rather than smaller.
+       ------------------------------------------------------------- */
+    .wrap{width:min(1280px,100%);
+      height:calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+    .screen{flex:1 1 auto;display:flex;flex-direction:column;min-height:260px}
+    .stage{flex:1 1 auto;aspect-ratio:auto;min-height:0}
+
+    /* the rooms were 560 of 1440, a card adrift in the dark */
+    #view-hub .view-in,#view-account .view-in,#view-standings .view-in{
+      width:min(620px,100%)}
+    #view-home .sp-gate{width:min(560px,100%)}
+    #view-home .sp-banner{width:min(400px,80%)}
+    #view-hub .midtitle,#view-account .midtitle,#view-standings .midtitle{
+      font-size:19px}
+    #view-hub .blurb,#view-account .blurb,#view-standings .blurb{font-size:17px}
+
+    /* A wider rack holds the same five cards, so left-aligned they sat in
+       one corner of it with a yard of bare oak beside them. Centred, the
+       rack reads as a rack. Nothing changes size, so nothing moves out
+       from under a cursor that was already over it. */
+    .hand{justify-content:center}
   }
   /* ===== the home screen: a gatehouse at night =========================
      Not one image in it. Stars, moon, ridges, keep, wall and torches are
@@ -953,7 +987,7 @@
     min-height:46px;padding:12px 8px}
 
   #view-home .sp-foot{margin:16px 0 0;font-family:'Silkscreen',monospace;font-size:10px;
-    letter-spacing:.06em;color:#6d5a40;min-height:12px}
+    letter-spacing:.06em;color:#473524;min-height:12px}
 
   /* One orchestrated arrival, in the order the eye would build the scene.
      A single sequence on the way in does more than a dozen hover tricks
@@ -961,22 +995,40 @@
   @keyframes sp-rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
   @keyframes sp-fade{from{opacity:0}to{opacity:1}}
   @keyframes sp-drop{from{opacity:0;transform:translateY(-22px)}to{opacity:1;transform:none}}
-  #view-home .sp-stars,#view-home .sp-moon{animation:sp-fade .9s ease-out both}
-  #view-home .sp-far{animation:sp-fade 1s ease-out .15s both}
-  #view-home .sp-near{animation:sp-fade 1s ease-out .25s both}
-  #view-home .sp-keep{animation:sp-rise .8s ease-out .3s both}
-  #view-home .sp-wall{animation:sp-rise .7s ease-out .1s both}
-  #view-home .sp-torch,#view-home .sp-glows{animation:sp-fade .6s ease-out .6s both}
-  #view-home .sp-banner{animation:sp-drop .6s ease-out .5s both,
-    sp-sway 6s ease-in-out .9s infinite}
-  #view-home .sp-board{animation:sp-rise .6s ease-out .68s both}
-  #view-home .sp-menu > *{animation:sp-rise .42s ease-out both}
-  #view-home .sp-menu > *:nth-child(1){animation-delay:.86s}
-  #view-home .sp-menu > *:nth-child(2){animation-delay:.94s}
-  #view-home .sp-menu > *:nth-child(3){animation-delay:1.02s}
-  #view-home .sp-menu > *:nth-child(4){animation-delay:1.10s}
-  #view-home .sp-menu > *:nth-child(5){animation-delay:1.18s}
-  #view-home .sp-foot{animation:sp-fade .6s ease-out 1.3s both}
+
+  /* The arrival plays once, which is what :not(.seen) is for. go() marks
+     the view the second time it is shown. Before that it replayed in full
+     every time you came back from a submenu, so backing out of the hub
+     meant one and a third seconds in front of an empty board waiting for
+     your own menu to turn up -- charming once, infuriating by the fourth.
+
+     The two that must outlive the arrival are listed alongside it rather
+     than in a rule of their own, because animation is one property and a
+     second declaration replaces it rather than adding to it. That is how
+     the torch light came to sit still: the arrival's fade overwrote the
+     breathing it already had, and nobody noticed because it is a slow
+     change in a dim glow. */
+  #view-home:not(.seen) .sp-stars,#view-home:not(.seen) .sp-moon{
+    animation:sp-fade .9s ease-out both}
+  #view-home:not(.seen) .sp-far{animation:sp-fade 1s ease-out .15s both}
+  #view-home:not(.seen) .sp-near{animation:sp-fade 1s ease-out .25s both}
+  #view-home:not(.seen) .sp-keep{animation:sp-rise .8s ease-out .3s both}
+  #view-home:not(.seen) .sp-wall{animation:sp-rise .7s ease-out .1s both}
+  #view-home:not(.seen) .sp-torch{animation:sp-fade .6s ease-out .6s both}
+  #view-home:not(.seen) .sp-glows{
+    animation:sp-fade .6s ease-out .6s both, sp-breathe 2.6s steps(3) 1.2s infinite}
+  #view-home:not(.seen) .sp-glows.sp-b{
+    animation:sp-fade .6s ease-out .6s both, sp-breathe 3.1s steps(3) .9s infinite}
+  #view-home:not(.seen) .sp-banner{
+    animation:sp-drop .6s ease-out .5s both, sp-sway 6s ease-in-out .9s infinite}
+  #view-home:not(.seen) .sp-board{animation:sp-rise .6s ease-out .68s both}
+  #view-home:not(.seen) .sp-menu > *{animation:sp-rise .42s ease-out both}
+  #view-home:not(.seen) .sp-menu > *:nth-child(1){animation-delay:.86s}
+  #view-home:not(.seen) .sp-menu > *:nth-child(2){animation-delay:.94s}
+  #view-home:not(.seen) .sp-menu > *:nth-child(3){animation-delay:1.02s}
+  #view-home:not(.seen) .sp-menu > *:nth-child(4){animation-delay:1.10s}
+  #view-home:not(.seen) .sp-menu > *:nth-child(5){animation-delay:1.18s}
+  #view-home:not(.seen) .sp-foot{animation:sp-fade .6s ease-out 1.3s both}
 
   @media (max-width:420px){
     #view-home .sp-board{padding:46px 15px 20px}
@@ -1062,7 +1114,7 @@
     font-family:'EB Garamond',Georgia,serif;font-size:clamp(14px,3.6vw,16px);line-height:1.6;
     color:#5e4a33;font-style:italic;letter-spacing:0;margin:0 0 20px;
   }
-  #view-account .blurb.small{font-size:13px;font-style:normal;color:#6d5a40}
+  #view-account .blurb.small{font-size:13px;font-style:normal;color:#473524}
 
   /* ---- oak for anything you press ----------------------------------- */
   #view-hub .big,#view-account .big,#view-standings .big,#view-guide .big{
@@ -1090,7 +1142,9 @@
   #view-hub .restart,#view-account .restart,
   #view-standings .restart,#view-guide .restart{
     font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:.08em;border-radius:0;
-    color:#6d5a40;background:rgba(92,61,40,.1);border:2px solid rgba(92,61,40,.45)}
+    /* was #6d5a40, which measured 2.65 to 3.06 on parchment depending on
+       the room. Small text wants 4.5 and this is 10px. */
+    color:#473524;background:rgba(92,61,40,.12);border:2px solid rgba(92,61,40,.55)}
   #view-hub .restart:hover,#view-account .restart:hover,
   #view-standings .restart:hover,#view-guide .restart:hover{
     color:var(--sp-oak-dk);border-color:var(--sp-oak);background:rgba(92,61,40,.2)}
@@ -1197,6 +1251,155 @@
   #view-guide .bits section:first-child p:first-of-type::first-letter{
     float:left;font-family:'Press Start 2P',monospace;font-size:26px;line-height:1;
     color:var(--sp-crimson);margin:4px 8px 0 0}
+
+
+  /* ===== the match: the field seen from the battlements ================
+     The board is the world and the HUD is what you are standing behind,
+     so none of it is a panel floating over the game: the readouts are
+     struck into a stone course, the gauges are iron-banded, and the hand
+     sits in an oak rack along the bottom.
+
+     Held to .topbar, .stage and .tray, which exist only in the match, so
+     nothing here can reach the rooms.
+
+     The numerals change face. DM Mono over a pixel field was the oldest
+     complaint in this UI, and Silkscreen is the narrow pixel face, which
+     matters because a readout that grows pushes the next one along a
+     phone's top bar.
+     ================================================================== */
+
+  /* ---- the stone course along the top ----------------------------- */
+  .topbar{
+    position:relative;padding:8px 10px;
+    background:repeating-linear-gradient(90deg,transparent 0 62px,rgba(0,0,0,.35) 62px 65px),
+      linear-gradient(180deg,#45404f 0%,#322d3e 52%,#241f30 100%);
+    border-bottom:3px solid var(--sp-edge);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.09),0 4px 12px rgba(0,0,0,.5);
+  }
+
+  /* each purse is cut into the stone rather than laid on it: a dark slot,
+     a lip of light along its top edge, and the number sitting in it */
+  .topbar .res > span{
+    padding:4px 9px 8px;border-radius:0;background:#14111d;
+    border:2px solid #0b0912;
+    box-shadow:inset 0 2px 0 rgba(0,0,0,.6),inset 0 -1px 0 rgba(255,255,255,.07);
+    font-family:'Silkscreen',monospace;font-size:9px;letter-spacing:.04em;color:#8e85a8}
+  .topbar .res b{font-family:'Silkscreen',monospace;font-size:13px;font-weight:400}
+  .topbar .res i{font-family:'Silkscreen',monospace;font-size:8px;opacity:.72}
+  .topbar .res .g b{color:var(--gold)} .topbar .res .m b{color:var(--gem)}
+  .topbar .res .w b{color:var(--wheat)}
+  .topbar .res .tick{left:9px;right:9px;bottom:3px;border-radius:0;background:rgba(0,0,0,.6)}
+  .topbar .res .tick span{border-radius:0}
+
+  /* the clock is the one thing you look up at, so it gets the display face */
+  .topbar .clock{font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:.06em;
+    color:#9a91b4}
+  .topbar #timer{font-family:'Press Start 2P',monospace;font-size:12px;color:var(--cream);
+    letter-spacing:0}
+
+  /* ---- the buttons: iron studs set in the stone -------------------- */
+  .topbar .restart{
+    font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:.06em;border-radius:0;
+    color:#cfc6e4;border:2px solid var(--sp-edge);
+    background:linear-gradient(180deg,#534d66,#363045 55%,#262132);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.15),inset 0 -2px 0 rgba(0,0,0,.4),
+      0 3px 0 rgba(0,0,0,.5);
+    transition:filter .12s steps(2),transform .07s steps(1)}
+  .topbar .restart:hover{filter:brightness(1.22);color:#fff;border-color:var(--sp-edge)}
+  .topbar .restart:active{transform:translateY(3px);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.15)}
+  .topbar .restart.armed{
+    background:linear-gradient(180deg,#9e3a2a,#6b2118 55%,#4a1610);color:#ffd9c4}
+  .topbar .restart:focus-visible{outline:2px solid var(--sp-flame);outline-offset:3px}
+
+  .topbar .spy{font-family:'Silkscreen',monospace;font-size:9px;letter-spacing:.04em}
+  .topbar .spy b{font-family:'Silkscreen',monospace;font-weight:400}
+
+  /* ---- the castle gauges: iron bands, not progress bars ------------ */
+  /* A blurred shadow is no help over a bright field -- the label sits on
+     grass and stone, not on a panel. A hard offset shadow with no blur is
+     what makes pixel type legible on anything. */
+  /* These two read over whatever the field happens to be under them --
+     grass, a roof, the sky above a keep -- so no single colour could be
+     made safe, and a shadow only helped some of the time. Measured over
+     the board they came out at 2.55 and 4.31 against the 4.5 small text
+     wants. They get a plate of their own now, which holds wherever they
+     land: 11.6 and 10.9. The plate hugs the words rather than spanning
+     the bar, so it reads as a little iron tag rather than a panel. */
+  .stage .cbar .lab,.stage .cbar .num{
+    display:inline-block;padding:1px 6px;background:rgba(8,6,14,.74);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  .stage .cbar .lab{font-family:'Silkscreen',monospace;font-size:9px;letter-spacing:.07em;
+    opacity:1;color:var(--cream);text-shadow:0 1px 0 rgba(0,0,0,.8)}
+  .stage .cbar .num{color:var(--cream);text-shadow:0 1px 0 rgba(0,0,0,.8)}
+  .stage .cbar .num{font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:.04em}
+  .stage .cbar .track{
+    border-radius:0;background:#0d0b14;
+    border:2px solid var(--sp-edge);
+    box-shadow:inset 0 2px 0 rgba(0,0,0,.7),0 2px 0 rgba(0,0,0,.4)}
+  .stage .cbar .fill{border-radius:0;
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.26),inset 0 -2px 0 rgba(0,0,0,.3)}
+  /* the two little tubes that count a purse down */
+  /* An inset ring, not a border. A 2px border grew the tube while the fill
+     inside it did not, so the fill no longer reached the share of the tube
+     it was meant to and tests/hud caught it. Painting the rim costs the
+     box nothing. */
+  .stage .ticks .tube{border-radius:0;background:#0d0b14;
+    box-shadow:inset 0 0 0 2px var(--sp-edge)}
+  .stage .ticks .tfill{border-radius:0}
+
+  /* the enemy's pile, pinned up like a tally board */
+  .stage .back.mini{border-radius:0;border:2px solid var(--sp-edge);
+    box-shadow:inset 0 0 0 2px var(--sp-parch-dk),0 3px 0 rgba(0,0,0,.45)}
+  .stage .back.mini em,.stage .back.mini span{font-family:'Silkscreen',monospace;color:#4a3828}
+
+  /* ---- the rack the hand sits in ----------------------------------- */
+  .tray{
+    background:repeating-linear-gradient(90deg,rgba(0,0,0,.14) 0 3px,transparent 3px 26px),
+      linear-gradient(180deg,var(--sp-oak-lt) 0%,var(--sp-oak) 36%,var(--sp-oak-dk) 100%);
+    border-top:3px solid var(--sp-edge);
+    box-shadow:inset 0 3px 0 rgba(255,255,255,.14),0 -6px 18px rgba(0,0,0,.55)}
+  .tray .deckpile .back{
+    border-radius:0;border:3px solid var(--sp-edge);
+    box-shadow:inset 0 0 0 2px var(--sp-parch-dk),0 4px 0 rgba(0,0,0,.5)}
+  .tray .deckpile .back span{font-family:'Press Start 2P',monospace;font-size:15px}
+  /* 2.90 against parchment. Ink, not a wash. */
+  .tray .deckpile .back em{font-family:'Silkscreen',monospace;font-size:9px;font-style:normal;
+    letter-spacing:.06em;color:#4a3828}
+  .tray .refresh{
+    font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:.06em;border-radius:0;
+    color:var(--sp-parch-lt);border:2px solid var(--sp-edge);
+    background:linear-gradient(180deg,#6d4a30,#4a3020);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.2),0 3px 0 rgba(0,0,0,.45)}
+  .tray .refresh:hover{filter:brightness(1.2);border-color:var(--sp-edge)}
+  .tray .refresh:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.2)}
+
+  /* ---- the cards: slotted in, with a cut edge ---------------------- */
+  .tray .card{
+    border-radius:0;border:3px solid var(--sp-edge);
+    box-shadow:inset 0 0 0 2px var(--sp-parch-dk),0 4px 0 rgba(0,0,0,.5)}
+  .tray .card .art{border-radius:0;border:2px solid rgba(12,10,20,.6)}
+  .tray .card .nm,.tray .card .name{
+    font-family:'Silkscreen',monospace;font-size:9px;letter-spacing:.03em}
+  .tray .card .cost{
+    border-radius:0;border:2px solid var(--sp-edge);
+    font-family:'Silkscreen',monospace;font-size:9px;letter-spacing:0;padding:1px 4px}
+  .tray .card:focus-visible{outline:3px solid var(--sp-flame);outline-offset:3px}
+
+  /* ---- the count-in and the word that lands over the field --------- */
+  .stage .bigcount span{font-family:'Press Start 2P',monospace;font-size:54px;
+    letter-spacing:0;text-shadow:0 5px 0 rgba(0,0,0,.6)}
+  .stage .bigcount em{font-family:'Silkscreen',monospace;font-size:11px;letter-spacing:.1em}
+  .stage .toast,.stage .popup{border-radius:0;border-width:2px;
+    font-family:'Silkscreen',monospace;letter-spacing:.04em}
+
+  @media (max-width:430px){
+    .topbar{padding:6px 8px}
+    .topbar .res > span{padding:3px 6px 7px;font-size:8px}
+    .topbar .res b{font-size:11px}
+    .tray .card .nm,.tray .card .name{font-size:8px}
+    .tray .refresh{font-size:9px;letter-spacing:.03em}
+  }
 
 </style>
   <div class="tray">
@@ -7191,6 +7394,11 @@ function go(name) {
   el('view-account').hidden = name !== 'account';
   el('view-standings').hidden = name !== 'standings';
   el('view-admin').hidden = name !== 'admin';
+  // the gate arrives once: every visit after the first finds it already there
+  if (name === 'home') {
+    const h = el('view-home');
+    if (h.dataset.shown) h.classList.add('seen'); else h.dataset.shown = '1';
+  }
   if (name !== 'match') el('over').classList.remove('on');
   G.paused = name !== 'match';
   if (name === 'match') resize();       // the window may have moved meanwhile
