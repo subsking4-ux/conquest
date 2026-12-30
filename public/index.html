@@ -847,121 +847,125 @@
 
 <!-- ===================================================================
      CQ SKIN. One block, added last so it wins on cascade, and nothing
-     outside it was touched. Two ways back: delete from this comment to
-     the matching end marker, or revert the commit that added it. For a
-     look without either, run in the console:
+     outside it was touched. Three ways back: console
+     document.documentElement.classList.add('cq-off'), delete to the end
+     marker, or revert the commits that made it.
 
-         document.documentElement.classList.add('cq-off')
+     The first pass of this refused to change any measurement at all, and
+     it barely read as a change -- thickness and padding ARE the look in
+     chunky UI, and with those ruled out all that is left is tinting. So
+     this one does change size, and the rule is narrower and more honest:
+     a control may grow, never shrink, so nothing a finger could hit
+     before is smaller or gone, and tests/sizes and tests/touch check for
+     spill and for every tap target at a phone width.
 
-     and every rule below switches off, because they all hang off
-     html:not(.cq-off). Add it again to switch them on.
-
-     NOT ONE RULE HERE CHANGES GEOMETRY. No width, height, padding,
-     margin, border-width, font-size or display: only background,
-     border-colour, border-radius, box-shadow, outline and filter. The
-     bevels and the chips are painted with box-shadow spread, which
-     draws outside the border box without taking part in layout, in
-     place of the borders and padding that would say the same thing --
-     because those grew the top bar by six pixels on a phone and shifted
-     every readout along it. Checked by measuring every button, card and
-     panel with the skin on and off at two sizes: nothing moves, so
-     nothing can move out from under a finger.
-
-     What this does NOT do, from the brief it came from, and why:
-       - no webfont from Google. The game carries Citadel and DM Mono
-         inside the page on purpose and there is an offline test that
-         fails the moment anything is fetched from a CDN. A pixel face
-         would have to arrive as a .woff2 file in vendor/fonts first.
-       - no MutationObserver over the body. This page rewrites the HUD
-         every frame; a listener that re-walks every button on each
-         change would run thousands of times a minute for nothing.
-       - no viewport meta rewrite and no global box-sizing reset. The
-         page already sets both, and maximum-scale=1 takes pinch-zoom
-         away from anyone who needs it.
-       - nothing touches the board canvas. Pixelating that is a real
-         decision about how the 3D field looks, not a UI tidy-up.
+     Still NOT done, from the brief, each for a reason:
+       - no webfont from Google. The page carries Citadel and DM Mono
+         inside it and tests/offline fails on any CDN fetch. A pixel face
+         has to arrive as a .woff2 in vendor/fonts first -- send one and
+         the display rules below are one line each to switch over.
+       - no MutationObserver over document.body. The HUD is rewritten
+         every frame; re-walking every button on each change would run
+         thousands of times a minute to do nothing.
+       - no viewport rewrite, no global box-sizing reset. Both already
+         set, and maximum-scale=1 takes pinch-zoom from whoever needs it.
+       - nothing on the board canvas. Pixelating the 3D field is a look
+         decision, not a UI tidy-up.
      =================================================================== -->
 <style id="cq-skin">
   html:not(.cq-off){
-    /* Carved out of the palette the game already has rather than the
-       parchment one the brief carried: the board is a night field and a
-       daylight HUD over it would read as a different program. */
-    --cq-wood:#4a3a63; --cq-wood-dark:#2a2139;
-    --cq-edge:#15111f; --cq-lift:rgba(255,255,255,.14);
+    --cq-parch:#e8d8b7; --cq-parch-lt:#f3e8cf; --cq-parch-dk:#c9b285;
+    --cq-wood:#5c3d28; --cq-wood-dk:#3b2618;
+    --cq-edge:#120e18; --cq-lift:rgba(255,255,255,.22);
   }
 
-  /* --- panels: a cut edge instead of a soft one ------------------- */
-  html:not(.cq-off) .kpanel{
-    border-radius:4px; border-color:var(--cq-edge);
-    background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02));
-    box-shadow:inset 0 0 0 1px var(--line), inset 0 1px 0 var(--cq-lift),
-               0 3px 0 rgba(0,0,0,.4);
-  }
-
-  /* --- buttons: a face, and it sinks when pressed ----------------- */
-  /* The second edge is an inset ring, not a thicker border: a border
-     that grew to 2px moved every button beside it. */
+  /* --- buttons: a carved block, and it goes down when pressed ----- */
   html:not(.cq-off) .big,
   html:not(.cq-off) .restart{
-    border-radius:3px; border-color:var(--cq-edge);
-    background:linear-gradient(180deg,var(--cq-wood),var(--cq-wood-dark));
-    color:var(--cream);
-    box-shadow:inset 0 0 0 1px var(--cq-edge), inset 0 1px 0 var(--cq-lift),
-               inset 0 -2px 0 rgba(0,0,0,.35), 0 2px 0 rgba(0,0,0,.45);
+    border-radius:0; border:3px solid var(--cq-edge);
+    background:linear-gradient(180deg,var(--cq-wood),var(--cq-wood-dk));
+    color:var(--cq-parch-lt);
+    box-shadow:inset 0 2px 0 var(--cq-lift), inset 0 -3px 0 rgba(0,0,0,.45),
+               0 4px 0 rgba(0,0,0,.55);
   }
   html:not(.cq-off) .big:hover,
   html:not(.cq-off) .restart:hover{
-    filter:brightness(1.16); border-color:var(--cq-edge); color:var(--cream);
-    background:linear-gradient(180deg,var(--cq-wood),var(--cq-wood-dark));
+    filter:brightness(1.22); color:#fff; border-color:var(--cq-edge);
+    background:linear-gradient(180deg,var(--cq-wood),var(--cq-wood-dk));
   }
-  /* the press reads as the face sinking into the board, so the drop
-     shadow goes as the face moves down into it */
   html:not(.cq-off) .big:active,
   html:not(.cq-off) .restart:active{
-    transform:translateY(2px);
-    box-shadow:inset 0 0 0 1px var(--cq-edge), inset 0 1px 0 var(--cq-lift),
-               inset 0 -1px 0 rgba(0,0,0,.35);
+    transform:translateY(4px);
+    box-shadow:inset 0 2px 0 var(--cq-lift), inset 0 -1px 0 rgba(0,0,0,.45);
   }
   html:not(.cq-off) .restart.armed{
-    background:linear-gradient(180deg,#8a4028,#5e2a19);
-    border-color:var(--cq-edge); color:#ffd2b4;
-  }
-  html:not(.cq-off) .sheet-in button{
-    border-radius:3px; border-color:#6b4420;
-    box-shadow:inset 0 0 0 1px #6b4420, inset 0 1px 0 rgba(255,255,255,.4),
-               inset 0 -2px 0 rgba(92,58,22,.3), 0 2px 0 rgba(92,58,22,.3);
-  }
-  html:not(.cq-off) .sheet-in button:active{
-    transform:translateY(2px);
-    box-shadow:inset 0 0 0 1px #6b4420, inset 0 1px 0 rgba(255,255,255,.4);
+    background:linear-gradient(180deg,#9e2a2b,#6e1a1b); color:#ffdcc6;
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.26), inset 0 -3px 0 rgba(0,0,0,.4),
+               0 4px 0 rgba(0,0,0,.55);
   }
 
-  /* --- a focus ring you can actually see ------------------------- */
-  /* :focus-visible only, so it shows for a keyboard and never flashes
-     under a finger or a mouse. The game had none: tabbing through a
-     menu left you guessing where you were. outline does not reflow. */
+  /* --- panels: parchment in a wooden frame ----------------------- */
+  /* The brief's parchment, which is also what the home map is made of,
+     so the two screens stop looking like different programs. */
+  html:not(.cq-off) .kpanel{
+    border-radius:0; border:4px solid var(--cq-edge);
+    background:linear-gradient(180deg,var(--cq-parch-lt),var(--cq-parch));
+    color:#2b1e14;
+    box-shadow:inset 0 0 0 3px var(--cq-parch-dk), inset 0 0 0 7px var(--cq-wood),
+               0 8px 0 rgba(0,0,0,.5);
+    padding:18px 20px 16px;
+  }
+  html:not(.cq-off) .kpanel .blurb,
+  html:not(.cq-off) .kpanel .quiet,
+  html:not(.cq-off) .kpanel .lab{ color:#5a4332; }
+  html:not(.cq-off) .kpanel b,
+  html:not(.cq-off) .kpanel .num{ color:#2b1e14; }
+
+  html:not(.cq-off) .sheet-in button{
+    border-radius:0; border:3px solid #6b4420; color:#3b2618; font-weight:700;
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.5), inset 0 -3px 0 rgba(92,58,22,.35),
+               0 3px 0 rgba(92,58,22,.45);
+  }
+  html:not(.cq-off) .sheet-in button:active{
+    transform:translateY(3px);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.5);
+  }
+
+  /* --- the top bar: a stone course the readouts are set into ----- */
+  html:not(.cq-off) .topbar{
+    background:linear-gradient(180deg,#2a2440,#1b1726);
+    border:3px solid var(--cq-edge); border-radius:0;
+    padding:7px 10px; box-shadow:inset 0 2px 0 rgba(255,255,255,.07),
+                                 0 4px 0 rgba(0,0,0,.45);
+  }
+  html:not(.cq-off) .res > span{
+    border-radius:0; padding:4px 9px 8px;
+    background:#15111f; border:2px solid #3d3556;
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.05);
+  }
+  html:not(.cq-off) .res .tick{ left:9px; right:9px; bottom:4px; }
+
+  /* --- the hand: a card with a real frame ------------------------ */
+  html:not(.cq-off) .card{
+    border-radius:0; border:3px solid var(--cq-edge);
+    box-shadow:inset 0 0 0 2px var(--cq-parch-dk), 0 4px 0 rgba(0,0,0,.5);
+  }
+  html:not(.cq-off) .card .art{ border-radius:0; border:2px solid rgba(18,14,24,.55); }
+  html:not(.cq-off) .card .cost{ border-radius:0; border:2px solid var(--cq-edge); }
+  /* No uppercasing anywhere. It was tried on both the buttons and the card
+     names and it fails twice over in this face: Citadel's capitals are hard
+     to tell apart, so ENEMY read as ENEMX, and the wider capitals pushed
+     BARRACKS past the edge of its card at phone width, where it was clipped
+     to BARRACK. Neither shows up in tests/sizes, which measures boxes and
+     not the words inside them -- only looking at a phone-shaped screenshot
+     found them. The chunk comes from the frames instead. */
+
+  /* --- a focus ring you can actually see, keyboard only ---------- */
   html:not(.cq-off) .big:focus-visible,
   html:not(.cq-off) .restart:focus-visible,
   html:not(.cq-off) .sheet-in button:focus-visible,
   html:not(.cq-off) .card:focus-visible{
-    outline:2px solid var(--gold); outline-offset:2px;
-  }
-
-  /* --- the hand: a cut edge, the same card underneath ------------- */
-  html:not(.cq-off) .card{
-    border-radius:4px;
-    box-shadow:inset 0 0 0 1px rgba(36,31,20,.5), 0 2px 0 rgba(0,0,0,.4);
-  }
-  html:not(.cq-off) .card .art{ border-radius:2px; }
-  html:not(.cq-off) .card .cost{ border-radius:3px; }
-
-  /* --- the readouts: struck into the bar rather than floating ----- */
-  /* The chip is drawn 5px proud on every side by a spread shadow, which
-     is painted outside the border box and costs the layout nothing.
-     Done with padding it was 14px wider and shoved the row along. */
-  html:not(.cq-off) .res > span{
-    border-radius:3px; background:rgba(0,0,0,.26);
-    box-shadow:0 0 0 5px rgba(0,0,0,.26);
+    outline:3px solid var(--gold); outline-offset:2px;
   }
 </style>
 <!-- === CQ SKIN end === -->
