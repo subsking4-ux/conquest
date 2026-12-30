@@ -3064,7 +3064,7 @@ const mageIn = s => (G.knights || []).find(k =>
 // which is read off the board rather than remembered -- nothing to carry in a
 // snapshot, and nothing to get out of step with where he actually is.
 const atBackPost = k => !k.isArcher
-  || Math.abs(k.z - magePos({ side: k.side, lane: k.lane }).z) < .4;
+  || Math.abs(k.z - magePos({ side: k.side, lane: k.lane }, true).z) < .4;
 const backTaken = (side, lane) => (G.knights || []).find(k =>
   (k.isMage || k.isArcher) && !k.dead && !k.gone
   && k.side === side && k.lane === lane && atBackPost(k)) || null;
@@ -3466,7 +3466,7 @@ function snapshot() {
           tk: k.isTank ? 1 : 0, mg: k.isMage ? 1 : 0, sn: k.station || 0,
           // which way the bowman is turned, since it is worked out from a
           // mark the guest cannot see and would otherwise always read right
-          ar: k.isArcher ? 1 : 0, al: k.aimL ? 1 : 0,
+          ar: k.isArcher ? 1 : 0, al: k.aimL ? 1 : 0, ok: k.onKeep ? 1 : 0,
           h: k.hp, mh: k.maxHp, x: k.x, z: k.z, sw: k.swingT || 0, ac: k.actT || 0,
           hu: k.hunger || 0, st: k.state, co: k.col, xo: k.xoff, vz: k.vzOff,
           fc: k.facing })),
@@ -3556,7 +3556,7 @@ function applySnapshot(s) {
   reconcile(G.knights, s.kn,
     r => { const k = { id: r.i, side: r.s, lane: r.l, isGeneral: !!r.g,
                        isIgris: !!r.q, isTank: !!r.tk, isMage: !!r.mg,
-                       isArcher: !!r.ar, aimL: !!r.al, mark: null,
+                       isArcher: !!r.ar, aimL: !!r.al, mark: null, onKeep: !!r.ok,
                        station: r.sn || 0,
                        type: 'knight', hp: r.h, maxHp: r.mh,
                        facing: r.fc || (r.s === 'you' ? 'b' : 'f'),
@@ -4003,6 +4003,11 @@ function pushSnap(force) {
 // the two warders sit the same way round on screen.
 const MAGE_BACK = 2.15;
 const MAGE_SIDE = 0.38;
+// The bowman shares the warder's seat but not his build or his stance, so he
+// needs his own two numbers rather than borrowing the staff's. Set in the
+// tuner: open the game with ?tune=archer and drag him where he belongs.
+let ARCH_BACK = 2.15;
+let ARCH_SIDE = 0.38;
 // Far enough to cover the fight at the square he stands behind. Note that the
 // fight is not ON the square line: a raider halts CONTACT short of whoever is
 // standing there, so with a body in the square the melee happens at 4.00 and
@@ -4038,10 +4043,12 @@ function archerShot(a, t) {
     if (t.hp <= 0) killCombatant(t);
   } });
 }
-function magePos(slot) {
+function magePos(slot, archer) {
   const z = slot.side === 'you' ? YOU_Z : FOE_Z;
-  return { x: LANE_X[slot.lane] + MAGE_SIDE,
-           z: z + (slot.side === 'you' ? MAGE_BACK : -MAGE_BACK) };
+  const side = archer ? ARCH_SIDE : MAGE_SIDE;
+  const back = archer ? ARCH_BACK : MAGE_BACK;
+  return { x: LANE_X[slot.lane] + side,
+           z: z + (slot.side === 'you' ? back : -back) };
 }
 
 function unitSlotPos(slot, index) {
@@ -4288,7 +4295,7 @@ function launchKnight(side, lane, isGeneral, isIgris, isTank, isMage, isArcher) 
   // still is a consequence of what is in range, not a rule about him: when
   // the field is empty in front of him he walks like anyone else.
   if (isMage || isArcher) {
-    const seat = magePos(slotOf(side, lane) || { side, lane });
+    const seat = magePos(slotOf(side, lane) || { side, lane }, !!isArcher);
     // in xoff, not only in x: the drift loop eases every body toward
     // LANE_X + xoff each frame, and would have walked him back to the middle
     k.xoff = seat.x - LANE_X[lane]; k.vzOff = 0; k.z = seat.z; k.x = seat.x;
@@ -4802,7 +4809,8 @@ function orderTactic(men, destSlot) {
     if (!tacticTakes(k, destSlot)) continue;
     k.lane = destSlot.lane;                  // the rules move at once; the body catches up
     if (k.isMage || k.isArcher) {
-      const seat = magePos(destSlot);
+      k.onKeep = false;                  // carried off the wall, he looks again
+      const seat = magePos(destSlot, !!k.isArcher);
       k.xoff = seat.x - LANE_X[destSlot.lane]; k.vzOff = 0;
       k.order = { z: seat.z };
       k.mark = null;                      // a new post is a new look around
@@ -5096,10 +5104,27 @@ function boltAt(x0, z0, x1, z1) {
 // arrows fall out of the sky and stand in the turf; this one leaves a bow,
 // so it travels the way it is pointed and is gone when it arrives.
 const SHAFT_FLY = 0.22, SHAFT_Y = 1.15;
+// The angle an arrow must be turned through to lie along its own flight.
+// Working it out from world x and z was wrong twice over: it mirrored the
+// across-the-field part, and it was a quarter turn out, so a shaft loosed
+// straight up the lane flew broadside. The camera looks down the board at an
+// angle, so a run in z covers less of the screen than the same run in x, and
+// no amount of arithmetic on world coordinates alone can know that. Project
+// both ends through the camera and measure the angle where it is actually
+// seen. The head is drawn at the top of the texture, so zero already points
+// up the screen.
+const _sa = new THREE.Vector3(), _sb = new THREE.Vector3();
+function shaftAngle(x0, z0, x1, z1) {
+  _sa.set(x0, SHAFT_Y, z0).project(camera);
+  _sb.set(x1, SHAFT_Y, z1).project(camera);
+  const w = renderer.domElement.width || 16, h = renderer.domElement.height || 9;
+  const dx = (_sb.x - _sa.x) * w, dy = (_sb.y - _sa.y) * h;
+  if (!dx && !dy) return 0;
+  return Math.atan2(-dx, dy);
+}
 function shaftAt(x0, z0, x1, z1) {
   const s = billboard(ARROW_TEX, .22, .8, false, { depthWrite: false });
-  // lie the shaft along its flight rather than leaving it standing upright
-  s.material.rotation = Math.atan2(x1 - x0, -(z1 - z0)) + Math.PI / 2;
+  s.material.rotation = shaftAngle(x0, z0, x1, z1);
   s.position.set(x0, SHAFT_Y, z0);
   scene.add(s);
   G.shafts.push({ s, x0, z0, x1, z1, t: 0 });
@@ -5730,6 +5755,11 @@ function faceToward(u, z) {
 // flick between two men a hair apart in distance and finish neither, and it
 // is also what the player is promised: the closest, and then that one.
 function archerMark(c) {
+  // A keep cannot be finished the way a man can, so locking on to one locks
+  // him on for good: having chosen the wall he does not turn round for a
+  // soldier who wanders into his circle behind it. Set when the first shaft
+  // leaves for the gate, cleared only if Tactics picks him up and moves him.
+  if (c.onKeep) { c.mark = null; return; }
   // He holds his mark until it is dead, whether or not it is still inside
   // his circle. A man who steps back out of range does not get to make the
   // bowman forget him: the shots stop, the choice does not. Only when the
@@ -5748,10 +5778,21 @@ function archerMark(c) {
   // sits a little off the middle of his own lane, which was enough to have
   // him draw left at a man standing dead in front of him.
   if (c.mark) {
-    if (c.mark.lane < c.lane) c.aimL = true;
-    else if (c.mark.lane > c.lane) c.aimL = false;
+    // Turned at the mark itself, not at the lane it happens to stand in: a
+    // man at the near edge of the next lane is barely to one side, and a man
+    // across the field is far to it, and by lane alone those read the same.
+    // Measured from the middle of the bowman's own lane rather than from his
+    // feet, because his seat sits a little off that middle and that was
+    // enough to have him draw left at a man standing dead in front of him.
+    // The dead band keeps him from flickering at a man near the centre line.
+    const dx = worldX(c.mark) - LANE_X[c.lane];
+    if (dx < -0.45) c.aimL = true;
+    else if (dx > 0.45) c.aimL = false;
     const want = 'archer_' + (c.aimL ? 'l' : 'r');
     if (c.art !== want) c.art = want;
+    // and he looks up or down the field at it as well, so the frame drawn is
+    // the one that is actually pointing at what he is shooting
+    if (c.mark.z !== undefined) faceToward(c, c.mark.z);
   }
 }
 
@@ -5812,6 +5853,12 @@ function combatTick(dt) {
     // before anything else, and before the swing clock, which reads his mark:
     // he keeps his even on a tick where nothing at all is in reach
     if (c.isArcher) archerMark(c);
+    // Standing down from the melee while he works on the keep. He takes no
+    // swing and gives none, and -- the part that matters -- his swing clock
+    // is wound in the siege block below instead of in both places at once,
+    // which would have him loosing at twice his rate whenever a man stood
+    // next to him.
+    if (c.isArcher && c.onKeep) { c.engaged = false; continue; }
     if (!c.foes.length) { c.engaged = false; continue; }
     c.engaged = true;
     if (c.type === 'knight') {
@@ -5953,7 +6000,10 @@ function combatTick(dt) {
       const every = swingSecOf(k);
       if (k.swingT >= every) {
         k.swingT -= every; k.actT = .42;
-        if (k.isArcher) FX.shaft(k.x, k.z, k.x, k.z + dir * (siegeAt - 1.2));
+        if (k.isArcher) {
+          k.onKeep = true;
+          FX.shaft(k.x, k.z, k.x, k.z + dir * (siegeAt - 1.2));
+        }
         else FX.slash(k.x, 1.25, k.z + dir * .55);
         damageCastle(k.side === 'you' ? 'foe' : 'you', dmgOf(k));
       }
@@ -8403,8 +8453,91 @@ if (wasHere()) {
 // -- they drive the simulation by hand and a held match never steps -- and it
 // doubles as a link for anyone who only wants to play.
 const asked = new URLSearchParams(location.search);
-go(asked.has('play') ? 'match' : asked.has('keeper') ? 'admin' : 'home');
+go(asked.has('play') || asked.get('tune') === 'archer' ? 'match'
+   : asked.has('keeper') ? 'admin' : 'home');
 if (asked.has('keeper')) keeperState();
+if (asked.get('tune') === 'archer') archerTuner();
+
+/* --- ?tune=archer --------------------------------------------------------
+   The bowman sits in the fourth seat of a square, which is the one place on
+   the board where a body is posted rather than stacked, and the only honest
+   way to place him is to look at him standing next to the men he shares the
+   square with. So: a real square with real men in it, drag him where he
+   belongs, and read the two numbers off. Nothing here runs unless the mode
+   is asked for by name in the address. */
+function archerTuner() {
+  G.ai.gold = 0; G.ai.gems = 0; G.ai.hand.length = 0; G.ai.deck.length = 0;
+  G.you.wheat = 9999; G.ai.castle = 99999;
+  for (let i = 0; i < 3; i++) launchKnight('you', 1, false, false, false, false, false);
+  launchKnight('you', 0, false, false, false, true, false);   // a warder to compare against
+  const bow = launchKnight('you', 1, false, false, false, false, true);
+
+  const seat = () => {
+    const p = magePos({ side: 'you', lane: 1 }, true);
+    bow.xoff = p.x - LANE_X[1]; bow.vzOff = 0; bow.z = p.z; bow.x = p.x;
+    placeVisual(bow, bow.x, bow.z);
+    show();
+  };
+  const panel = document.createElement('div');
+  panel.id = 'tunepanel';
+  panel.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;padding:10px 12px;'
+    + 'background:rgba(8,6,14,.9);color:#f5ecd6;font:11px/1.7 monospace;'
+    + 'box-shadow:inset 0 0 0 2px #6b4830;white-space:pre;user-select:none';
+  document.body.append(panel);
+  const show = () => {
+    panel.textContent =
+      'drag the bowman, or use the buttons\n\n'
+      + 'const ARCH_SIDE = ' + ARCH_SIDE.toFixed(2) + ';\n'
+      + 'const ARCH_BACK = ' + ARCH_BACK.toFixed(2) + ';';
+    panel.append(row('across', v => { ARCH_SIDE = +(ARCH_SIDE + v).toFixed(2); seat(); }),
+                 row('back',   v => { ARCH_BACK = +(ARCH_BACK + v).toFixed(2); seat(); }));
+  };
+  const row = (name, bump) => {
+    const d = document.createElement('div');
+    d.style.cssText = 'display:flex;gap:4px;align-items:center;margin-top:6px';
+    const t = document.createElement('span'); t.textContent = name.padEnd(7, ' ');
+    d.append(t);
+    for (const v of [-0.05, -0.01, 0.01, 0.05]) {
+      const b = document.createElement('button');
+      b.textContent = (v > 0 ? '+' : '') + v;
+      b.style.cssText = 'font:10px monospace;padding:3px 5px;cursor:pointer;border:0;'
+        + 'background:#6b4830;color:#f5ecd6';
+      b.addEventListener('click', e => { e.stopPropagation(); bump(v); });
+      d.append(b);
+    }
+    return d;
+  };
+
+  // drag: the pointer is cast onto the floor of the board and the seat
+  // follows it, so the number comes from where he looks right rather than
+  // from arithmetic
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const at = new THREE.Vector3();
+  let dragging = false;
+  const put = ev => {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+    ndc.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+    ray.setFromCamera(ndc, camera);
+    if (!ray.ray.intersectPlane(floor, at)) return;
+    // kept inside his own square, so a stray drag cannot hand back a number
+    // that would seat every bowman in the next lane
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    ARCH_SIDE = +clamp(at.x - LANE_X[1], -1.2, 1.2).toFixed(2);
+    ARCH_BACK = +clamp(at.z - YOU_Z, 0.4, 3.4).toFixed(2);
+    seat();
+  };
+  renderer.domElement.addEventListener('pointerdown', ev => {
+    dragging = true; ev.stopPropagation(); put(ev);
+  }, true);
+  addEventListener('pointermove', ev => { if (dragging) put(ev); }, true);
+  addEventListener('pointerup', ev => {
+    if (dragging) ev.stopPropagation();
+    dragging = false;
+  }, true);
+  seat();
+}
 
 // expose for headless playtesting
 window.__game = () => G;
@@ -8426,6 +8559,8 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   tacticTap, badTactic, TACTIC_MAX, tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf, slotRoster,
   ART_DX, ART_INK, ART_SCALE, WARD_Y, BOLT_FLY, MAGE_REACH, CONTACT,
   backIn, atBackPost, archerClose, archerMark, archerShot, SHAFT_FLY, worldX,
+  shaftAngle,
+  get ARCH_SIDE() { return ARCH_SIDE; }, get ARCH_BACK() { return ARCH_BACK; },
   mageIn, magePos, addCreature,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,
   larder, nextMeal, nextWheat, wheatLine, eachMouth, production, fallsIn, foresee,
