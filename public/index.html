@@ -793,7 +793,10 @@
   @font-face{font-family:'EB Garamond';font-style:italic;font-weight:400;
     font-display:swap;src:url(vendor/fonts/eb-garamond-italic.woff2) format('woff2')}
 
-  #view-home{
+  /* These began inside #view-home. They are on :root now because the other
+     rooms are built from the same parchment, oak and torchlight, and one
+     palette in one place is the only way they stay the same colour. */
+  :root{
     --sp-px:4px;
     --sp-parch:#e8d8b7; --sp-parch-lt:#f5ecd6; --sp-parch-dk:#c4ab7e;
     --sp-oak:#5c3d28; --sp-oak-lt:#7a5236; --sp-oak-dk:#3b2618;
@@ -801,6 +804,8 @@
     --sp-crimson:#8c1c1c; --sp-crimson-lt:#b82b26;
     --sp-stone:#3a3346; --sp-stone-lt:#4e4660; --sp-stone-dk:#241f30;
     --sp-ink:#241c14; --sp-edge:#09070e;
+  }
+  #view-home{
     padding:calc(18px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right))
             calc(18px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
     overflow:hidden; isolation:isolate;
@@ -993,6 +998,205 @@
     #view-home *,#view-home *::before,#view-home *::after{
       animation:none !important;transition:none !important}
   }
+
+
+  /* ===== the rest of the keep ==========================================
+     The gate set the language; these four rooms speak it, but none of them
+     is a copy of the gate. A page gets its treatment from what it is for:
+     the hub is a choice between two enemies, the manual is a book, the
+     oath is a thing you sign, the roll is a list of names. Same parchment,
+     same oak, same torchlight, four different objects.
+
+     Held to the four views by name so the keeper's screen, the match and
+     the end-of-match scroll are left exactly as they were.
+     ================================================================== */
+
+  /* the same night behind every room, so it is one building */
+  #view-hub,#view-guide,#view-account,#view-standings{
+    background:
+      radial-gradient(120% 70% at 50% 112%, #2b1d14 0%, transparent 56%),
+      linear-gradient(180deg,#080611 0%,#0f0c17 34%,#1b1526 72%,#241a28 100%);
+  }
+  #view-hub::before,#view-account::before,#view-standings::before{
+    content:'';position:absolute;top:0;left:0;width:2px;height:2px;z-index:0;
+    background:#fff;opacity:.4;pointer-events:none;
+    box-shadow:14vw 11vh 0 #fff,33vw 6vh 0 #cfd6ff,49vw 15vh 0 #fff,61vw 5vh 0 #fff,
+      75vw 12vh 0 #ffe9b8,89vw 8vh 0 #fff,23vw 20vh 0 #fff,67vw 22vh 0 #cfd6ff,
+      8vw 26vh 0 #fff,42vw 25vh 0 #fff,83vw 24vh 0 #fff,95vw 17vh 0 #ffe9b8;
+  }
+  /* the wall you are standing at, the same course as at the gate */
+  #view-hub::after,#view-account::after,#view-standings::after{
+    content:'';position:absolute;left:0;right:0;bottom:0;height:11vh;min-height:58px;
+    z-index:0;pointer-events:none;
+    background:repeating-linear-gradient(0deg,transparent 0 26px,rgba(0,0,0,.45) 26px 30px),
+      repeating-linear-gradient(90deg,transparent 0 54px,rgba(0,0,0,.4) 54px 58px),
+      linear-gradient(180deg,var(--sp-stone) 0%,var(--sp-stone-dk) 100%);
+    box-shadow:inset 0 var(--sp-px) 0 rgba(255,255,255,.07),0 -8px 24px rgba(0,0,0,.6);
+  }
+  #view-hub .view-in,#view-guide .view-in,
+  #view-account .view-in,#view-standings .view-in{position:relative;z-index:1}
+
+  /* ---- the parchment every room is written on --------------------- */
+  /* Same four offset shadows as the gate's board: the corner steps in by a
+     pixel rather than curving, and there is no image to go stale. */
+  #view-hub .view-in,#view-account .view-in,#view-standings .view-in,
+  #view-guide .view-in{
+    padding:26px 22px 22px;color:var(--sp-ink);text-align:center;
+    background:repeating-linear-gradient(90deg,rgba(0,0,0,.035) 0 2px,transparent 2px 5px),
+      linear-gradient(180deg,var(--sp-parch-lt),var(--sp-parch) 62%,var(--sp-parch-dk));
+    box-shadow:0 calc(-1 * var(--sp-px)) 0 0 var(--sp-edge),0 var(--sp-px) 0 0 var(--sp-edge),
+      calc(-1 * var(--sp-px)) 0 0 0 var(--sp-edge),var(--sp-px) 0 0 0 var(--sp-edge),
+      inset 0 0 0 var(--sp-px) var(--sp-parch-dk),
+      inset 0 0 0 calc(var(--sp-px) * 2) var(--sp-oak),
+      0 10px 0 rgba(0,0,0,.45),0 22px 46px rgba(0,0,0,.6);
+  }
+
+  /* ---- the words ---------------------------------------------------- */
+  #view-hub .midtitle,#view-account .midtitle,
+  #view-standings .midtitle,#view-guide .midtitle{
+    font-family:'Press Start 2P',monospace;font-size:clamp(13px,3.6vw,17px);line-height:1.5;
+    color:var(--sp-oak-dk);letter-spacing:.02em;margin:0 0 14px;
+    text-shadow:0 var(--sp-px) 0 var(--sp-parch-dk);
+  }
+  #view-hub .blurb,#view-account .blurb,#view-standings .blurb{
+    font-family:'EB Garamond',Georgia,serif;font-size:clamp(14px,3.6vw,16px);line-height:1.6;
+    color:#5e4a33;font-style:italic;letter-spacing:0;margin:0 0 20px;
+  }
+  #view-account .blurb.small{font-size:13px;font-style:normal;color:#6d5a40}
+
+  /* ---- oak for anything you press ----------------------------------- */
+  #view-hub .big,#view-account .big,#view-standings .big,#view-guide .big{
+    font-family:'Press Start 2P',monospace;font-size:clamp(9px,2.6vw,11px);line-height:1.5;
+    min-height:50px;color:var(--sp-parch-lt);border:0;border-radius:0;
+    background:linear-gradient(180deg,var(--sp-oak-lt),var(--sp-oak) 55%,var(--sp-oak-dk));
+    box-shadow:0 calc(-1 * var(--sp-px)) 0 0 var(--sp-edge),0 var(--sp-px) 0 0 var(--sp-edge),
+      calc(-1 * var(--sp-px)) 0 0 0 var(--sp-edge),var(--sp-px) 0 0 0 var(--sp-edge),
+      inset 0 2px 0 rgba(255,255,255,.22),inset 0 -3px 0 rgba(0,0,0,.4),0 6px 0 rgba(0,0,0,.5);
+    transition:filter .12s steps(2),transform .07s steps(1);
+  }
+  #view-hub .big:hover,#view-account .big:hover,
+  #view-standings .big:hover,#view-guide .big:hover{
+    filter:brightness(1.18);background:linear-gradient(180deg,var(--sp-oak-lt),
+      var(--sp-oak) 55%,var(--sp-oak-dk));border:0}
+  #view-hub .big:active,#view-account .big:active,
+  #view-standings .big:active,#view-guide .big:active{
+    transform:translateY(6px);
+    box-shadow:0 calc(-1 * var(--sp-px)) 0 0 var(--sp-edge),0 var(--sp-px) 0 0 var(--sp-edge),
+      calc(-1 * var(--sp-px)) 0 0 0 var(--sp-edge),var(--sp-px) 0 0 0 var(--sp-edge),
+      inset 0 2px 0 rgba(255,255,255,.22)}
+
+  /* Back is a small nail-head, not another plank: it should read as the way
+     out rather than compete with the thing the room is for. */
+  #view-hub .restart,#view-account .restart,
+  #view-standings .restart,#view-guide .restart{
+    font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:.08em;border-radius:0;
+    color:#6d5a40;background:rgba(92,61,40,.1);border:2px solid rgba(92,61,40,.45)}
+  #view-hub .restart:hover,#view-account .restart:hover,
+  #view-standings .restart:hover,#view-guide .restart:hover{
+    color:var(--sp-oak-dk);border-color:var(--sp-oak);background:rgba(92,61,40,.2)}
+  #view-hub .big:focus-visible,#view-account .big:focus-visible,
+  #view-standings .big:focus-visible,#view-guide .big:focus-visible,
+  #view-hub .restart:focus-visible,#view-account .restart:focus-visible,
+  #view-standings .restart:focus-visible,#view-guide .restart:focus-visible{
+    outline:var(--sp-px) solid var(--sp-crimson);outline-offset:4px}
+
+  /* ══ the hub: a war table, and two enemies to choose between ═══════ */
+  /* The one room that is a choice, so the two answers stop being a list
+     and stand side by side as banners you pick from. */
+  #view-hub #hub-foe .menu{flex-direction:row;gap:14px;margin-bottom:16px}
+  #view-hub #hub-foe .big{
+    position:relative;flex:1 1 0;min-width:0;min-height:162px;
+    padding:92px 10px 18px;display:flex;align-items:flex-end;justify-content:center}
+  /* Two shapes to a sigil, not one. A single shape gave the machine a grey
+     blob and the friend a letter X -- a visored helm needs its slit, and
+     two banners only read as two when there are two of them. */
+  #view-hub #hub-foe .big::before,
+  #view-hub #hub-foe .big::after{content:'';position:absolute;pointer-events:none}
+  #view-hub #hub-ai::before{
+    top:26px;left:50%;margin-left:-23px;width:46px;height:40px;
+    background:linear-gradient(180deg,#b6bcd4,#848ba4 58%,#5e6478);
+    clip-path:polygon(20% 0,80% 0,100% 24%,100% 72%,78% 100%,22% 100%,0 72%,0 24%);
+    box-shadow:inset 0 3px 0 rgba(255,255,255,.4)}
+  #view-hub #hub-ai::after{                       /* the visor, and a breath */
+    top:48px;left:50%;margin-left:-16px;width:32px;height:8px;background:#141821;
+    box-shadow:0 11px 0 -3px #141821}
+  #view-hub #hub-friend::before,
+  #view-hub #hub-friend::after{
+    top:26px;width:19px;height:42px;
+    clip-path:polygon(0 0,100% 0,100% 74%,50% 100%,0 74%)}
+  #view-hub #hub-friend::before{left:50%;margin-left:-23px;
+    background:linear-gradient(180deg,#e0a63a,#9c6c14)}
+  #view-hub #hub-friend::after{left:50%;margin-left:4px;
+    background:linear-gradient(180deg,#f3ead4,#b9ab8c)}
+  #view-hub #hub-ai{background:linear-gradient(180deg,#6b4a52,#3f2630 58%,#2a1920)}
+  #view-hub #hub-friend{background:linear-gradient(180deg,#4a5a6b,#2b3845 58%,#1c2530)}
+  @media (max-width:430px){
+    #view-hub #hub-foe .menu{flex-direction:column}
+    #view-hub #hub-foe .big{min-height:64px;padding:14px 12px;align-items:center}
+    #view-hub #hub-foe .big::before,#view-hub #hub-foe .big::after{display:none}
+  }
+
+  /* ══ the oath: lines you sign, not boxes you fill ══════════════════ */
+  /* A sunk input with a border all round is a form on a website. Ink on a
+     ruled line is a thing you put your name to, which is what this is. */
+  #view-account .fields input{
+    font-family:'EB Garamond',Georgia,serif;font-size:17px;border-radius:0;
+    padding:10px 4px;color:var(--sp-ink);background:transparent;
+    border:0;border-bottom:2px solid rgba(92,61,40,.45);letter-spacing:0}
+  #view-account .fields input::placeholder{color:#9a8766;font-style:italic}
+  #view-account .fields input:focus{outline:none;border-bottom-color:var(--sp-crimson);
+    background:rgba(255,255,255,.3)}
+  /* a seal over the oath, because something signed carries one */
+  #view-account #acc-out::before,#view-account #acc-in-panel::before{
+    content:'';display:block;width:34px;height:34px;margin:0 auto 16px;
+    background:radial-gradient(circle at 36% 32%,#c23a32,#7d1a16 70%);
+    clip-path:polygon(50% 0,71% 8%,92% 18%,97% 41%,100% 62%,84% 78%,69% 94%,
+      47% 99%,26% 93%,11% 77%,2% 58%,5% 36%,17% 18%,32% 7%);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.3),0 2px 0 rgba(0,0,0,.35)}
+  #view-account .tally div{
+    border-radius:0;color:#5e4a33;background:rgba(255,255,255,.34);
+    border:2px solid rgba(92,61,40,.3);font-family:'EB Garamond',Georgia,serif;font-size:15px}
+  #view-account .tally b{color:var(--sp-ink);font-family:'Silkscreen',monospace;font-size:12px}
+  #view-account #acc-who{font-size:clamp(14px,4vw,19px)}
+
+  /* ══ the roll: a sheet hung from a rod ════════════════════════════ */
+  /* Standings is a list of names, so it hangs like one. An oak rod across
+     the top and a weight across the foot, and the ruled lines are in the
+     parchment rather than drawn round each row. */
+  #view-standings .view-in{padding-top:34px;padding-bottom:30px}
+  #view-standings .view-in::before,#view-standings .view-in::after{
+    content:'';position:absolute;left:-10px;right:-10px;height:12px;
+    background:linear-gradient(180deg,var(--sp-oak-lt),var(--sp-oak) 50%,var(--sp-oak-dk));
+    box-shadow:0 0 0 var(--sp-px) var(--sp-edge),inset 0 2px 0 rgba(255,255,255,.2)}
+  #view-standings .view-in::before{top:-6px}
+  #view-standings .view-in::after{bottom:-6px}
+  #view-standings #board{
+    text-align:left;
+    background:repeating-linear-gradient(180deg,
+      transparent 0 29px,rgba(92,61,40,.22) 29px 31px)}
+  #view-standings .seasons button{
+    font-family:'Silkscreen',monospace;font-size:10px;border-radius:0;color:#6d5a40;
+    background:rgba(92,61,40,.1);border:2px solid rgba(92,61,40,.4)}
+  #view-standings .seasons button.on{
+    color:var(--sp-parch-lt);border-color:var(--sp-edge);
+    background:linear-gradient(180deg,var(--sp-oak-lt),var(--sp-oak-dk))}
+
+  /* ══ the manual: a book, so it reads like one ═════════════════════ */
+  #view-guide .view-in{text-align:left;padding:26px 26px 22px}
+  #view-guide .midtitle{text-align:center}
+  #view-guide .bits h3{
+    font-family:'Press Start 2P',monospace;font-size:10px;line-height:1.6;
+    color:var(--sp-crimson);letter-spacing:.02em;margin:0 0 8px;
+    padding-bottom:6px;border-bottom:2px solid rgba(92,61,40,.3)}
+  #view-guide .bits p{
+    font-family:'EB Garamond',Georgia,serif;font-size:16px;line-height:1.62;
+    color:#4a3828;letter-spacing:0}
+  #view-guide .bits p b{color:var(--sp-ink);font-weight:600}
+  /* a drop cap on the first paragraph, the one thing that says 'book'
+     louder than any border would */
+  #view-guide .bits section:first-child p:first-of-type::first-letter{
+    float:left;font-family:'Press Start 2P',monospace;font-size:26px;line-height:1;
+    color:var(--sp-crimson);margin:4px 8px 0 0}
 
 </style>
   <div class="tray">
