@@ -11,7 +11,7 @@
 // outright rather than half-used.
 //
 // BUMP THIS on any release that changes a cached file.
-const VERSION = 'conquest-f41a9690ba83';
+const VERSION = 'conquest-e9624d0e67bd';
 
 // Everything needed to play a match alone. three.js is the heavy one, and it
 // is what makes the difference between a working game and a blank screen on
@@ -21,6 +21,16 @@ const CORE = [
   '/vendor/three.min.js',
   '/vendor/fonts/dm-mono-400.woff2',
   '/vendor/fonts/dm-mono-500.woff2',
+  // The four faces the start page is set in. Files rather than a CDN link,
+  // for the reason everything else here is a file: the game has to work in
+  // aeroplane mode, and tests/offline fails on any outside fetch.
+  // Keep apostrophes out of this block. The list is harvested by matching
+  // single quotes, so one inside a comment reads as the start of a path
+  // and the stamper goes looking for a file that was never named.
+  '/vendor/fonts/press-start-2p.woff2',
+  '/vendor/fonts/silkscreen.woff2',
+  '/vendor/fonts/eb-garamond.woff2',
+  '/vendor/fonts/eb-garamond-italic.woff2',
   '/manifest.webmanifest',
   '/icon-192.png',
   '/icon-512.png',

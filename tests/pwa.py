@@ -87,8 +87,13 @@ with sync_playwright() as pw:
         return (await c.keys()).map(r => new URL(r.url).pathname).sort(); }""")
     print(f"        cached: {', '.join(cached)}")
     check("three.js was kept", '/vendor/three.min.js' in cached, True)
-    check("the fonts were kept",
-          sum(1 for u in cached if u.startswith('/vendor/fonts/')), 2)
+    # Counted off sw.js rather than written down here. It said 2, the start
+    # page brought four more faces, and a number in a test that has to be
+    # edited every time a file is added is a number that will be wrong.
+    want = len([l for l in open(os.path.join(SITE, 'sw.js')).read().split('\n')
+                if '/vendor/fonts/' in l and not l.strip().startswith('//')])
+    check("every font in sw.js was kept",
+          sum(1 for u in cached if u.startswith('/vendor/fonts/')), want)
 
     ctx.set_offline(True)
     p.reload()
