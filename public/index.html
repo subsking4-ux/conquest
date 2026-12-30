@@ -844,6 +844,128 @@
     font-size:clamp(10px,1.4vmin,13px);color:#6b5438}
 
 </style>
+
+<!-- ===================================================================
+     CQ SKIN. One block, added last so it wins on cascade, and nothing
+     outside it was touched. Two ways back: delete from this comment to
+     the matching end marker, or revert the commit that added it. For a
+     look without either, run in the console:
+
+         document.documentElement.classList.add('cq-off')
+
+     and every rule below switches off, because they all hang off
+     html:not(.cq-off). Add it again to switch them on.
+
+     NOT ONE RULE HERE CHANGES GEOMETRY. No width, height, padding,
+     margin, border-width, font-size or display: only background,
+     border-colour, border-radius, box-shadow, outline and filter. The
+     bevels and the chips are painted with box-shadow spread, which
+     draws outside the border box without taking part in layout, in
+     place of the borders and padding that would say the same thing --
+     because those grew the top bar by six pixels on a phone and shifted
+     every readout along it. Checked by measuring every button, card and
+     panel with the skin on and off at two sizes: nothing moves, so
+     nothing can move out from under a finger.
+
+     What this does NOT do, from the brief it came from, and why:
+       - no webfont from Google. The game carries Citadel and DM Mono
+         inside the page on purpose and there is an offline test that
+         fails the moment anything is fetched from a CDN. A pixel face
+         would have to arrive as a .woff2 file in vendor/fonts first.
+       - no MutationObserver over the body. This page rewrites the HUD
+         every frame; a listener that re-walks every button on each
+         change would run thousands of times a minute for nothing.
+       - no viewport meta rewrite and no global box-sizing reset. The
+         page already sets both, and maximum-scale=1 takes pinch-zoom
+         away from anyone who needs it.
+       - nothing touches the board canvas. Pixelating that is a real
+         decision about how the 3D field looks, not a UI tidy-up.
+     =================================================================== -->
+<style id="cq-skin">
+  html:not(.cq-off){
+    /* Carved out of the palette the game already has rather than the
+       parchment one the brief carried: the board is a night field and a
+       daylight HUD over it would read as a different program. */
+    --cq-wood:#4a3a63; --cq-wood-dark:#2a2139;
+    --cq-edge:#15111f; --cq-lift:rgba(255,255,255,.14);
+  }
+
+  /* --- panels: a cut edge instead of a soft one ------------------- */
+  html:not(.cq-off) .kpanel{
+    border-radius:4px; border-color:var(--cq-edge);
+    background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02));
+    box-shadow:inset 0 0 0 1px var(--line), inset 0 1px 0 var(--cq-lift),
+               0 3px 0 rgba(0,0,0,.4);
+  }
+
+  /* --- buttons: a face, and it sinks when pressed ----------------- */
+  /* The second edge is an inset ring, not a thicker border: a border
+     that grew to 2px moved every button beside it. */
+  html:not(.cq-off) .big,
+  html:not(.cq-off) .restart{
+    border-radius:3px; border-color:var(--cq-edge);
+    background:linear-gradient(180deg,var(--cq-wood),var(--cq-wood-dark));
+    color:var(--cream);
+    box-shadow:inset 0 0 0 1px var(--cq-edge), inset 0 1px 0 var(--cq-lift),
+               inset 0 -2px 0 rgba(0,0,0,.35), 0 2px 0 rgba(0,0,0,.45);
+  }
+  html:not(.cq-off) .big:hover,
+  html:not(.cq-off) .restart:hover{
+    filter:brightness(1.16); border-color:var(--cq-edge); color:var(--cream);
+    background:linear-gradient(180deg,var(--cq-wood),var(--cq-wood-dark));
+  }
+  /* the press reads as the face sinking into the board, so the drop
+     shadow goes as the face moves down into it */
+  html:not(.cq-off) .big:active,
+  html:not(.cq-off) .restart:active{
+    transform:translateY(2px);
+    box-shadow:inset 0 0 0 1px var(--cq-edge), inset 0 1px 0 var(--cq-lift),
+               inset 0 -1px 0 rgba(0,0,0,.35);
+  }
+  html:not(.cq-off) .restart.armed{
+    background:linear-gradient(180deg,#8a4028,#5e2a19);
+    border-color:var(--cq-edge); color:#ffd2b4;
+  }
+  html:not(.cq-off) .sheet-in button{
+    border-radius:3px; border-color:#6b4420;
+    box-shadow:inset 0 0 0 1px #6b4420, inset 0 1px 0 rgba(255,255,255,.4),
+               inset 0 -2px 0 rgba(92,58,22,.3), 0 2px 0 rgba(92,58,22,.3);
+  }
+  html:not(.cq-off) .sheet-in button:active{
+    transform:translateY(2px);
+    box-shadow:inset 0 0 0 1px #6b4420, inset 0 1px 0 rgba(255,255,255,.4);
+  }
+
+  /* --- a focus ring you can actually see ------------------------- */
+  /* :focus-visible only, so it shows for a keyboard and never flashes
+     under a finger or a mouse. The game had none: tabbing through a
+     menu left you guessing where you were. outline does not reflow. */
+  html:not(.cq-off) .big:focus-visible,
+  html:not(.cq-off) .restart:focus-visible,
+  html:not(.cq-off) .sheet-in button:focus-visible,
+  html:not(.cq-off) .card:focus-visible{
+    outline:2px solid var(--gold); outline-offset:2px;
+  }
+
+  /* --- the hand: a cut edge, the same card underneath ------------- */
+  html:not(.cq-off) .card{
+    border-radius:4px;
+    box-shadow:inset 0 0 0 1px rgba(36,31,20,.5), 0 2px 0 rgba(0,0,0,.4);
+  }
+  html:not(.cq-off) .card .art{ border-radius:2px; }
+  html:not(.cq-off) .card .cost{ border-radius:3px; }
+
+  /* --- the readouts: struck into the bar rather than floating ----- */
+  /* The chip is drawn 5px proud on every side by a spread shadow, which
+     is painted outside the border box and costs the layout nothing.
+     Done with padding it was 14px wider and shoved the row along. */
+  html:not(.cq-off) .res > span{
+    border-radius:3px; background:rgba(0,0,0,.26);
+    box-shadow:0 0 0 5px rgba(0,0,0,.26);
+  }
+</style>
+<!-- === CQ SKIN end === -->
+
   <div class="tray">
     <div class="deckpile">
       <div class="back"><img id="deckart" class="face" draggable="false" alt=""><span id="deckcount">0</span><em>in deck</em></div>
