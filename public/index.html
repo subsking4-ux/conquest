@@ -1103,6 +1103,30 @@
       0 10px 0 rgba(0,0,0,.45),0 22px 46px rgba(0,0,0,.6);
   }
 
+  /* ---- the dark palette, re-cut for parchment ----------------------
+     Everything a room shows was built for a night background and reaches
+     for --cream and --slate to say "text" and "quieter text". Laid on
+     parchment those are a pale wash on a pale sheet: the standings rows,
+     the card catalogue and the per-muster lines under a signed-in name
+     all came out barely visible, and the first contrast audit never saw
+     any of it because it measured empty boards.
+
+     So the variables are re-cut here rather than each component being
+     chased down one at a time. Anything these rooms render, now or later,
+     picks up ink instead of cream without knowing anything about it.
+     Scoped to .view-in, so the night outside the parchment keeps the
+     originals. */
+  #view-hub .view-in,#view-guide .view-in,
+  #view-account .view-in,#view-standings .view-in{
+    --cream:#241c14;            /* was near-white: now ink */
+    --slate:#5b4733;            /* the quieter voice, still 5.8:1 on parchment */
+    --line:rgba(92,61,40,.5);
+    --panel:rgba(255,255,255,.34);
+    --night:var(--sp-parch);
+    --gold:#7a5410; --gem:#1b5577; --wheat:#6f5416;
+    --you:#2d6b40; --foe:#8c1c1c; --ember:#9a4418;
+  }
+
   /* ---- the words ---------------------------------------------------- */
   #view-hub .midtitle,#view-account .midtitle,
   #view-standings .midtitle,#view-guide .midtitle{
@@ -1211,7 +1235,21 @@
     border-radius:0;color:#5e4a33;background:rgba(255,255,255,.34);
     border:2px solid rgba(92,61,40,.3);font-family:'EB Garamond',Georgia,serif;font-size:15px}
   #view-account .tally b{color:var(--sp-ink);font-family:'Silkscreen',monospace;font-size:12px}
+  /* These carried opacity:.72, which on top of the re-cut slate washed them
+     to about 4.0 on parchment -- the faintest thing on the page, and one of
+     the three the screenshots caught. The audit walked past it because it
+     reads the computed colour and opacity lands after that. The sub-rows are
+     already smaller and indented, which is hierarchy enough without fading. */
+  #view-account #acc-tally .sub span{
+    color:#5e4a33;opacity:1;font-size:12px;font-style:italic}
+  #view-account #acc-tally .sub b{opacity:1}
   #view-account #acc-who{font-size:clamp(14px,4vw,19px)}
+
+  /* .quiet is opacity:.72, which is a fair way to mute a pale control on a
+     dark panel and the wrong one on parchment: it fades the ink toward the
+     paper and these measured about 2.9. Muted here by colour instead. */
+  #view-hub .restart.quiet,#view-account .restart.quiet,
+  #view-standings .restart.quiet,#view-guide .restart.quiet{opacity:1;color:#3a2b1c}
 
   /* ══ the roll: a sheet hung from a rod ════════════════════════════ */
   /* Standings is a list of names, so it hangs like one. An oak rod across
@@ -1224,13 +1262,31 @@
     box-shadow:0 0 0 var(--sp-px) var(--sp-edge),inset 0 2px 0 rgba(255,255,255,.2)}
   #view-standings .view-in::before{top:-6px}
   #view-standings .view-in::after{bottom:-6px}
-  #view-standings #board{
-    text-align:left;
-    background:repeating-linear-gradient(180deg,
-      transparent 0 29px,rgba(92,61,40,.22) 29px 31px)}
+  /* The roll had ruled lines in the parchment behind it, which was fine
+     while the board was empty and wrong the moment it was not: the rows
+     are barely tinted, so a rule came straight through the middle of a
+     name and struck it out. The rows are the ruling. */
+  #view-standings #board{text-align:left}
+  #view-standings .board .rank{
+    border-radius:0;background:rgba(255,255,255,.42);
+    border:2px solid rgba(92,61,40,.38);
+    font-family:'EB Garamond',Georgia,serif;font-size:16px}
+  #view-standings .board .rank.you{
+    border-color:var(--sp-crimson);background:rgba(140,28,28,.12)}
+  /* #7d7496 was written into the rule rather than taken from a variable,
+     so re-cutting the palette could not reach it: a cold grey-purple left
+     sitting on warm parchment. It is also one character long, which is
+     how the audit walked past it -- that skip is gone too. */
+  #view-standings .board .no{color:#5f4a2e;font-family:'Silkscreen',monospace;font-size:10px}
+  #view-standings .board .wl,#view-standings .board .pc{
+    font-family:'Silkscreen',monospace;font-size:11px;color:#3f2f1e}
+  #view-standings .board .who{color:var(--sp-ink)}
+  #view-standings .none{color:#5b4733;font-family:'EB Garamond',Georgia,serif;font-size:16px}
+  /* the unchosen season measured 3.74 of ink on parchment, which is
+     under the 4.5 that 10px text wants */
   #view-standings .seasons button{
-    font-family:'Silkscreen',monospace;font-size:10px;border-radius:0;color:#6d5a40;
-    background:rgba(92,61,40,.1);border:2px solid rgba(92,61,40,.4)}
+    font-family:'Silkscreen',monospace;font-size:10px;border-radius:0;color:#473524;
+    background:rgba(92,61,40,.12);border:2px solid rgba(92,61,40,.55)}
   #view-standings .seasons button.on{
     color:var(--sp-parch-lt);border-color:var(--sp-edge);
     background:linear-gradient(180deg,var(--sp-oak-lt),var(--sp-oak-dk))}
@@ -1285,7 +1341,9 @@
     box-shadow:inset 0 2px 0 rgba(0,0,0,.6),inset 0 -1px 0 rgba(255,255,255,.07);
     font-family:'Silkscreen',monospace;font-size:9px;letter-spacing:.04em;color:#8e85a8}
   .topbar .res b{font-family:'Silkscreen',monospace;font-size:13px;font-weight:400}
-  .topbar .res i{font-family:'Silkscreen',monospace;font-size:8px;opacity:.72}
+  /* 8px at .72 of a colour that resolves near the stone it sits on measured
+     3.37. The rates are the quietest thing in the bar by size already. */
+  .topbar .res i{font-family:'Silkscreen',monospace;font-size:8px;opacity:1;color:#b9b0cf}
   .topbar .res .g b{color:var(--gold)} .topbar .res .m b{color:var(--gem)}
   .topbar .res .w b{color:var(--wheat)}
   .topbar .res .tick{left:9px;right:9px;bottom:3px;border-radius:0;background:rgba(0,0,0,.6)}
