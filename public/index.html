@@ -838,6 +838,9 @@
     --sp-crimson:#8c1c1c; --sp-crimson-lt:#b82b26;
     --sp-stone:#3a3346; --sp-stone-lt:#4e4660; --sp-stone-dk:#241f30;
     --sp-ink:#241c14; --sp-edge:#09070e;
+    /* the four leathers. A deck is a book on the shelf and a line on the
+       match-select screen, and these keep the two the same colour. */
+    --bk-std:#54371f; --bk-1:#7d1818; --bk-2:#2a4425; --bk-3:#332c45;
   }
   #view-home{
     padding:calc(18px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right))
@@ -1460,6 +1463,23 @@
     .tray .refresh{font-size:9px;letter-spacing:.03em}
   }
 
+  /* Which book you are carrying in, said on the match-select screen in the
+     colour of its spine. The ring is painted with an inset shadow so that
+     picking a deck does not move the line it sits on. */
+  #view-hub .picker.bk-std{--bk:var(--bk-std)} #view-hub .picker.bk-1{--bk:var(--bk-1)}
+  #view-hub .picker.bk-2{--bk:var(--bk-2)}     #view-hub .picker.bk-3{--bk:var(--bk-3)}
+  #view-hub .picker{
+    border-radius:0;border-color:transparent;background:rgba(255,255,255,.30);
+    box-shadow:inset 0 0 0 3px var(--bk,rgba(92,61,40,.45))}
+  #view-hub .picker.on{
+    background:rgba(255,255,255,.52);
+    box-shadow:inset 0 0 0 5px var(--bk,var(--you)),inset 0 0 0 7px rgba(255,255,255,.5)}
+  /* .short was opacity:.5, which on parchment fades the ink into the paper.
+     Muted by colour instead, and the reason stays in the game's red. */
+  #view-hub .picker.short{opacity:1;background:rgba(255,255,255,.16)}
+  #view-hub .picker.short b{color:#6b5640}
+  #view-hub .picker.short em{color:#8c1c1c}
+
   /* ══ the decks: a bookcase, and a book that opens ═════════════════
      Each deck is a bound volume standing on the shelf; its spine carries
      the name. Press a spine and the book opens into the builder for it.
@@ -1520,10 +1540,10 @@
 
   /* leathers. Lettering is parchment on the dark hides and gilt on the oak;
      both were measured on the middle of the hide, where the title sits. */
-  #deckwrap .bk-std{background:linear-gradient(90deg,#3f2819 0%,#54371f 40%,#664528 100%)}
-  #deckwrap .bk-1{background:linear-gradient(90deg,#5e1212 0%,#7d1818 40%,#96211f 100%)}
-  #deckwrap .bk-2{background:linear-gradient(90deg,#1e3519 0%,#2a4425 40%,#355330 100%)}
-  #deckwrap .bk-3{background:linear-gradient(90deg,#241e38 0%,#332c45 40%,#403851 100%)}
+  #deckwrap .bk-std{background:linear-gradient(90deg,#3f2819 0%,var(--bk-std) 40%,#664528 100%)}
+  #deckwrap .bk-1{background:linear-gradient(90deg,#5e1212 0%,var(--bk-1) 40%,#96211f 100%)}
+  #deckwrap .bk-2{background:linear-gradient(90deg,#1e3519 0%,var(--bk-2) 40%,#355330 100%)}
+  #deckwrap .bk-3{background:linear-gradient(90deg,#241e38 0%,var(--bk-3) 40%,#403851 100%)}
   #deckwrap .bk-std .ttl{color:var(--sp-flame-lt)}
   #deckwrap .bk-std .sub{color:#e8c489}
   #deckwrap .bk-1 .ttl,#deckwrap .bk-2 .ttl,#deckwrap .bk-3 .ttl{color:var(--sp-parch-lt)}
@@ -7692,9 +7712,12 @@ function hubStep(step) {
 // barred than to wonder where it went.
 function renderHubDecks() {
   const host = el('hub-decks'); host.textContent = '';
-  const add = (label, note, picked, ready, onPick) => {
+  // the same leather as the deck's book on the shelf, so the line you pick
+  // here and the spine you press there are plainly the same deck
+  const add = (label, note, picked, ready, onPick, leather) => {
     const b = document.createElement('button');
-    b.className = 'picker' + (picked ? ' on' : '') + (ready ? '' : ' short');
+    b.className = 'picker ' + leather
+      + (picked ? ' on' : '') + (ready ? '' : ' short');
     const n = document.createElement('b'); n.textContent = label;
     const e = document.createElement('em'); e.textContent = note;
     b.append(n, e);
@@ -7702,7 +7725,7 @@ function renderHubDecks() {
     host.append(b);
   };
   add('the standard muster', deckWords(STANDARD), deckPick === -1, true,
-      () => { deckPick = -1; renderHubDecks(); });
+      () => { deckPick = -1; renderHubDecks(); }, 'bk-std');
   for (let i = 0; i < DECK_SLOTS; i++) {
     const d = myDecks[i];
     if (!d) continue;
@@ -7710,7 +7733,8 @@ function renderHubDecks() {
     add(d.name,
         ready ? deckWords(d.cards)
               : deckTotal(d.cards) + ' of ' + DECK_SIZE + ' \u2014 not ready',
-        deckPick === i, ready, () => { deckPick = i; renderHubDecks(); });
+        deckPick === i, ready, () => { deckPick = i; renderHubDecks(); },
+        'bk-' + (i + 1));
   }
 }
 
