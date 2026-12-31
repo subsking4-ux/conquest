@@ -74,8 +74,8 @@ def main():
             timeout=40000)
         check('signed in', p.evaluate(
             "() => document.getElementById('acc-who').textContent"), WHO)
-        check('and owning nothing, the wardrobe stays shut', p.evaluate(
-            "() => document.getElementById('acc-wardrobe').hidden"), True)
+        check('and owning nothing, there is no way through to a wardrobe',
+              p.evaluate("() => document.getElementById('acc-wr-menu').hidden"), True)
 
         print('\nthe keeper grants one')
         # Whoever made the first account here holds the keys. On a keep that
@@ -112,8 +112,14 @@ def main():
         p.wait_for_function("() => window.__inner && window.__inner.SKIN", timeout=40000)
         p.click('#home-account')
         p.wait_for_timeout(1200)
-        check('the wardrobe opens once there is something in it', p.evaluate(
-            "() => document.getElementById('acc-wardrobe').hidden"), False)
+        check('the way through appears once there is something behind it',
+              p.evaluate("() => document.getElementById('acc-wr-menu').hidden"), False)
+        p.click('#acc-wardrobe-btn')
+        p.wait_for_timeout(700)
+        check('and it opens a page of its own', p.evaluate(
+            "() => document.getElementById('view-wardrobe').hidden"), False)
+        check('with the account put away behind it', p.evaluate(
+            "() => document.getElementById('view-account').hidden"), True)
         check('the skin is in the library', p.evaluate(
             "() => document.querySelectorAll('#wr-lib .wr-card').length"), 1)
         check('and nothing is in play yet', p.evaluate(
@@ -175,6 +181,36 @@ def main():
                   body: JSON.stringify({worn: ['somethingelse']})});
                  return r.status; }""")
         check('and nor can its owner wear what they were never given', owned, 403)
+
+        print('\ntaking it off again')
+        # dragging a worn card back down to the library, with a real drag
+        # rather than the tap, because the two are different paths
+        fld = p.query_selector('#wr-field .wr-card')
+        lib = p.query_selector('#wr-lib')
+        fb, lb = fld.bounding_box(), lib.bounding_box()
+        p.mouse.move(fb['x'] + fb['width'] / 2, fb['y'] + fb['height'] / 2)
+        p.mouse.down()
+        p.mouse.move(lb['x'] + lb['width'] / 2, lb['y'] + lb['height'] / 2, steps=10)
+        p.mouse.up()
+        p.wait_for_timeout(900)
+        check('it goes back to the library', p.evaluate(
+            "() => [document.querySelectorAll('#wr-field .wr-card').length,"
+            "       document.querySelectorAll('#wr-lib .wr-card').length]"), [0, 2])
+        check('and nothing is worn for that unit any more', p.evaluate(
+            "() => (window.__inner.WEAR.you || {}).knight || null"), None)
+        # put it back on for the rest of the run
+        p.evaluate("""() => { const c = [...document.querySelectorAll('#wr-lib .wr-card')]
+                 .find(c => c.dataset.skin === 'darkknight');
+            c.dispatchEvent(new PointerEvent('pointerdown',
+              {bubbles: true, clientX: 10, clientY: 10, pointerId: 1}));
+            c.dispatchEvent(new PointerEvent('pointerup',
+              {bubbles: true, clientX: 10, clientY: 10, pointerId: 1})); }""")
+        p.wait_for_timeout(700)
+        p.click('#wr-home')
+        p.wait_for_timeout(600)
+        check('Back returns to the account', p.evaluate(
+            "() => [document.getElementById('view-wardrobe').hidden,"
+            "       document.getElementById('view-account').hidden]"), [True, False])
 
         print('\nhanding one out from the keeper screen')
         # The same grant, done the way it will actually be done: the key is

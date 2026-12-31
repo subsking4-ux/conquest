@@ -1109,14 +1109,14 @@
       linear-gradient(180deg,var(--sp-stone) 0%,var(--sp-stone-dk) 100%);
     box-shadow:inset 0 var(--sp-px) 0 rgba(255,255,255,.07),0 -8px 24px rgba(0,0,0,.6);
   }
-  #view-hub .view-in,#view-guide .view-in,
+  #view-hub .view-in,#view-guide .view-in,#view-wardrobe .view-in,
   #view-account .view-in,#view-standings .view-in{position:relative;z-index:1}
 
   /* ---- the parchment every room is written on --------------------- */
   /* Same four offset shadows as the gate's board: the corner steps in by a
      pixel rather than curving, and there is no image to go stale. */
   #view-hub .view-in,#view-account .view-in,#view-standings .view-in,
-  #view-guide .view-in{
+  #view-guide .view-in,#view-wardrobe .view-in{
     padding:26px 22px 22px;color:var(--sp-ink);text-align:center;
     background:repeating-linear-gradient(90deg,rgba(0,0,0,.035) 0 2px,transparent 2px 5px),
       linear-gradient(180deg,var(--sp-parch-lt),var(--sp-parch) 62%,var(--sp-parch-dk));
@@ -1140,7 +1140,7 @@
      picks up ink instead of cream without knowing anything about it.
      Scoped to .view-in, so the night outside the parchment keeps the
      originals. */
-  #view-hub .view-in,#view-guide .view-in,
+  #view-hub .view-in,#view-guide .view-in,#view-wardrobe .view-in,
   #view-account .view-in,#view-standings .view-in{
     --cream:#241c14;            /* was near-white: now ink */
     --slate:#5b4733;            /* the quieter voice, still 5.8:1 on parchment */
@@ -1273,7 +1273,8 @@
      dark panel and the wrong one on parchment: it fades the ink toward the
      paper and these measured about 2.9. Muted here by colour instead. */
   #view-hub .restart.quiet,#view-account .restart.quiet,
-  #view-standings .restart.quiet,#view-guide .restart.quiet{opacity:1;color:#3a2b1c}
+  #view-standings .restart.quiet,#view-guide .restart.quiet,
+  #view-wardrobe .restart.quiet{opacity:1;color:#3a2b1c}
 
   /* ══ the roll: a sheet hung from a rod ════════════════════════════ */
   /* Standings is a list of names, so it hangs like one. An oak rod across
@@ -1623,7 +1624,7 @@
   #deckwrap .deck-sum{
     margin:14px 0 0;text-align:center;color:#3f2f1e;
     font-family:'Silkscreen',monospace;font-size:10px}
-  #deckwrap .deck-sum.full{color:#1f5a2c} #deckwrap .deck-sum.over{color:#8c1c1c}
+  #deckwrap .deck-sum.full{color:#1a4d26} #deckwrap .deck-sum.over{color:#8c1c1c}
   #deckwrap .deck-land{
     margin:7px 0 0;text-align:center;opacity:1;color:#5b4733;
     font-family:'Silkscreen',monospace;font-size:9px}
@@ -1721,51 +1722,51 @@
      the unit it belongs to along the bottom, the face between. Drag one
      up into the field to wear it. Only one skin per unit can be worn, so
      a second for the same unit is refused and says why. */
-  #view-account .wr-h{
-    font-family:'Press Start 2P',monospace;font-size:11px;color:var(--sp-crimson);
-    margin:22px 0 7px;text-align:center}
-  #view-account .wr-say,#view-account .wr-sub{
+  #view-wardrobe .midtitle{
+    font-family:'Press Start 2P',monospace;font-size:13px;letter-spacing:0;
+    color:var(--sp-crimson);margin:0 0 10px}
+  #view-wardrobe .wr-say,#view-wardrobe .wr-sub{
     font-family:'EB Garamond',Georgia,serif;font-size:15px;color:#5b4733;
     margin:0 0 10px;text-align:center}
-  #view-account .wr-sub{
+  #view-wardrobe .wr-sub{
     font-family:'Silkscreen',monospace;font-size:9px;color:#5f4a2e;
     margin:16px 0 8px;letter-spacing:.08em}
-  #view-account .wr-field{
+  #view-wardrobe .wr-field{
     display:flex;gap:8px;flex-wrap:wrap;justify-content:center;min-height:116px;
     padding:9px;background:rgba(255,255,255,.26);
     box-shadow:inset 0 0 0 2px rgba(92,61,40,.42)}
-  #view-account .wr-field.over{
+  #view-wardrobe .wr-field.over{
     background:rgba(255,255,255,.46);box-shadow:inset 0 0 0 2px var(--sp-crimson)}
-  #view-account .wr-field:empty::before{
+  #view-wardrobe .wr-field:empty::before{
     content:'nothing worn';align-self:center;margin:0 auto;
     font-family:'EB Garamond',Georgia,serif;font-size:15px;color:#7a6549}
   /* the library runs sideways rather than wrapping, so a long row of them
      stays one row and the field above is always in view */
-  #view-account .wr-lib{
+  #view-wardrobe .wr-lib{
     display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:9px;
     background:rgba(92,61,40,.10);
     box-shadow:inset 0 0 0 2px rgba(92,61,40,.30)}
-  #view-account .wr-lib.over{box-shadow:inset 0 0 0 2px var(--sp-crimson)}
-  #view-account .wr-card{
+  #view-wardrobe .wr-lib.over{box-shadow:inset 0 0 0 2px var(--sp-crimson)}
+  #view-wardrobe .wr-card{
     flex:0 0 auto;width:74px;padding:5px 4px;cursor:grab;border:0;border-radius:0;
     background:linear-gradient(180deg,#2a1b11 0%,#1c130d 100%);
     box-shadow:inset 0 0 0 2px var(--sp-oak-dk),inset 0 0 0 4px var(--sp-oak);
     display:flex;flex-direction:column;align-items:center;gap:4px}
-  #view-account .wr-card:active{cursor:grabbing}
-  #view-account .wr-card.lift{opacity:.45}
-  #view-account .wr-card .nm{
+  #view-wardrobe .wr-card:active{cursor:grabbing}
+  #view-wardrobe .wr-card.lift{opacity:.45}
+  #view-wardrobe .wr-card .nm{
     font-family:'Silkscreen',monospace;font-size:7px;line-height:1.35;
     color:#f0dcb4;text-align:center;min-height:19px;display:flex;
     align-items:center;overflow-wrap:anywhere}
-  #view-account .wr-card img{
+  #view-wardrobe .wr-card img{
     width:40px;height:40px;image-rendering:pixelated;display:block}
-  #view-account .wr-card .ut{
+  #view-wardrobe .wr-card .ut{
     font-family:'Silkscreen',monospace;font-size:7px;color:#c2a97e;
     letter-spacing:.06em}
-  #view-account .wr-note{
+  #view-wardrobe .wr-note{
     font-family:'EB Garamond',Georgia,serif;font-size:15px;min-height:22px;
     margin:10px 0 0;text-align:center;color:#8c1c1c}
-  #view-account .wr-note.ok{color:#1f5a2c}
+  #view-wardrobe .wr-note.ok{color:#1a4d26}
 
 </style>
   <div class="tray">
@@ -1922,18 +1923,24 @@
     <h1 class="midtitle" id="acc-who">—</h1>
     <div class="tally" id="acc-tally"></div>
 
-    <div id="acc-wardrobe" hidden>
-      <h3 class="wr-h">Wardrobe</h3>
-      <p class="wr-say" id="wr-say">Drag a skin into the field to wear it.</p>
-      <div class="wr-field" id="wr-field"></div>
-      <h4 class="wr-sub">Library</h4>
-      <div class="wr-lib" id="wr-lib"></div>
-      <p class="wr-note" id="wr-note"></p>
+    <div class="menu" id="acc-wr-menu" hidden>
+      <button class="big" id="acc-wardrobe-btn">Wardrobe</button>
     </div>
-
     <div class="menu"><button class="big" id="acc-out-btn">Sign out</button></div>
     <button class="restart quiet" id="acc-home2">Back</button>
   </div>
+</div></div>
+
+<div class="view" id="view-wardrobe" hidden><div class="view-in">
+  <h1 class="midtitle">Wardrobe</h1>
+  <p class="wr-say">Drag a skin up into the field to wear it, and back down to
+    take it off. One skin to a unit.</p>
+  <h4 class="wr-sub">In play</h4>
+  <div class="wr-field" id="wr-field"></div>
+  <h4 class="wr-sub">Library</h4>
+  <div class="wr-lib" id="wr-lib"></div>
+  <p class="wr-note" id="wr-note"></p>
+  <button class="restart quiet" id="wr-home">Back</button>
 </div></div>
 
 <div class="view" id="view-guide" hidden><div class="view-in guide">
@@ -8033,6 +8040,8 @@ function go(name) {
   el('view-guide').hidden = name !== 'guide';
   el('view-account').hidden = name !== 'account';
   el('view-standings').hidden = name !== 'standings';
+  el('view-wardrobe').hidden = name !== 'wardrobe';
+  if (name === 'wardrobe') renderWardrobe();
   el('view-admin').hidden = name !== 'admin';
   // the gate arrives once: every visit after the first finds it already there
   if (name === 'home') {
@@ -8420,6 +8429,9 @@ async function handSkin(take) {
   el('grant-who').value = '';
 }
 
+el('acc-wardrobe-btn').addEventListener('click', () => go('wardrobe'));
+el('wr-home').addEventListener('click', () => go('account'));
+
 el('grant-form').addEventListener('submit', e => { e.preventDefault(); handSkin(false); });
 el('grant-take').addEventListener('click', () => handSkin(true));
 
@@ -8754,12 +8766,12 @@ function skinCard(id) {
 }
 
 function renderWardrobe() {
-  const box = el('acc-wardrobe');
-  if (!box) return;
   const owned = ((me && me.skins) || []).filter(o => SKIN[o.skin]);
-  box.hidden = !owned.length;
-  if (!owned.length) return;
+  // the way in only exists once there is something behind it
+  const menu = el('acc-wr-menu');
+  if (menu) menu.hidden = !owned.length;
   const lib = el('wr-lib'), field = el('wr-field');
+  if (!lib || !field) return;
   lib.textContent = ''; field.textContent = '';
   el('wr-note').textContent = '';
   for (const o of owned) (o.worn ? field : lib).append(skinCard(o.skin));
@@ -9043,7 +9055,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   backIn, atBackPost, archerClose, archerMark, archerShot, SHAFT_FLY, worldX,
   shaftAngle, squareTargets, castSpell, bodyLane, arrowVolley,
   vested, vestWatch, vestBanner, reportResult, quitMatch, economyTick, newGame,
-  SKIN, faceFor, skinOn, renderWardrobe, wearFromAccount, get me() { return me; },
+  SKIN, faceFor, skinOn, renderWardrobe, wearFromAccount, skinCard, get me() { return me; },
   get WEAR() { return WEAR; }, set WEAR(v) { WEAR = v; },
   get ARCH_SIDE() { return ARCH_SIDE; }, get ARCH_BACK() { return ARCH_BACK; },
   mageIn, magePos, addCreature,
