@@ -82,6 +82,20 @@ with sync_playwright() as pw:
     print("  gold  host.you/guest.foe: ",
           host.evaluate("() => Math.round(__game().you.gold*10)/10"), "/",
           guest.evaluate("() => Math.round(__game().ai.gold*10)/10"))
+    # Walking out hands the other side the win. A drop holds a match open,
+    # because a dropped player may be back in a moment; a quit is a thing
+    # somebody chose, and until now it told the other side nothing at all.
+    print("\n-- the guest walks out --")
+    before = host.evaluate("() => __game().phase")
+    guest.evaluate("() => { __game().phase = 'war'; __inner.quitMatch(); }")
+    guest.wait_for_timeout(250)
+    flush(guest, host)
+    host.wait_for_timeout(600)
+    print("  host phase before/after:", before, "/",
+          host.evaluate("() => __game().phase"))
+    print("  and the host is the winner:",
+          host.evaluate("() => __game().winner"))
+
     print("\n  errors:", errs[:4] if errs else "none")
     br.close()
 srv.shutdown()

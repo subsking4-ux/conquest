@@ -208,7 +208,6 @@
       <button class="restart" id="quit">quit</button>
       <button class="restart" id="spytoggle">enemy</button>
       <button class="restart" id="pause">pause</button>
-      <button class="restart" id="restart">restart</button>
     </div>
     <div class="spy" id="spy" hidden>
       <span class="lbl">enemy</span>
@@ -4035,6 +4034,11 @@ function showCountIn() {
 // Pause belongs to the match, not to one screen. Whoever presses it, the host
 // records it and it reaches the other player in the next snapshot, so one
 // player can no longer carry on while the other is stopped.
+NET.on('quit', () => {
+  // They walked out. Reported from here like any other end, so the win is
+  // written down on this side the same way a win on the board would be.
+  if (G.phase !== 'over') endGame('you');
+});
 NET.on('refresh', () => {
   if (NET.role !== 'host' || G.aiRefreshUsed) return;
   G.aiRefreshUsed = true;                      // their mulligan, not the AI's
@@ -7869,7 +7873,6 @@ function arm(btn, label, go) {
   });
   return off;
 }
-const disarm = arm(el('restart'), 'restart', () => newGame());
 arm(el('quit'), 'quit', quitMatch);
 
 el('deckart').src = CARD_FACE.chest;        // the chest on the back of the deck
@@ -8417,8 +8420,17 @@ el('hub-go').addEventListener('click', () => {
 // and nothing was written down. Reported before the board is torn down,
 // because newGame clears the state the report is drawn from.
 function quitMatch() {
-  if (G.phase !== 'over') reportResult(false);
-  if (NET.role !== 'solo') { NET.close(); G.mirror = false; G.away = false; }
+  const live = G.phase !== 'over';
+  if (live) reportResult(false);
+  if (NET.role !== 'solo') {
+    // Tell them before the socket goes. A drop holds a match open, because
+    // a dropped player may be back in a moment, but walking out is a thing
+    // somebody chose and the other side has won. Sent before close, which
+    // flushes what is queued; if it never arrives they are no worse off
+    // than they were when a quit said nothing at all.
+    if (live) NET.send('quit', {});
+    NET.close(); G.mirror = false; G.away = false;
+  }
   el('waitbar').hidden = true;
   newGame();
   hubStep('foe');
