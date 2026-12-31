@@ -1,9 +1,13 @@
 """The gallery spells a card out, and spells it out from the rules.
 
-The terse line under each name was always built from R. The hover panel is
-built from R too, in the same pass, so the two cannot drift apart or drift
-from the game -- which is the whole reason the catalog is generated rather
-than written down.
+The terse line under each name was always built from R. The back of the
+card is built from R too, in the same pass, so the two cannot drift apart
+or drift from the game -- which is the whole reason the catalog is
+generated rather than written down.
+
+An entry is a flash card on every device now. It used to float its numbers
+in a panel for anyone with a mouse and only turn over for a thumb, so this
+suite checks the turn in both chairs.
 """
 import sys
 
@@ -41,17 +45,30 @@ def main():
               page.evaluate("() => document.querySelectorAll('.catalog .entry .tip').length"),
               page.evaluate('() => __inner.DECK_ORDER.length'))
 
-        # the panel is hidden until hovered, then it is not
-        check('the panel keeps out of the way',
-              page.evaluate("() => getComputedStyle("
-                            "document.querySelector('.catalog .entry .tip')).visibility"),
-              'hidden')
+        # ---- the card turns over, on a laptop too ----
+        back = ("() => getComputedStyle("
+                "document.querySelector('.catalog .entry .tip')).display")
+        front = ("() => getComputedStyle("
+                 "document.querySelector('.catalog .entry .say')).display")
+        check('the numbers keep out of the way', page.evaluate(back), 'none')
+        # a mouse resting on a card must not turn it: that was the old panel
         page.locator('.catalog .entry').first.hover()
         page.wait_for_timeout(400)
-        check('and shows on hover',
+        check('and hovering alone does not turn it', page.evaluate(back), 'none')
+        page.locator('.catalog .entry').first.click()
+        page.wait_for_timeout(400)
+        check('clicking turns it over', page.evaluate(back), 'block')
+        check('and the description goes with it', page.evaluate(front), 'none')
+        check('the numbers sit in the flow, not over the list',
               page.evaluate("() => getComputedStyle("
-                            "document.querySelector('.catalog .entry .tip')).visibility"),
-              'visible')
+                            "document.querySelector('.catalog .entry .tip')).position"),
+              'static')
+        check('the hint reads the same on a laptop as on a phone',
+              page.evaluate("() => document.querySelector('.catalog .entry .more')"
+                            ".textContent"), 'turn it back')
+        page.locator('.catalog .entry').first.click()
+        page.wait_for_timeout(300)
+        check('clicking again turns it back', page.evaluate(back), 'none')
 
         # numbers come from the rules, so changing a rule changes the words
         said = page.evaluate("() => __inner.plainly('knight').join(' ')")
@@ -121,10 +138,11 @@ def main():
         # so comparing the two says nothing about who owns one.
         check('the inner box never takes the scrollbar',
               page.evaluate("() => getComputedStyle("
-                            "document.querySelector('.guide')).overflowY"), 'visible')
+                            "document.querySelector('#view-gallery .guide')).overflowY"),
+              'visible')
         check('the window is what scrolls when there is more than fits',
               page.evaluate("() => getComputedStyle("
-                            "document.getElementById('view-guide')).overflowY"), 'auto')
+                            "document.getElementById('view-gallery')).overflowY"), 'auto')
 
         # ---- a thumb has to be able to reach it ----
         # A div is not a control: iOS does not reliably fire click on one,
@@ -140,9 +158,9 @@ def main():
         tp.tap('#home-info'); tp.tap('#info-gallery')
         tp.wait_for_timeout(1200)
 
-        check('the page says it can be tapped',
+        check('the page says it can be turned over',
               tp.evaluate("() => document.querySelector('.catalog .entry .more').textContent"),
-              'tap for the numbers')
+              'turn it over for the numbers')
         check('and the entry is a control, not a div',
               tp.evaluate("() => document.querySelector('.catalog .entry')"
                           ".getAttribute('role')"), 'button')
@@ -160,7 +178,7 @@ def main():
             " inFlow: getComputedStyle(t).position === 'static',"
             " onScreen: r.top < innerHeight && r.bottom > 0 && r.height > 0 }; }")
         check('tapping the last entry opens it', low['open'], True)
-        check('the panel sits in the flow on a phone', low['inFlow'], True)
+        check('the numbers sit in the flow on a phone', low['inFlow'], True)
         check('so it cannot open below the fold', low['onScreen'], True)
 
         tp.tap('.catalog .entry:last-child')

@@ -526,41 +526,43 @@
   .kpanel .blurb{margin:0 0 10px}
   .kpanel .fields{margin:0}
   .kfoot{display:flex;gap:10px;justify-content:center;align-items:center}
-  /* Hover an entry and the numbers are spelled out under it. */
-  .entry{position:relative}
-  .entry .tip{position:absolute;left:0;right:0;top:calc(100% - 4px);z-index:6;
-    opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none;
-    background:#221c31;border:1px solid var(--line);border-radius:11px;
-    padding:11px 13px;text-align:left;box-shadow:0 14px 34px rgba(0,0,0,.55)}
-  .entry .tip div{font-size:11.5px;line-height:1.75;color:var(--slate)}
-  .entry .tip div:first-child{color:var(--cream)}
-  /* Hover opens it where there is a pointer to hover with; a tap opens it
-     anywhere, which is the only way a phone can reach it at all. */
-  @media (hover: hover) { .entry:hover .tip{opacity:1;visibility:visible} }
-  .entry.open .tip{opacity:1;visibility:visible}
-  .entry{cursor:pointer}
-  /* Where there is no pointer the panel sits in the flow and pushes the
-     list down, rather than hanging over whatever is beneath it. Floating
-     it meant an entry near the foot of the screen opened its numbers below
-     the fold, which from the chair looks exactly like nothing happening. */
-  /* With no pointer the entry is a card to turn over rather than a panel to
-     open: the numbers take the description's place in the same column, the
-     art and the name stay put, and a second tap turns it back. Hung below
-     as a panel it was a second flex item beside the text, which squeezed it
-     into a strip a few words wide. */
-  @media (hover: none) {
-    .entry .tip{position:static;opacity:1;visibility:visible;display:none;
-      margin:0;padding:0;background:none;border:0;box-shadow:none;border-radius:0}
-    .entry.open .say{display:none}
-    .entry.open .tip{display:block;animation:turn .16s ease-out}
-    .entry .tip div{color:var(--cream)}
-    .entry .tip div:first-child{color:var(--gold)}
-  }
-  @keyframes turn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+  /* A card entry is a flash card. The description is its front, the
+     numbers are its back, and one tap or click turns it over where it
+     stands: the art and the name hold still, the numbers take the
+     description's place in the same column, and turning it again puts
+     it back.
+
+     It used to do that only where there was no pointer to hover with.
+     Anything with a mouse got an absolutely positioned panel hung under
+     the card instead, which covered whatever was beneath it and, for a
+     card near the foot of a list, opened below the fold -- from the
+     chair that looks exactly like nothing happening. One behaviour now,
+     on every device, and the floating panel is gone. */
+  .entry{position:relative;cursor:pointer}
+  .entry .tip{display:none;text-align:left}
+  .entry.open .say{display:none}
+  .entry.open .tip{display:block;animation:turn .2s ease-out}
+  .entry .tip div{font-size:11.5px;line-height:1.75;color:var(--cream)}
+  .entry .tip div:first-child{color:var(--gold)}
+  /* hinged along the top edge, so it reads as the card turning rather
+     than as one block of text swapping for another */
+  @keyframes turn{
+    from{opacity:0;transform:perspective(460px) rotateX(-64deg)}
+    to{opacity:1;transform:none}}
+  .entry .tip{transform-origin:top center}
+  @media (prefers-reduced-motion: reduce){ .entry.open .tip{animation:none} }
   .entry .more{font-size:10px;color:var(--slate);opacity:.75;margin-top:5px;
     letter-spacing:.04em}
-  @media (hover: hover) { .entry .more{display:none} }
   .entry.open .more{color:var(--gem);opacity:1}
+  /* Under every card at once it is seventeen copies of one sentence. Where
+     there is a pointer it belongs to the card the pointer is on, and to one
+     already turned; a thumb has no hover, so there it always shows. Hidden
+     by visibility rather than display, so the list does not jump a line
+     taller as the mouse crosses it. */
+  @media (hover: hover) {
+    .entry .more{visibility:hidden}
+    .entry:hover .more,.entry:focus-visible .more,.entry.open .more{visibility:visible}
+  }
 
   #acc-tally .sub span{color:var(--slate);opacity:.72;font-size:11.5px}
   #acc-tally .sub b{opacity:.78;font-weight:400}
@@ -1856,21 +1858,14 @@
   }
 
 
-  /* ---- the numbers panel, on parchment ----------------------------
-     An entry's tip is a dark card carrying --cream and --slate text,
-     which is right against the night and wrong in a room: the palette
-     re-cut above turns both of those to ink, and ink on #221c31 is the
-     least readable thing in the game. No audit ever saw it, because it
-     is hidden until you hover or tap the card. Here it is a slip of
-     paper pinned under the entry instead. */
-  .room .entry .tip{
-    background:var(--sp-parch-lt);border:0;border-radius:0;
-    box-shadow:0 0 0 var(--sp-px) var(--sp-edge),
-      inset 0 0 0 var(--sp-px) var(--sp-parch-dk),
-      inset 0 0 0 calc(var(--sp-px) * 2) var(--sp-oak),
-      0 10px 24px rgba(0,0,0,.45)}
+  /* ---- the back of a card, on parchment ---------------------------
+     The numbers carry --cream and --slate, which are right against the
+     night; the rooms re-cut both to ink, and for a while the back of a
+     card was ink on the dark panel it used to be drawn in. There is no
+     panel now -- it is ink on the same paper as the front, with the
+     price line in crimson to part it from the rest. */
   .room .entry .tip div{color:#4a3828}
-  .room .entry .tip div:first-child{color:var(--sp-crimson)}
+  .room .entry .tip div:first-child{color:#8a2020}
   .room .entry .more{color:#5e4a33;opacity:1}
   .room .entry.open .more{color:var(--sp-crimson)}
 
@@ -2195,9 +2190,9 @@
      scrolls and goes two cards abreast on a laptop, as it did in the guide. -->
 <div class="view room night tall" id="view-gallery" hidden><div class="view-in guide">
   <h1 class="midtitle">Card gallery</h1>
-  <p class="gal-say">Hover a card for its exact numbers, or tap it on a phone.
-     They are read out of the rules as the game runs, so they cannot drift
-     from what actually happens on the field.</p>
+  <p class="gal-say">Turn a card over for its exact numbers. They are read
+     out of the rules as the game runs, so they cannot drift from what
+     actually happens on the field.</p>
   <div class="catalog" id="catalog"></div>
   <div class="menu"><button class="big" id="gallery-back">Back</button></div>
 </div></div>
@@ -8786,7 +8781,7 @@ function renderCatalog() {
       row.classList.toggle('open', !was);
       const m = row.querySelector('.more');
       if (m) m.textContent = row.classList.contains('open')
-        ? 'tap to turn it back' : 'tap for the numbers';
+        ? 'turn it back' : 'turn it over for the numbers';
     };
     // A scroll that begins on an entry must not count as a tap, so the
     // pointer has to come up near where it went down.
@@ -8806,7 +8801,7 @@ function renderCatalog() {
 
     const more = document.createElement('div');
     more.className = 'more';
-    more.textContent = 'tap for the numbers';
+    more.textContent = 'turn it over for the numbers';
     // front and back in one column, with the hint under whichever is showing
     what.append(top, say, tip, more);
     row.append(art, what);

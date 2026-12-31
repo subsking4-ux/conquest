@@ -14,7 +14,10 @@
 # the rooms re-cut --cream to ink, so for a while it was ink on near-black
 # and no audit saw it, because it is hidden until you hover or tap.
 
+import io as _io
 import sys
+
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 BASE = 'http://127.0.0.1:8787'
@@ -33,25 +36,52 @@ def ok(what, cond):
     check(what, bool(cond), True)
 
 
-# contrast of every line in a node, against the first solid colour above it
-LUM = """(sel) => {
-  const lum = c => { const [r,g,b] = c.match(/[\\d.]+/g).slice(0,3).map(Number);
-    const f = v => { v/=255; return v<=.03928 ? v/12.92 : Math.pow((v+.055)/1.055,2.4); };
-    return .2126*f(r)+.7152*f(g)+.0722*f(b); };
-  const solid = e => { for (let n=e; n; n=n.parentElement) {
-      const b = getComputedStyle(n).backgroundColor;
-      if (b && !/rgba\\(0, 0, 0, 0\\)|transparent/.test(b)) {
-        const a = Number((b.match(/[\\d.]+/g)||[])[3] ?? 1);
-        if (a > .85) return b; } }
-    return 'rgb(255,255,255)'; };
-  const out = [];
-  for (const d of document.querySelectorAll(sel)) {
-    if (!d.textContent.trim()) continue;
-    const a = lum(getComputedStyle(d).color) + .05, b = lum(solid(d)) + .05;
-    out.push([d.textContent.trim().slice(0,40), Math.max(a,b)/Math.min(a,b)]);
-  }
-  return out;
-}"""
+# Contrast, measured off the rendered page rather than off the cascade.
+# Walking up for the first solid ancestor colour is what a stylesheet says,
+# not what the screen shows: the back of a card has no background of its
+# own and sits on a gradient, which has no backgroundColor at all, so that
+# walk goes straight past the paper and lands on the night behind it and
+# calls legible ink 1.65. The paper is photographed instead, with the text
+# taken out of the picture so only what is under it is sampled.
+BOXES = """(sel) => [...document.querySelectorAll(sel)]
+  .filter(d => d.textContent.trim())
+  .map(d => { const r = d.getBoundingClientRect();
+    return { t: d.textContent.trim().slice(0,40), fg: getComputedStyle(d).color,
+             box: [Math.round(r.left), Math.round(r.top),
+                   Math.round(r.right), Math.round(r.bottom)] }; })"""
+INK = "(sel, on) => { for (const d of document.querySelectorAll(sel))" \
+      " d.style.color = on ? '' : 'transparent'; }"
+
+
+def _lum(c):
+    def f(v):
+        v /= 255
+        return v / 12.92 if v <= .03928 else ((v + .055) / 1.055) ** 2.4
+    return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2])
+
+
+def contrast(page, sel):
+    """(text, ratio) for each line matching sel, off the pixels."""
+    rows = page.evaluate(BOXES, sel)
+    if not rows:
+        return []
+    page.evaluate(INK, [sel, False])
+    page.wait_for_timeout(150)
+    shot = Image.open(_io.BytesIO(page.screenshot())).convert('RGB')
+    page.evaluate(INK, [sel, True])
+    out = []
+    for r in rows:
+        x0, y0, x1, y1 = r['box']
+        x0, y0 = max(0, x0), max(0, y0)
+        x1, y1 = min(shot.width, x1), min(shot.height, y1)
+        if x1 - x0 < 2 or y1 - y0 < 2:
+            continue
+        bg = shot.crop((x0, y0, x1, y1)).resize((1, 1), Image.BOX).getpixel((0, 0))
+        fg = [int(v) for v in r['fg'].replace('rgba', 'rgb').split('(')[1]
+              .split(')')[0].split(',')[:3]]
+        a, b = _lum(fg) + .05, _lum(bg) + .05
+        out.append([r['t'], max(a, b) / min(a, b)])
+    return out
 
 shown = "(v) => !document.getElementById('view-' + v).hidden"
 
@@ -125,12 +155,23 @@ with sync_playwright() as pw:
     deck = page.evaluate("() => __inner.DECK_ORDER.length")
     check('every card in the order is on the shelf', cards, deck)
 
-    print('a card opened')
-    page.evaluate("() => document.querySelectorAll('#view-gallery .catalog .entry')[1]"
-                  ".classList.add('open')")
-    page.wait_for_timeout(400)
-    lines = page.evaluate(LUM, '#view-gallery .catalog .entry.open .tip div')
-    ok('the numbers panel says something', len(lines) >= 3)
+    print('a card turned over')
+    # the shelf keeps its scroll between visits, and a card measured off
+    # the top of the window is clipped to nothing rather than read
+    page.evaluate("() => { const e = document.querySelectorAll("
+                  "'#view-gallery .catalog .entry')[1];"
+                  " e.classList.add('open');"
+                  " e.scrollIntoView({ block: 'center' }); }")
+    page.wait_for_timeout(600)
+    turned = page.evaluate(
+        "() => { const e = document.querySelectorAll('#view-gallery .entry')[1];"
+        " return [getComputedStyle(e.querySelector('.tip')).display,"
+        " getComputedStyle(e.querySelector('.say')).display,"
+        " getComputedStyle(e.querySelector('.tip')).position]; }")
+    check('the numbers take the description\'s place', turned[:2], ['block', 'none'])
+    check('in the flow, not hanging over the list', turned[2], 'static')
+    lines = contrast(page, '#view-gallery .catalog .entry.open .tip div')
+    ok('the back of the card says something', len(lines) >= 3)
     faint = [[t, round(c, 2)] for t, c in lines if c < 4.5]
     check('and every line of it is readable', faint, [])
 
