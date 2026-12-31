@@ -4248,19 +4248,31 @@ const NET = {
     this.room = r; this.code = code; this.role = asHost ? 'host' : 'guest';
     this.heard = this.since = performance.now() / 1000;
     this.partner = '';
+    // Who this is, for this joining. The host deals once for each mark it
+    // meets, so a greeting and its answer are one arrival and a guest who
+    // leaves and comes back is another.
+    this.mark = Math.random().toString(36).slice(2, 10);
+    this.answered = false;
+    this.dealtFor = null;
     try { r.on('c', (...a) => NET.receive(a)); } catch (e) { return 'this view may not send or hear'; }
     try { r.presence({ tag: MYTAG, role: this.role }); } catch (e) {}
-    this.send('hello', { role: this.role, deck: myDeck(), who: myDeckName(),
-                         wear: WEAR.you });
+    this.send('hello', { role: this.role, mark: this.mark, deck: myDeck(),
+                         who: myDeckName(), wear: WEAR.you });
     return null;
   },
 
   close() {
     if (this.room && this.room.leave) { try { this.room.leave(); } catch (e) {} }
     this.room = null; this.role = 'solo'; this.code = ''; this.partner = '';
+    this.mark = ''; this.answered = false; this.dealtFor = null;
     // What the other player brought goes with them; keeping it meant the next
-    // match was dealt from the last opponent's deck.
+    // match was dealt from the last opponent's deck. Their skin is the same
+    // kind of leftover and was not being dropped: the next person you met
+    // took the field in the last one's colours until they happened to greet
+    // you, and if they never did -- which is what the queue arranged -- they
+    // wore them all match.
     this.theirDeck = null; this.theirName = '';
+    WEAR = { you: WEAR.you || {}, foe: {} };
     this.shared = true; this.joinWhy = '';
     // The handlers are not session state: they are wired once when the page
     // loads and are the only way a message ever reaches the game. Clearing
@@ -4276,7 +4288,29 @@ const NET = {
   }
 };
 
-NET.on('hello', body => {
+/* ---- the greeting ------------------------------------------------
+   Both sides greet the room the moment they join it, and whoever is
+   already standing there hears it. In a friend match that is always
+   the host: it makes the room and waits, so the guest's greeting lands
+   on somebody.
+
+   The queue does not work that way. It tells the second player at once
+   and the first on their next poll, up to two seconds later -- so the
+   guest greets an empty room, and by the time the host arrives the
+   words are gone. The host then knew neither what the guest was
+   wearing nor, worse, what deck they had brought, and dealt a rated
+   match against the standard muster whatever the other player had
+   mustered. The guest saw everything; the host saw nothing. Which is
+   exactly how it looked from the chair: your skin showed to them and
+   theirs did not show to you.
+
+   So a greeting is now answered. Either side may be the one who spoke
+   into an empty room, so either side may be the one who has to speak
+   again. The answer is 'also' rather than another 'hello', and 'also'
+   is never answered, which is what stops the two of them bowing at
+   each other for the rest of the match.
+   ------------------------------------------------------------------- */
+function metThem(body) {
   // their deck first, then deal: the host shuffles both, so it cannot lay a
   // card until it knows what the other player brought
   if (body && body.deck && deckLegal(body.deck)) NET.theirDeck = body.deck;
@@ -4294,23 +4328,8 @@ NET.on('hello', body => {
     }
   }
   WEAR = { you: WEAR.you || {}, foe: theirs };
-  if (NET.role === 'host') {
-    NET.send('hello', { role: 'host', deck: myDeck(), who: myDeckName(),
-                        wear: WEAR.you });
-    newGame();                       // re-dealt now that both decks are known
-    // That re-deal clears the hold, and the count with it. The next frame then
-    // sees a partner already present and a hold already false, so the
-    // hold-to-count handover it was waiting on could never happen and nobody
-    // ever saw three, two, one. Start it here, where the arrival is known.
-    G.hold = false;
-    // A rated match is heralded first: who the keep found you, and what
-    // they are worth. The host holds the count back for as long as that
-    // card is up, and both sides clear the card when the count starts, so
-    // they come out of it together without a word being sent about it.
-    if (NET.bout) setTimeout(() => { if (G.phase !== 'over') G.cd = COUNT_IN; }, HERALD_MS);
-    else G.cd = COUNT_IN;
-    pushSnap(true);
-  } else {
+  if (NET.role === 'host') hostDeals(body);
+  else {
     // The watcher deals nothing, so it would never learn what either side
     // brought and its end scroll showed the standard muster twice. The two
     // decks were exchanged in this very greeting; it only had to keep them.
@@ -4318,7 +4337,42 @@ NET.on('hello', body => {
     G.deckFoe = NET.theirDeck || STANDARD;
   }
   lobbySay('joined \u2014 playing ' + (NET.role === 'host' ? 'the near side' : 'the far side'));
+}
+
+// Once for each person who arrives, not once for each word they say: the
+// host now hears a greeting and an answer, and dealing twice would re-deal
+// the board after the count had started. Their own mark says who they are,
+// so a genuinely new guest in the same room still gets a fresh deal.
+function hostDeals(body) {
+  const mark = (body && body.mark) ? String(body.mark).slice(0, 24) : '';
+  if (NET.dealtFor === mark) return;
+  NET.dealtFor = mark;
+  newGame();                       // re-dealt now that both decks are known
+  // That re-deal clears the hold, and the count with it. The next frame then
+  // sees a partner already present and a hold already false, so the
+  // hold-to-count handover it was waiting on could never happen and nobody
+  // ever saw three, two, one. Start it here, where the arrival is known.
+  G.hold = false;
+  // A rated match is heralded first: who the keep found you, and what
+  // they are worth. The host holds the count back for as long as that
+  // card is up, and both sides clear the card when the count starts, so
+  // they come out of it together without a word being sent about it.
+  if (NET.bout) setTimeout(() => { if (G.phase !== 'over') G.cd = COUNT_IN; }, HERALD_MS);
+  else G.cd = COUNT_IN;
+  pushSnap(true);
+}
+
+NET.on('hello', body => {
+  metThem(body);
+  // answer once, whichever chair this is
+  if (!NET.answered) {
+    NET.answered = true;
+    NET.send('also', { role: NET.role, mark: NET.mark, deck: myDeck(),
+                       who: myDeckName(), wear: WEAR.you });
+  }
 });
+// an answer is kept and not answered back
+NET.on('also', body => metThem(body));
 NET.on('snap', body => { if (NET.role === 'guest' && body) applySnapshot(mirrorSnap(body)); });
 NET.on('play', body => {
   if (NET.role !== 'host' || !body) return;
@@ -9545,7 +9599,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   SKIN, faceFor, skinOn, renderWardrobe, wearFromAccount, skinCard, get me() { return me; },
   get WEAR() { return WEAR; }, set WEAR(v) { WEAR = v; },
   get ARCH_SIDE() { return ARCH_SIDE; }, get ARCH_BACK() { return ARCH_BACK; },
-  mageIn, magePos, addCreature,
+  mageIn, magePos, addCreature, startQueue, stopQueue, herald,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,
   larder, nextMeal, nextWheat, wheatLine, eachMouth, production, fallsIn, foresee,
   mealSecOf, dmgOf, CARD, ZONE_D, YOU_Z, FOE_Z, YOU_HIT_Z, FOE_HIT_Z, CONTACT,
