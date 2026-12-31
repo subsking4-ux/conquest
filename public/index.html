@@ -618,6 +618,13 @@
     color:var(--cream);background:rgba(0,0,0,.28);border:1px solid var(--line);
     letter-spacing:.04em}
   .fields input:focus{outline:none;border-color:#6a5f91}
+  /* the browser's own dropdown is white, which on this panel reads as a
+     hole cut in it */
+  .fields select{font:inherit;font-size:15px;padding:13px 14px;border-radius:8px;
+    color:var(--cream);background:rgba(0,0,0,.28);border:1px solid var(--line);
+    letter-spacing:.04em;width:100%;appearance:none;-webkit-appearance:none}
+  .fields select:focus{outline:none;border-color:#6a5f91}
+  .fields select option{color:#15121d;background:#e8e2d4}
   .fields .menu{margin:8px 0 0}
   .blurb.small{font-size:11px;line-height:1.75;margin-top:18px}
   .tally{display:flex;flex-direction:column;gap:7px;margin:0 0 22px;font-size:13px}
@@ -1853,6 +1860,23 @@
           <div class="menu"><button class="big" type="submit">Reset it</button></div>
         </form>
         <p class="lob-note" id="reset-note"></p>
+      </section>
+      <section class="kpanel">
+        <h3 class="kh">Hand out a skin</h3>
+        <p class="blurb small">A skin changes how a card and its bodies look and
+          nothing else &mdash; no card plays differently for owning one. It arrives
+          in their library unworn; they put it on themselves from the wardrobe
+          on their account page.</p>
+        <form class="fields" id="grant-form" autocomplete="off">
+          <input id="grant-who" autocomplete="off" spellcheck="false"
+                 autocapitalize="none" placeholder="their name">
+          <select id="grant-skin"></select>
+          <div class="menu">
+            <button class="big" type="submit">Give it</button>
+            <button class="big" type="button" id="grant-take">Take it back</button>
+          </div>
+        </form>
+        <p class="lob-note" id="grant-note"></p>
       </section>
       <section class="kpanel">
         <h3 class="kh">End the season</h3>
@@ -8370,6 +8394,35 @@ async function keeperState() {
   return open;
 }
 
+// Handing one out. The key is the one already held in this screen, so it is
+// typed here once and goes no further; leaving the screen forgets it.
+function fillSkinList() {
+  const pick = el('grant-skin');
+  if (!pick || pick.options.length) return;
+  for (const id in SKIN) {
+    const o = document.createElement('option');
+    o.value = id;
+    o.textContent = SKIN[id].name + ' \u2014 ' + SKIN[id].unit;
+    pick.append(o);
+  }
+}
+
+async function handSkin(take) {
+  const who = el('grant-who').value.trim(), skin = el('grant-skin').value;
+  if (!who) return say(el('grant-note'), 'a name, please', true);
+  if (!skin) return say(el('grant-note'), 'there are no skins to give', true);
+  const out = await asKeeper('/admin/grant', 'POST',
+                             { name: who, skin: skin, take: !!take });
+  if (out.bad) return say(el('grant-note'), out.bad, true);
+  say(el('grant-note'), take
+    ? SKIN[skin].name + ' taken back from ' + who
+    : who + ' has ' + SKIN[skin].name + ' \u2014 it is in their library', false);
+  el('grant-who').value = '';
+}
+
+el('grant-form').addEventListener('submit', e => { e.preventDefault(); handSkin(false); });
+el('grant-take').addEventListener('click', () => handSkin(true));
+
 el('admin-form').addEventListener('submit', async e => {
   e.preventDefault();
   keeperKey = el('admin-key').value;
@@ -8381,6 +8434,7 @@ el('admin-form').addEventListener('submit', async e => {
     say(el('admin-note'), 'the key is set', false);
     await keeperState();
   }
+  fillSkinList();
   await loadRoll();
 });
 
@@ -8391,6 +8445,7 @@ function lockKeeper() {
   say(el('reset-note'), '', false);
   say(el('season-note'), '', false);
   el('reset-who').value = ''; el('reset-pass').value = '';
+  el('grant-who').value = ''; say(el('grant-note'), '', false);
   el('admin-key').value = '';
   el('admin-form').hidden = false;
   el('keeperwork').hidden = true;

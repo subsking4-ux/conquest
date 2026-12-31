@@ -176,6 +176,32 @@ def main():
                  return r.status; }""")
         check('and nor can its owner wear what they were never given', owned, 403)
 
+        print('\nhanding one out from the keeper screen')
+        # The same grant, done the way it will actually be done: the key is
+        # typed into that screen and never leaves it.
+        k = ctx.new_page()
+        k.goto(BASE + '/?keeper=1')
+        k.wait_for_function("() => document.getElementById('admin-key')", timeout=40000)
+        k.fill('#admin-key', KEY)
+        k.click('#admin-go')
+        k.wait_for_timeout(1800)
+        check('the key opens the screen', k.evaluate(
+            "() => document.getElementById('keeperwork').hidden"), False)
+        check('and the skins are listed to choose from', k.evaluate(
+            "() => [...document.querySelectorAll('#grant-skin option')]"
+            ".map(o => o.value)"), ['darkknight'])
+        k.fill('#grant-who', WHO)
+        k.click('#grant-form button[type=submit]')
+        k.wait_for_timeout(1500)
+        check('it says who has it now', 'Dark Knight' in k.evaluate(
+            "() => document.getElementById('grant-note').textContent"), True)
+        k.fill('#grant-who', 'nobody' + STAMP)
+        k.click('#grant-form button[type=submit]')
+        k.wait_for_timeout(1500)
+        check('and refuses a name that is not there', k.evaluate(
+            "() => document.getElementById('grant-note').textContent"),
+            'nobody by that name')
+
         print('\nconsole: ' + (repr(broke[:2]) if broke else 'clean'))
         check('no page errors', broke, [])
         br.close()
