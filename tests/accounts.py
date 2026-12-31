@@ -351,6 +351,31 @@ with sync_playwright() as pw:
                       k.evaluate("async () => (await __inner.api('/me')).you.musters"))
         check("a muster name cannot run away with itself", longest <= 40, True)
 
+        # The per-muster ledger has not always existed and nothing went back
+        # to fill it in, so for an older account the sub-rows come to less
+        # than the line above them. The difference is given its own row
+        # rather than left for the reader to spot and distrust.
+        def tallied(wins, losses, musters):
+            return k.evaluate("""([r, m]) => { __inner.go('account');
+                __inner.tally(r, m);
+                return [...document.getElementById('acc-tally').children]
+                  .map(d => d.textContent.replace(/\\u00a0/g, '').trim()); }""",
+                [{'wins': wins, 'losses': losses, 'pvpWins': 1, 'pvpLosses': 2},
+                 musters])
+
+        gap = tallied(10, 4, [{'name': 'the standard muster', 'wins': 6, 'losses': 2}])
+        check("the unattributed matches get a row of their own",
+              [r for r in gap if r.startswith('before this was kept')],
+              ['before this was kept4 \u2013 2  \u00b7  67%'])
+        check("and the sub-rows now add up to the line above them",
+              6 + 4 == 10 and 2 + 2 == 4, True)
+        exact = tallied(10, 4, [{'name': 'the standard muster', 'wins': 10, 'losses': 4}])
+        check("no such row when the musters already account for everything",
+              any(r.startswith('before this was kept') for r in exact), False)
+        none = tallied(10, 4, [])
+        check("nor when there are no musters to be short of",
+              any(r.startswith('before this was kept') for r in none), False)
+
         # ---- clearing a record, and ending a season ----
         print("\n-- clearing records and ending a season --")
         k.evaluate("async () => { await __inner.api('/result','POST',{won:true,pvp:true}); }")

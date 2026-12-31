@@ -9191,6 +9191,17 @@ function tally(r, musters) {
   // you. Only the ones actually met are listed.
   for (const m of (musters || []))
     host.append(line('\u00a0\u00a0' + m.name, m.wins, m.losses, 'sub'));
+  // The ledger that says which muster a match was against has not always
+  // existed, and nothing went back to fill it in. So the sub-rows can come
+  // to less than the line above them, with nothing to say why. The
+  // remainder is given its own row rather than left to be noticed: this is
+  // arithmetic on numbers already on the screen, not a record of anything.
+  const told = (musters || []).reduce((n, m) => n + m.wins + m.losses, 0);
+  if (musters && musters.length && r.wins + r.losses > told) {
+    const w = r.wins - musters.reduce((n, m) => n + m.wins, 0);
+    const l = r.losses - musters.reduce((n, m) => n + m.losses, 0);
+    host.append(line('\u00a0\u00a0before this was kept', w, l, 'sub'));
+  }
   host.append(line('against friends', r.pvpWins, r.pvpLosses));
   // Rated play is its own thing: it is the only record that reaches the
   // board, and it carries a standing as well as a tally.
@@ -9515,7 +9526,7 @@ window.__slot = (side, lane) => slotOf(side, lane);
 window.__sprites = { UNIT_SRC, UNIT_IMG, SW, SH };
 // the pieces the test harness cannot reach from outside the script scope
 window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, orderTactic,
-  attachVisual, placeVisual, dropVisual, plainly, renderCatalog, renderRanks,
+  attachVisual, placeVisual, dropVisual, plainly, renderCatalog, renderRanks, tally,
   TIERS, tierOf, FX, stepWarp,
   WARP_TEX, markColumn,
   tacticPick, tacticPickOne, armTactic, toggleChosen, chosenMen,
