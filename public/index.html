@@ -4594,6 +4594,22 @@ function damageCastle(which, amount) {
 }
 // a spell lands on a square, so it catches whatever is physically standing in
 // it — rostered workers and any loose knight who has marched into the area
+// Which square a body is standing in. Deliberately not laneAt, which answers
+// a different question: that one takes a band around each lane and says -1
+// between them, which is what you want when deciding whether a card may be
+// dropped somewhere, and exactly what you do not want here. The lanes are 5.4
+// apart and 4.8 wide, so bands leave a gap, and a man caught in one would be
+// in no square at all -- which is the hole this is here to close. Nearest
+// centre wins, so a body is always in exactly one square.
+function bodyLane(x) {
+  let best = 0, bd = Infinity;
+  for (let i = 0; i < LANE_X.length; i++) {
+    const d = Math.abs(x - LANE_X[i]);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+
 function squareTargets(slot) {
   const near = slot.side === 'you';
   const z = near ? YOU_Z : FOE_Z, half = ZONE_D / 2;
@@ -4606,7 +4622,16 @@ function squareTargets(slot) {
   const lo = Math.min(z - half, wall), hi = Math.max(z + half, wall);
   const out = slot.units.map(u => ({ u, slot }));
   for (const k of G.knights) {
-    if (k.dead || k.gone || k.lane !== slot.lane) continue;
+    if (k.dead || k.gone) continue;
+    // Where the body is, not where the orders say it belongs. A Tactics
+    // order sets k.lane to the destination at once and then walks the body
+    // across, which is what makes the move a diagonal rather than a jump --
+    // so for as long as that walk lasts the man was listed in a square he
+    // had not reached and missing from the one he was standing in. A spell
+    // on the square he was crossing went straight through him. Tactics was
+    // handing out a few seconds of immunity, and buying it was free: order a
+    // man sideways and back and nothing could touch him on the way.
+    if (bodyLane(worldX(k)) !== slot.lane) continue;
     if (k.z < lo || k.z > hi) continue;
     out.push({ u: k, slot: null });
   }
@@ -8602,7 +8627,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   tacticTap, badTactic, TACTIC_MAX, tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf, slotRoster,
   ART_DX, ART_INK, ART_SCALE, WARD_Y, BOLT_FLY, MAGE_REACH, CONTACT,
   backIn, atBackPost, archerClose, archerMark, archerShot, SHAFT_FLY, worldX,
-  shaftAngle,
+  shaftAngle, squareTargets, castSpell, bodyLane,
   get ARCH_SIDE() { return ARCH_SIDE; }, get ARCH_BACK() { return ARCH_BACK; },
   mageIn, magePos, addCreature,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,

@@ -336,6 +336,60 @@ def main():
             " return __inner.tacticTakes(t, __inner.slotOf('you', 1)) === false"
             "     && __inner.tacticTakes(t, __inner.slotOf('foe', 1)) === false; }"), True)
 
+        # ---- a man crossing a square is in that square -----------------
+        # Tactics sets a man's lane to the destination at once and then walks
+        # the body across. For as long as that walk lasted, spells read the
+        # lane rather than the body: he was listed in a square he had not
+        # reached and missing from the one he was standing in, so a fireball
+        # on the square he was crossing went straight through him. Ordering a
+        # man sideways bought a few seconds nothing could touch, for free.
+        print('\ncrossing a square')
+        setup = """() => { const G = __game(), I = window.__inner;
+            G.phase='war'; G.t=10; G.you.castle=99999; G.ai.castle=99999;
+            G.you.wheat=9999; G.you.gold=99; G.you.gems=99;
+            G.ai.hand.length=0; G.ai.deck.length=0; G.ai.gold=0; G.ai.gems=0;
+            G.knights.length=0;
+            for (const s of G.slots){ s.units.length=0; s.field='plains'; }
+            I.launchKnight('you', 0, false, false, false, false, false);
+            const k = G.knights[0];
+            // send him across to the far lane, then stop him halfway: his
+            // orders say lane 2, his body is over lane 1
+            I.orderTactic([k], I.slotOf('you', 2));
+            k.x = I.LANE_X[1];
+            return {lane: k.lane, bodyOver: 1}; }"""
+        page.evaluate(setup)
+        check('his orders say the far lane', page.evaluate(
+            "() => __game().knights[0].lane"), 2)
+        check('his body is over the middle one', page.evaluate(
+            "() => Math.round(__game().knights[0].x)"), 0)
+        # the square he is standing in can see him
+        check('the square he is crossing holds him', page.evaluate(
+            "() => __inner.squareTargets(__inner.slotOf('you', 1))"
+            "        .some(e => e.u === __game().knights[0])"), True)
+        # and the one he has not reached cannot
+        check('the square he has not reached does not', page.evaluate(
+            "() => __inner.squareTargets(__inner.slotOf('you', 2))"
+            "        .some(e => e.u === __game().knights[0])"), False)
+        # and a spell thrown where he stands actually lands on him
+        page.evaluate(setup)
+        # hold on to the man himself: if the fireball kills him he is taken
+        # out of the roster, and reading knights[0] afterwards finds whoever
+        # is left, or nobody
+        before = page.evaluate(
+            """() => { const G = __game(), I = window.__inner;
+                 const k = G.knights[0]; k.x = I.LANE_X[1];
+                 window.__victim = k;
+                 I.castSpell('you', 'fireball', I.slotOf('you', 1));
+                 return k.hp; }""")
+        page.wait_for_timeout(1200)
+        after = page.evaluate(
+            """() => { const k = window.__victim, G = __game();
+                 return {hp: k.hp, dead: !!k.dead, gone: !!k.gone,
+                         struck: !G.knights.includes(k)}; }""")
+        check('a fireball on that square reaches him',
+              after['dead'] or after['gone'] or after['struck']
+              or after['hp'] < before, True)
+
         check('no errors', broke, [])
         b.close()
 
