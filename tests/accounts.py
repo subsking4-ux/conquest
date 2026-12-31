@@ -82,6 +82,24 @@ with sync_playwright() as pw:
     check("one win against the machine", rec['wins'], 1)
     check("and nothing against people", rec['pvpWins'] + rec['pvpLosses'], 0)
 
+    print("\n-- walking out of a match is a loss --")
+    # Every result a match reported went through endGame, and a quit never
+    # reached it, so leaving a match going badly was free and the ledger
+    # never heard about it.
+    p.evaluate("() => { __inner.newGame(); __inner.G.phase = 'war';"
+               "        __inner.G.t = 100; __inner.quitMatch(); }")
+    p.wait_for_timeout(1500)
+    rec2 = p.evaluate("async () => (await (await fetch('/api/me')).json()).you.record")
+    check("the quit is written down as a loss", rec2['losses'], 1)
+    check("and the win it already had is untouched", rec2['wins'], 1)
+
+    # a match already decided has reported itself, so leaving is just leaving
+    p.evaluate("() => { __inner.newGame(); __inner.G.phase = 'over';"
+               "        __inner.quitMatch(); }")
+    p.wait_for_timeout(1200)
+    rec3 = p.evaluate("async () => (await (await fetch('/api/me')).json()).you.record")
+    check("leaving a finished match adds nothing", rec3['losses'], 1)
+
     print("\n-- it is all still there on a fresh visit --")
     p2 = ctx.new_page()                      # same cookie jar: a return visit
     p2.goto(BASE + '/')
@@ -90,7 +108,7 @@ with sync_playwright() as pw:
     check("still signed in", p2.evaluate("() => document.getElementById('home-account').textContent"), WHO)
     check("the deck came with it", p2.evaluate("() => (__inner.myDecks[0]||{}).name"), 'warband')
     check("so did the record",
-          p2.evaluate("() => document.getElementById('home-record').textContent"), 'won 1 of 1')
+          p2.evaluate("() => document.getElementById('home-record').textContent"), 'won 1 of 2')
 
     print("\n-- and a stranger in another browser sees none of it --")
     other = b.new_context()                  # no cookies

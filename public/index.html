@@ -282,6 +282,20 @@
     padding:14px 22px;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.35);
     opacity:0;transition:opacity .14s,transform .14s}
   .popup.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  /* A proclamation rather than a line of news: this changes what a keep
+     pays for the rest of the match, so it is wider and louder than the
+     traitor's toast and it carries its own consequence underneath. */
+  .vest{position:absolute;left:50%;top:21%;transform:translate(-50%,-8px);
+    z-index:8;pointer-events:none;text-align:center;min-width:62%;
+    background:linear-gradient(180deg,#a3221f 0%,#7d1818 55%,#5e1212 100%);
+    box-shadow:inset 0 0 0 2px #38100f,inset 0 2px 0 rgba(255,255,255,.17),
+               0 6px 0 rgba(0,0,0,.42);
+    padding:9px 14px;opacity:0;transition:opacity .16s,transform .16s}
+  .vest.on{opacity:1;transform:translate(-50%,0)}
+  .vest b{display:block;font-family:'Press Start 2P',monospace;font-size:9px;
+    line-height:1.5;letter-spacing:0;color:#f7cf72}
+  .vest i{display:block;margin-top:6px;font-style:normal;
+    font-family:'Silkscreen',monospace;font-size:9px;color:#f7ddd2}
   .over{position:absolute;inset:0;z-index:6;display:none;place-items:center;
     background:radial-gradient(62% 62% at 50% 44%, rgba(22,17,32,.74), rgba(12,9,20,.93))}
   .over.on{display:grid}
@@ -350,6 +364,7 @@
           </div>
         </div>
         <div class="toast" id="toast"></div>
+        <div class="vest" id="vest"><b></b><i></i></div>
         <div class="popup" id="popup"></div>
       </div>
       <div class="waitbar" id="waitbar" hidden>Waiting for the other player…</div>
@@ -1990,7 +2005,7 @@
         <div class="lob-btns">
           <button class="restart" id="lob-host">Host it</button>
           <button class="restart" id="lob-join">Join it</button>
-          <button class="restart" id="lob-close">Back to the AI</button>
+          <button class="restart" id="lob-close">Back</button>
         </div>
         <p class="lob-note" id="lob-note"></p>
       </div></div></div>
@@ -2016,6 +2031,13 @@ const R = {
   castleGemsPerMin: 2,         // passive trickle from your keep
   wallSec: 120,                // wall drops at 2:00
   matchSec: 300,               // and the horns sound at 5:00, whatever stands
+  // War time powers. With a minute left on the clock a keep pays double, and
+  // a keep already beaten down to half pays double from that moment, however
+  // much of the match is left to run. It is the keep's own trickle that
+  // doubles and nothing else: miners and mines pay what they always paid.
+  vestLeft: 60,                // the last minute
+  vestKeep: 25,                // or a keep down to half of 50
+  vestMult: 2,
   capacity: 3,                 // creatures per slot; fields don't count
   scoutCost: 1,                // a scout is paid for out of the body purse
   handSize: 5,
@@ -3059,6 +3081,7 @@ function newGame(seed, decks) {
         flyers: [], arrows: [], bolts: [], shafts: [], timers: [], boars: [],
         winner: null, aiClock: 0, colSeq: {},
         starved: { you: 0, foe: 0 }, refreshUsed: false,
+        vested: { you: false, foe: false },
         aiIdle: 0, aiRefreshUsed: false, aiRefreshAt: 0 };
   for (const side of ['you', 'foe'])
     for (let lane = 0; lane < 3; lane++)
@@ -5278,7 +5301,14 @@ function arrowVolley(x, z, w, d, warded) {
     const tx = x - half + lean + Math.random() * (w - lean);       // leaves room for the lean
     const tz = z + (Math.random() - .5) * d;
     const s = billboard(ARROW_TEX, .25, .88, false, { depthWrite: false });
-    s.material.rotation = .28 + Math.random() * .14;               // all leaning one way
+    // The head is drawn at the top of the texture, so a rotation near zero
+    // points a shaft up the screen -- which is what these were doing while
+    // falling, so a volley came down tail first and stood in the turf upside
+    // down. Half a turn puts the head at the bottom. The lean is kept and
+    // still leans the same way: they drift right as they drop, and half a
+    // turn plus a positive lean points down and to the right, which is the
+    // way they are actually travelling.
+    s.material.rotation = Math.PI + .28 + Math.random() * .14;
     const y0 = 3.6 + Math.random() * 1.4;
     s.position.set(tx - lean, y0, tz);
     scene.add(s);
@@ -5723,10 +5753,37 @@ function production(slot, u) {
   const base = u.type === 'farmer' ? R.farmerWheatPerMin : R.minerGemsPerMin;
   return base * boost * warp / 60;
 }
+// Live rather than once and for all: a keep healed back above the line
+// stops paying double, and falls under it again the next time it is broken.
+// The last minute is nobody's to undo, so it holds whatever the keep says.
+function vested(side) {
+  if (G.phase !== 'war') return false;
+  if (G.t >= R.matchSec - R.vestLeft) return true;
+  return purse(side).castle <= R.vestKeep;
+}
+
+// Said once, on the rising edge, for each side. Losing it again is quiet:
+// a keep healed back over the line is already its own good news, and a
+// second banner for it would read as something being taken away. The guest
+// works all of this out of the snapshot it already has -- the clock and the
+// two keeps are in it -- so nothing is sent for this.
+function vestWatch() {
+  if (!G.vested) G.vested = { you: false, foe: false };
+  for (const side of ['you', 'foe']) {
+    const now = vested(side);
+    if (now === !!G.vested[side]) continue;
+    G.vested[side] = now;
+    if (!now) continue;
+    if (side === 'you') vestBanner();
+    else toast('war time powers vest for them');
+  }
+}
+
 function economyTick(dt, side) {
   const p = purse(side);
-  p.gold += dt * R.goldPerSec;
-  p.gems += dt * R.castleGemsPerMin / 60;
+  const pay = vested(side) ? R.vestMult : 1;
+  p.gold += dt * R.goldPerSec * pay;
+  p.gems += dt * R.castleGemsPerMin / 60 * pay;
   for (const slot of G.slots) {
     if (slot.side !== side) continue;
     for (const u of slot.units) {
@@ -6651,6 +6708,16 @@ function popup(msg) {
   clearTimeout(popup._t);
   popup._t = setTimeout(() => p.classList.remove('on'), 1700);
 }
+function vestBanner() {
+  const v = el('vest');
+  if (!v) return;
+  v.querySelector('b').textContent = 'War Time Powers Vest';
+  v.querySelector('i').textContent = 'your keep pays double';
+  v.classList.add('on');
+  clearTimeout(vestBanner._t);
+  vestBanner._t = setTimeout(() => v.classList.remove('on'), 2600);
+}
+
 function toast(msg) {
   const t = el('toast'); t.textContent = msg; t.classList.add('on');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 1300);
@@ -7227,6 +7294,21 @@ function fmt(sec) {
   return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
 }
 
+// Each side reports its own result, so both ends of a match count it. A
+// draw is neither a win nor a loss and the ledger has no third column for
+// it, so it goes unrecorded rather than counted as something it is not.
+// Walking out reports through here as well: see quitMatch.
+function reportResult(won) {
+  if (!me) return;
+  api('/result', 'POST', { won: won, pvp: NET.role !== 'solo',
+                           foe: NET.role === 'solo' ? (G.foeName || '') : '' })
+    .then(out => { if (out && out.record) {
+      me.record = out.record;
+      if (out.musters) me.musters = out.musters;
+      showAccount();
+    } });
+}
+
 function endGame(winner) {
   if (G.phase === 'over') return;
   G.phase = 'over'; G.winner = winner;
@@ -7234,15 +7316,7 @@ function endGame(winner) {
   // match quit part way through never reaches here and is not counted.
   // A draw is neither a win nor a loss, and the ledger has no third column
   // for it, so it goes unrecorded rather than counted as something it is not.
-  if (me && winner !== 'draw') {
-    api('/result', 'POST', { won: winner === 'you', pvp: NET.role !== 'solo',
-                             foe: NET.role === 'solo' ? (G.foeName || '') : '' })
-      .then(out => { if (out && out.record) {
-        me.record = out.record;
-        if (out.musters) me.musters = out.musters;
-        showAccount();
-      } });
-  }
+  if (winner !== 'draw') reportResult(winner === 'you');
   const card = el('scroll');
   card.classList.toggle('win', winner === 'you');
   card.classList.toggle('lose', winner !== 'you' && winner !== 'draw');
@@ -7355,7 +7429,7 @@ function simStep(dt) {
     if (s2.building && G.t >= s2.building.until) {
       s2.field = s2.building.type; s2.building = null; syncFieldArt();
     }
-  economyTick(dt, 'you'); economyTick(dt, 'foe');
+  economyTick(dt, 'you'); economyTick(dt, 'foe'); vestWatch();
   aiTick(dt);
   if (G.phase === 'build' && G.t >= R.wallSec) dropWall();
   if (G.phase === 'war') combatTick(dt);
@@ -7602,7 +7676,7 @@ function showLobby(on) {
     el('lob-say').textContent = live
       ? 'You are ' + (NET.role === 'host' ? 'running this match' : 'playing from the far side') + '.'
       : 'Agree a word between you and both type it here. One of you hosts, the other joins.';
-    el('lob-close').textContent = live ? 'Leave the match' : 'Back to the AI';
+    el('lob-close').textContent = live ? 'Leave the match' : 'Back';
     if (!live) lobbySay('');
     setTimeout(() => el('lob-code').focus(), 30);
   }
@@ -7781,15 +7855,22 @@ el('lob-close').addEventListener('click', () => {
 });
 el('pause').addEventListener('click', () => setPaused(!G.paused));
 
-const restartBtn = el('restart');
-let armTimer = null;
-function disarm() { clearTimeout(armTimer); restartBtn.classList.remove('armed'); restartBtn.textContent = 'restart'; }
-restartBtn.addEventListener('click', () => {
-  if (restartBtn.classList.contains('armed')) { disarm(); newGame(); return; }
-  restartBtn.classList.add('armed');
-  restartBtn.textContent = 'sure?';
-  armTimer = setTimeout(disarm, 3000);
-});
+// Press once and the button asks; press again and it does the thing. The
+// restart button already worked this way and quitting needs it more, so it
+// is one function now rather than two copies.
+function arm(btn, label, go) {
+  let t = null;
+  const off = () => { clearTimeout(t); btn.classList.remove('armed'); btn.textContent = label; };
+  btn.addEventListener('click', () => {
+    if (btn.classList.contains('armed')) { off(); go(); return; }
+    btn.classList.add('armed');
+    btn.textContent = 'sure?';
+    t = setTimeout(off, 3000);
+  });
+  return off;
+}
+const disarm = arm(el('restart'), 'restart', () => newGame());
+arm(el('quit'), 'quit', quitMatch);
 
 el('deckart').src = CARD_FACE.chest;        // the chest on the back of the deck
 el('foedeckart').src = CARD_FACE.chest;     // and on theirs, in the corner
@@ -8330,13 +8411,19 @@ el('hub-go').addEventListener('click', () => {
 
 // Leaving hangs up on whoever we were playing. Without it they are left
 // watching a board that has quietly stopped answering.
-el('quit').addEventListener('click', () => {
+// Walking out of a match is a loss, and it is counted. endGame is the only
+// place a result was ever reported and a quit never reached it, so the whole
+// category was invisible to the ledger: a match going badly could be left
+// and nothing was written down. Reported before the board is torn down,
+// because newGame clears the state the report is drawn from.
+function quitMatch() {
+  if (G.phase !== 'over') reportResult(false);
   if (NET.role !== 'solo') { NET.close(); G.mirror = false; G.away = false; }
   el('waitbar').hidden = true;
   newGame();
   hubStep('foe');
   go('home');
-});
+}
 
 /* ---------------------------------------------------------------------
    Accounts. Optional: everything works signed out, and an account only
@@ -8648,7 +8735,8 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   tacticTap, badTactic, TACTIC_MAX, tankStation, tankPost, TANK_COL, TANK_RANK, capLeft, tanksIn, slotOf, slotRoster,
   ART_DX, ART_INK, ART_SCALE, WARD_Y, BOLT_FLY, MAGE_REACH, CONTACT,
   backIn, atBackPost, archerClose, archerMark, archerShot, SHAFT_FLY, worldX,
-  shaftAngle, squareTargets, castSpell, bodyLane,
+  shaftAngle, squareTargets, castSpell, bodyLane, arrowVolley,
+  vested, vestWatch, vestBanner, reportResult, quitMatch, economyTick, newGame,
   get ARCH_SIDE() { return ARCH_SIDE; }, get ARCH_BACK() { return ARCH_BACK; },
   mageIn, magePos, addCreature,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,
