@@ -101,10 +101,15 @@ def main():
         rich = page.evaluate(keep, {'t': 180, 'mine': 20})
         check('the keep pays its usual 1 gold in ten seconds', plain['gold'], 1)
         check('and twice that once the powers vest', rich['gold'], plain['gold'] * 2)
-        # doubling a rounded number is not the same as rounding a doubled
-        # one, so this is read to within a thousandth rather than exactly
-        check('the gem trickle doubles with it',
-              abs(rich['gems'] - plain['gems'] * 2) < 0.002, True)
+        # Gems are trebled rather than doubled. The keep pays 2 a minute,
+        # one every thirty seconds, and twice that is still only one every
+        # fifteen; three times puts it on the same ten seconds as the gold.
+        # Read to within a thousandth, because trebling a rounded number is
+        # not the same as rounding a trebled one.
+        check('the gem trickle trebles',
+              abs(rich['gems'] - plain['gems'] * 3) < 0.002, True)
+        check('which is a gem every ten seconds',
+              abs(rich['gems'] - 1) < 0.002, True)
 
         # A miner is not the keep. Put one in a square and take the keep's
         # own share back off both readings: what the miner brought in must

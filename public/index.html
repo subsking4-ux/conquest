@@ -2178,7 +2178,12 @@ const R = {
   // doubles and nothing else: miners and mines pay what they always paid.
   vestLeft: 60,                // the last minute
   vestKeep: 25,                // or a keep down to half of 50
-  vestMult: 2,
+  vestMult: 2,                 // gold: 1 per 10s becomes 1 per 5s
+  // Gems are not simply doubled with it. The keep's trickle is 2 a minute,
+  // one every thirty seconds, and doubling that is still only one every
+  // fifteen -- too slow to change what you can reach in the time left.
+  // Three times over puts it on the same ten seconds as the gold.
+  vestGemMult: 3,
   capacity: 3,                 // creatures per slot; fields don't count
   scoutCost: 1,                // a scout is paid for out of the body purse
   handSize: 5,
@@ -5985,9 +5990,9 @@ function vestWatch() {
 
 function economyTick(dt, side) {
   const p = purse(side);
-  const pay = vested(side) ? R.vestMult : 1;
-  p.gold += dt * R.goldPerSec * pay;
-  p.gems += dt * R.castleGemsPerMin / 60 * pay;
+  const on = vested(side);
+  p.gold += dt * R.goldPerSec * (on ? R.vestMult : 1);
+  p.gems += dt * R.castleGemsPerMin / 60 * (on ? R.vestGemMult : 1);
   for (const slot of G.slots) {
     if (slot.side !== side) continue;
     for (const u of slot.units) {
@@ -6916,7 +6921,9 @@ function vestBanner() {
   const v = el('vest');
   if (!v) return;
   v.querySelector('b').textContent = 'War Time Powers Vest';
-  v.querySelector('i').textContent = 'your keep pays double';
+  // said in the short form: written out, it wrapped to two lines on a
+  // phone, and a banner that is up for two seconds has one line to say it
+  v.querySelector('i').textContent = 'gold x2 \u00b7 gems x3';
   v.classList.add('on');
   clearTimeout(vestBanner._t);
   vestBanner._t = setTimeout(() => v.classList.remove('on'), 2600);
