@@ -1709,6 +1709,57 @@
     margin:14px 0 0}
   #lobby .lob-note.bad{color:#8c1c1c}
 
+  /* ══ the wardrobe ════════════════════════════════════════════════
+     A skin is shown as the card it dresses: its own name along the top,
+     the unit it belongs to along the bottom, the face between. Drag one
+     up into the field to wear it. Only one skin per unit can be worn, so
+     a second for the same unit is refused and says why. */
+  #view-account .wr-h{
+    font-family:'Press Start 2P',monospace;font-size:11px;color:var(--sp-crimson);
+    margin:22px 0 7px;text-align:center}
+  #view-account .wr-say,#view-account .wr-sub{
+    font-family:'EB Garamond',Georgia,serif;font-size:15px;color:#5b4733;
+    margin:0 0 10px;text-align:center}
+  #view-account .wr-sub{
+    font-family:'Silkscreen',monospace;font-size:9px;color:#5f4a2e;
+    margin:16px 0 8px;letter-spacing:.08em}
+  #view-account .wr-field{
+    display:flex;gap:8px;flex-wrap:wrap;justify-content:center;min-height:116px;
+    padding:9px;background:rgba(255,255,255,.26);
+    box-shadow:inset 0 0 0 2px rgba(92,61,40,.42)}
+  #view-account .wr-field.over{
+    background:rgba(255,255,255,.46);box-shadow:inset 0 0 0 2px var(--sp-crimson)}
+  #view-account .wr-field:empty::before{
+    content:'nothing worn';align-self:center;margin:0 auto;
+    font-family:'EB Garamond',Georgia,serif;font-size:15px;color:#7a6549}
+  /* the library runs sideways rather than wrapping, so a long row of them
+     stays one row and the field above is always in view */
+  #view-account .wr-lib{
+    display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:9px;
+    background:rgba(92,61,40,.10);
+    box-shadow:inset 0 0 0 2px rgba(92,61,40,.30)}
+  #view-account .wr-lib.over{box-shadow:inset 0 0 0 2px var(--sp-crimson)}
+  #view-account .wr-card{
+    flex:0 0 auto;width:74px;padding:5px 4px;cursor:grab;border:0;border-radius:0;
+    background:linear-gradient(180deg,#2a1b11 0%,#1c130d 100%);
+    box-shadow:inset 0 0 0 2px var(--sp-oak-dk),inset 0 0 0 4px var(--sp-oak);
+    display:flex;flex-direction:column;align-items:center;gap:4px}
+  #view-account .wr-card:active{cursor:grabbing}
+  #view-account .wr-card.lift{opacity:.45}
+  #view-account .wr-card .nm{
+    font-family:'Silkscreen',monospace;font-size:7px;line-height:1.35;
+    color:#f0dcb4;text-align:center;min-height:19px;display:flex;
+    align-items:center;overflow-wrap:anywhere}
+  #view-account .wr-card img{
+    width:40px;height:40px;image-rendering:pixelated;display:block}
+  #view-account .wr-card .ut{
+    font-family:'Silkscreen',monospace;font-size:7px;color:#c2a97e;
+    letter-spacing:.06em}
+  #view-account .wr-note{
+    font-family:'EB Garamond',Georgia,serif;font-size:15px;min-height:22px;
+    margin:10px 0 0;text-align:center;color:#8c1c1c}
+  #view-account .wr-note.ok{color:#1f5a2c}
+
 </style>
   <div class="tray">
     <div class="deckpile">
@@ -1846,6 +1897,16 @@
   <div id="acc-in-panel" hidden>
     <h1 class="midtitle" id="acc-who">—</h1>
     <div class="tally" id="acc-tally"></div>
+
+    <div id="acc-wardrobe" hidden>
+      <h3 class="wr-h">Wardrobe</h3>
+      <p class="wr-say" id="wr-say">Drag a skin into the field to wear it.</p>
+      <div class="wr-field" id="wr-field"></div>
+      <h4 class="wr-sub">Library</h4>
+      <div class="wr-lib" id="wr-lib"></div>
+      <p class="wr-note" id="wr-note"></p>
+    </div>
+
     <div class="menu"><button class="big" id="acc-out-btn">Sign out</button></div>
     <button class="restart quiet" id="acc-home2">Back</button>
   </div>
@@ -2355,6 +2416,12 @@ const SW = 44, SH = 36;
    soldier in gilded harness with a red shield and crest; the sheet has no
    officer of its own. */
 const UNIT_SRC = {
+  // Skin frames sit in here with every other body so that the texture
+  // table builds them without being told anything about skins.
+  darkknight_f: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAABJElEQVR42u2YsQ6CMBCGf9TBgQEHE+PiAgmJie4+iC/gc7E6uPoELiaOkJg0wcXZQQYGF4PTDV4Qae0gcP9GoLny9fpfe4BIJBJVydEd4LqjwiRQnt8dGxPuNY3wQJes541NYxU2SLeXMNdkMq31XRDMAQD7/RadzGGZ8N/msFKxENYizCvYN78Mw2UlaXpPLmFrRZqfw5fLFQDg+7PSysT9l5OmZ1KaniWH33Q4nEpJc3fgJOu6B+0V0zOF+PBi2K81PoEZ6eYSpj/dbNYFAETRrtIN+Lk4y26lAVaeCwA4Zrm4RCnpuudiTtg22fa5BN+9SsWFzo2DyHY+h437Et9c4pMfJ4/nT/2K7lQ6TpZI0QpwkrY6Qb3O9dY+kdK9wbSW8As3moNEwV3nMwAAAABJRU5ErkJggg==',
+  darkknight_fa: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAABFUlEQVR42u2YsQqDMBCGT+noYIeCdOmiIHTok7h26Oq79QV8AseODoWALl2K0KEO7nbK4EFyMYaCSf5RgzFffv5cDsDLy8tLpkB1YBTtJ50JxvEbmPzhcGuEd6pk4/igO8ekQ1q0o/YQxmST5Ljow1l2BgCAqrqDDtmue82ep+nJUg//SyKydf2wPCWwGGuMjqPIluV1luf2EcbpkOcXJZJFcZOmxFKy7ngYi+f0MHxmO9C2T6Nk7SPMV8hYM8k8bCpnKbKbJRzokqK8jLWWrDuEqTqZ57Zqtba0TrY/hymyIvF06fu31OvueliXLFW1eQ9TVRwmqHq71u1XuEOYk+Wk8AkoSoG1naDQmd4aJkW9B1d7az8rzJXUX4R0IAAAAABJRU5ErkJggg==',
+  darkknight_b: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAABJElEQVR42mNgGAWjYBSMAnyAkRLNPDyC/8nR9+XLe7LtZRpqIcxCScgKCIiSa+9/ckN6ZIQwOpCQkCJKnaqqNgMDAwPD5s3LGEZMGh518JBIw8SC27evjoYwTQGslLhx4yJRNSe2cnp4hzB6CBBb/hJKwzBz79x5yMDAwMCgoiI/wtIwLAT0OJhRxC9B06KGhj5RlsHSLixtoofswYMnR0sJSMj++Is15Gjdjh655bCvbxRKKfDixTOs6j58eM2A3I6G8WFpNzk5jGCPZGSEMKy0QE/LuMpnXCEOA8SE7JANYUZycjd6CJNaDlPSex7eaRgWIpcYUMtR9DQKy/24Qn50XILYkEavsWAhC5O/cePif1LS+LAMYaqOreFKm8SqG5YhDABAfX2MSC4nXQAAAABJRU5ErkJggg==',
+  darkknight_ba: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAABEklEQVR42u2XsQqCUBSGf6uhwUGHQFpaFASh3qYX8LlcG1p9AsfGhEDQpSWEhhwcWsKmE3XBvJpR6vlXvfdcPv77n3MBFovFYv1SSt0FqqoXTQrl+UVp48CjrhGe1CWrabOmtYo2SPeXsCjDmEv9Z1kOAMD3Nxikh/nAf+thWcXxgS3xVVmW80gK9rDM7CCbv+zhqmmNyC6nYwBAeL29fLftlVSBKNq3OrX1j7BIVCQmK5rysuz8EfHhdDoiVpYaVVOa520BAK67rjUnc0pUpQQpSY4AgCDYEWkpTw/Hw2l6qvUCIXJNX939I0xEQujFO0KUq2K+lnmc9jHNRfHs5eF1OtkOKN7qMo+W3f6q/TpP+A4Mx2owwt02vAAAAABJRU5ErkJggg==',
   mage_f: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAABy0lEQVRYCe2XsUrEQBCGc2J1xXWCKNwL+AbiA9jZKZydpBKrK3wAC4UrrjrE4rS01kprETtLWysRwVqMNrrM8ZPbzWbyr+aUhFwzmZ1/Zicfm0kuippfQ6Ah0BBoCPwngVbA5l+kNqQmWTKVzaWX1bhiaAjZ/dUz6o4GdzvQMbWhpe08rTTCxYWlEPlMtBqFDFmm4ZfXZ2k0j/Tb01jqtjux6FqdSOshc9MUYaZRVA7RIifEFjY8RUrqDjeurfrHD3uWDwe6/uW6EB331hByrcTNIkW6sGG3us9PksS3PJM1rWHcsRAAMXSRRxbxPNt+7Evo9ATEb/Ok3nWtYW/C9OJfksW+v2oYRRgbn4PkhGzqc2cXe1TuTUcTxnxlxxb0IFOWrSVhmRZmHsu0wDfF7spIoA3vYwter3sg/sf7p7VellM5wpi1GgDvHHYTcGaLzvjW9o2kLm8eogTTA7RR5QjTUwK3yJI03xCS4r4hry4mhFEv1NaXMM7e4KgbBAWkkaR8tUGi2loSlqfYPNXWHFYx2EFMAcm3Q+FeLQmrcxhTw2WF6YB/HG78pz491vIaczdmdW4e6+N8afpSzp7ZAHuhHnxt70yscmf4GzCoaQnFQRKkAAAAAElFTkSuQmCC',
   mage_fa: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAACH0lEQVRYCe2WsUvDQBTGr+KkkE0QheouuLiJf4Cbm0NH6SROHRwcRTo4dBJxqG4Kurk5i7g5uquoCG6CWF3q9aNfzd3lkpdSWhMSaN/du3fv3vvl5SVKFVdBoCBQEPhXBNofqt359RvUWL8bR7WvlOJgKZVIn6RaChTWP5+b8DcRVBEC9UnxZI7weFJGeh0ktpdPBKZK7d9u2HcCREmwWVmx1+GX+urZTeQd4uGSgGmrpqdmeuNRDeKycchKAn57fzVy0cQ551nw274OoD8+WoTUZG07zg0pIiwJlF7T2HJPGsmso/YYtcYa9gV0eL9l+NhcOMC8drlKPc+CX12z0JOs7iK4WOvcZEsRYXuTb95qtXxLA9PHBWwQkZJlZI27KoaNtStITdq4Y7SjTCJLu7iAaZMoh0GWQQwkYDqLknbXiLJJo8vlmw4ASMpXyz5Ktv3LxY5p+td/Tb1nljnC7ASefKA2nm5fP2ZXoKNKeRfD768fyLnyPGQwuQfJ/qsnkhiwp/OXOcJxXQJk2Ud7KXoGtaUmVvqtdY9bR50LwiDLp/n81Ezy8ekBCtakuerOQt8SWOQ3hGsp0+SCMJ7a2fV6tzvUjdTZJQzlECe5IExedn8EcfvNRWOBhD/df7t3Ll3/pf/MEbYpMpGwBJFO7cbRZf/lRts21C0kZ9KNI+NeHI6xHZRjEFKksQ1tSxxKsmXNJToTGkjO9LrKXA3/Am8LfY5zQUvpAAAAAElFTkSuQmCC',
   mage_b: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAkCAYAAADy19hsAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAALKADAAQAAAABAAAAJAAAAADMHqxiAAABt0lEQVRYCWNgGAWjITAaAqMhMBoCAxkCjCRY/h+HWlLMwGEE8cJMxCsdHCqJCR1wyPb578Dq4qKNHjBxYsyCqSWbHlYhjDdk0YMIV0h/fTIHbA4XXwpYCyMfA0UxMeRCmAU9pND5L14/AwtJiEqhS+Hlz4mywVWqwMTJCulhEcIoaffhowfgkMQV0jBxWCkCTMuwEATr47pXBKbnzrAB0wwMR6A0eRTBJCEvpwA2GeYw8qyhni6CDoZZ9fP7L6wOh4nD1MHolGWwkISELIJPWSlBtINxhTRMHOZQWtM4HQxLAuilA64QpbVDYebjdDBMATpN7xBFtx+bg8HlY9exJHBuL7Oah64HKx+oHqs4tQWHXDmMrbZBKYcpDaHw6ENgI6TD2mBGYbMTJkeQHnIhjC0No/gSV2mBogjIgdWI7JxsKFLbN0BCGEWQAs7wCWFY2ps4QYWo8Jh4PgOrujkKsDYEVmmSBYdFCINzMTBXg0uLfMMZpIYCrBQA6ydVMyH1BDPdQNds6B7A5mCyymFc7WF0CynlY3Mw2ExYcUapBdTWD0tvyOZSK+3BzIaZB+Mj20Uye8iVEgA5R2ca7jyNHAAAAABJRU5ErkJggg==',
@@ -2461,6 +2528,30 @@ function fitFrame(x, img, dy) {
   const k = fit >= 1 ? Math.max(1, Math.floor(fit)) : fit;   // whole steps when enlarging
   const w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
   x.drawImage(m, lo, top, w0, h0, Math.round((SW - w) / 2), SH - h + dy, w, h);
+}
+
+// ── skins ───────────────────────────────────────────────────────────
+// A skin changes two lookups and nothing else: the face on a card and the
+// body on the field. No rule reads either, so a skin cannot touch balance,
+// the machine's play, or whether a match replays the same way. Each one
+// names the unit it dresses, and only one skin per unit may be worn.
+const SKIN = {
+  darkknight: { unit: 'knight', name: 'Dark Knight', art: 'darkknight',
+                face: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAER0lEQVR42q1XzWvbZhx+ZLmRFSm2pWTIUUZo2k3JyprSDIIHGzukp97GLmH7Bzp2yX+x6y6DQC89FcMIYwx8cukhO4TAwkhKP8KygmlEXlJJlh1FkRNXOyTvW8mWXeXjB8L6eF+e5/fx/N6fgQ+Yomghzws9l6JoIa7AuEHAAPD9EIev+Wzimh/IPjqdgLtyAoqihRR4dkgAAGy2g9ia2SEBm+0AP/rHcBzCXRmBbvDNdsBIUKNk6Pcl28LekX8hEpnuF81mIwZOAelFgen7bnKXJhD1bJDNDglY7ZzgV9/D/vG7CxPoqa4HY8rADZvtAKudEwDA7/wwCgUFhjoB13VC0/yPuxSBUk4MfxKlxIUUFAAet08VWCopUFUNslzE+voTKIoWnrcgs/28TEoDBRbPSG5vP0M+/yZRvqIoIU1EsmlYrnZO8M8nc5iXi6jVVtBsNpDPF2EYn0NVNQDA9eufAgBUdfSM3Ev4vhcCGCjTDxJYsi3c+eZb4KCBWm0F+XwRpdLHDDgJHAAMYwaGMQPbtlCtVvqmhuuugV/U0ZjMlmwL+8fvoGkTKBSUM6BecGpRElH77eHPib0iJsO9I59bsq2ezZ3O+1qQpJELya2fVDNpFirKe48FYTj27e3b/dizbVvsitq9e98h6QDLptG7KEooFJRE7w8OGux+bOyjHjLRb81mY3AR0nOAym/FdbF35ENP8D4IDmGadfas65OJJKJ29+6XMM16rGFlkw4hKr1AzINPSEkQHMLzWgDACvP02RxYB6OjOnZ2XvRGQNdvhL7vxTre43YIxyEczwthErjrOpiamoEsF2EYM6jV/oDnteB5rwaS6E5DFgDrWMsRsH6Dhue1sLf3BrdufYEgOIRtEwDA3NxX2Nj4C67rwPc9OA7pS0LXb7A0ZLvklrqP00hQYMsyMTk5DcOYwcbGGp4//7vvXkJ2wfNC2OkEHJdmJqQqUFUNtk1YBE4rnUCSRliB0pQMspWVRyBkF6kIdJOQpBGYZh2E7KJcXui7R5aLAID19Se4f38RlcoyFhcfoFqtwHEIeF64GAFV1ZgECdll8opKVJaLsCwTplnH7dtlRqJarWB+fgFbW2ssApk0BByHcL7vwXUd2DaBIAwz3WvaBHZ2XrBiHFT5SY0oc55+TqUaBSsUFIiixMhR7z2vBV2fxNbWGsrlBTx9+ifK5VPvowWfmoAoSmwQ6W7JtBm5rgPLMmOS1fVJ2DZhv1HZAwCftgauXRuKnQemWYcs55HLiQCAXE5EEByh1XLRarkIgiPkciLGx6dQr/+LTCYD13V6pqTsecNPPSVkF5o2ETumqUJ832PRqtdfoVBQsL39LLHPpG48pZwYBmI+MTU0DTQ69JygXbHZbPRtcpf6X0fTI/hNZNRxJtOoHA8OGnj9+mXfAfXSBLqn4Zs3P8P09J3YiGbbFiqV5cul4DxEkvTe76z5H8XESraSGpFIAAAAAElFTkSuQmCC' }
+};
+// What each side is wearing: unit type -> skin id. Mine comes from the
+// account, theirs off the handshake, so a skin is seen by the person
+// playing against it and not only by its owner.
+let WEAR = { you: {}, foe: {} };
+const skinOn = (side, kind) => {
+  const id = (WEAR[side] || {})[kind];
+  return id && SKIN[id] && SKIN[id].unit === kind ? SKIN[id] : null;
+};
+// The face a card shows in a hand, a deck or the guide. Always mine: the
+// only cards drawn anywhere are my own.
+function faceFor(name) {
+  const sk = skinOn('you', name);
+  return (sk && sk.face) || CARD_FACE[name] || CARD_FACE.chest;
 }
 
 const TEX = {}, UNIT_IMG = {}, TEX_KEY = new Map();
@@ -3430,10 +3521,15 @@ function attachVisual(u, side) {
   // or away: he shoots in a circle, so which way he is turned is real
   // information rather than decoration. The direction rides in the art key,
   // which is all the frame loop reads, so nothing else had to learn about it.
-  u.art = u.type === 'knight' ? (u.isArcher ? 'archer_' + (u.aimL ? 'l' : 'r')
-                               : u.isMage ? 'mage' : u.isTank ? 'tank'
-                               : u.isIgris ? 'igris'
-                               : u.isGeneral ? 'general' : 'knight') : u.type;
+  const kind = u.type === 'knight'
+    ? (u.isArcher ? 'archer' : u.isMage ? 'mage' : u.isTank ? 'tank'
+       : u.isIgris ? 'igris' : u.isGeneral ? 'general' : 'knight')
+    : u.type;
+  // A skin dresses the body of whoever owns it, so the side matters: your
+  // dark knights are dark on their screen too.
+  const worn = skinOn(u.side, kind);
+  const base = worn ? worn.art : kind;
+  u.art = kind === 'archer' ? base + '_' + (u.aimL ? 'l' : 'r') : base;
   // alphaTest discards the empty pixels before they reach the depth buffer,
   // so the sprite's rectangle stops cutting a hole in the lit ground
   u.sprite = billboard(TEX[u.art + '_' + u.facing][0], UNIT_W, UNIT_H, true, { alphaTest: .5 });
@@ -3936,7 +4032,8 @@ const NET = {
     this.partner = '';
     try { r.on('c', (...a) => NET.receive(a)); } catch (e) { return 'this view may not send or hear'; }
     try { r.presence({ tag: MYTAG, role: this.role }); } catch (e) {}
-    this.send('hello', { role: this.role, deck: myDeck(), who: myDeckName() });
+    this.send('hello', { role: this.role, deck: myDeck(), who: myDeckName(),
+                         wear: WEAR.you });
     return null;
   },
 
@@ -3966,8 +4063,22 @@ NET.on('hello', body => {
   // card until it knows what the other player brought
   if (body && body.deck && deckLegal(body.deck)) NET.theirDeck = body.deck;
   NET.theirName = (body && body.who) ? String(body.who).slice(0, 40) : 'their deck';
+  // What they are wearing, kept to skins this build actually has and to one
+  // per unit, so a page claiming something unknown dresses nobody. The page
+  // is told what to draw and could claim a skin it was never granted; for
+  // something only cosmetic that is a fairer trade than asking the keep
+  // about every body on the field.
+  const theirs = {};
+  if (body && body.wear) {
+    for (const kind in body.wear) {
+      const sk = SKIN[body.wear[kind]];
+      if (sk && sk.unit === kind) theirs[kind] = body.wear[kind];
+    }
+  }
+  WEAR = { you: WEAR.you || {}, foe: theirs };
   if (NET.role === 'host') {
-    NET.send('hello', { role: 'host', deck: myDeck(), who: myDeckName() });
+    NET.send('hello', { role: 'host', deck: myDeck(), who: myDeckName(),
+                        wear: WEAR.you });
     newGame();                       // re-dealt now that both decks are known
     // That re-deal clears the hold, and the count with it. The next frame then
     // sees a partner already present and a hold already false, so the
@@ -6763,7 +6874,7 @@ const CARD_FACE = {
 const faceCache = {};
 function iconImg(name) {
   const im = document.createElement('img');
-  im.src = CARD_FACE[name] || CARD_FACE.chest;
+  im.src = faceFor(name);
   im.className = 'face'; im.draggable = false;
   return im;
 }
@@ -8133,7 +8244,7 @@ function renderCatalog() {
     // the card's own face, at the size the sprite was drawn
     const art = document.createElement('canvas');
     art.width = art.height = 32;
-    const face = CARD_FACE[CARD_ICON[code] || code];
+    const face = faceFor(CARD_ICON[code] || code);
     if (face) {
       const img = new Image();
       img.onload = () => { const x = art.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0); };
@@ -8553,10 +8664,138 @@ function tally(r, musters) {
   host.append(line('against people', r.pvpWins, r.pvpLosses));
 }
 
+/* ── the wardrobe ───────────────────────────────────────────────────
+   Skins you own sit in the library and run sideways; drag one up into
+   the field to wear it. Only one skin per unit may be worn, because a
+   knight cannot be two knights, and a second for the same unit is
+   refused with the reason rather than quietly swapped.
+
+   The drag is on pointer events rather than the browser's own drag and
+   drop, which does not happen at all on a touch screen -- and a phone is
+   where most of this game is played. A tap with no travel sends a card
+   to the other side, which is the only way this is usable one-handed. */
+const wornSkins = () => [...el('wr-field').children].map(c => c.dataset.skin);
+
+function wearFromAccount() {
+  const owned = (me && me.skins) || [];
+  const worn = {};
+  for (const o of owned) {
+    const sk = SKIN[o.skin];
+    if (o.worn && sk) worn[sk.unit] = o.skin;
+  }
+  WEAR = { you: worn, foe: WEAR.foe || {} };
+}
+
+function skinCard(id) {
+  const sk = SKIN[id];
+  const c = document.createElement('div');
+  c.className = 'wr-card'; c.dataset.skin = id;
+  const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = sk.name;
+  const im = document.createElement('img'); im.src = sk.face; im.alt = '';
+  const ut = document.createElement('div'); ut.className = 'ut'; ut.textContent = sk.unit;
+  c.append(nm, im, ut);
+  dragSkin(c);
+  return c;
+}
+
+function renderWardrobe() {
+  const box = el('acc-wardrobe');
+  if (!box) return;
+  const owned = ((me && me.skins) || []).filter(o => SKIN[o.skin]);
+  box.hidden = !owned.length;
+  if (!owned.length) return;
+  const lib = el('wr-lib'), field = el('wr-field');
+  lib.textContent = ''; field.textContent = '';
+  el('wr-note').textContent = '';
+  for (const o of owned) (o.worn ? field : lib).append(skinCard(o.skin));
+}
+
+const dropZone = (x, y) => {
+  const hit = document.elementFromPoint(x, y);
+  return hit && (hit.closest('#wr-field') || hit.closest('#wr-lib'));
+};
+
+function dragSkin(card) {
+  let ghost = null, from = null, moved = false, sx = 0, sy = 0;
+  const lit = on => {
+    for (const z of [el('wr-field'), el('wr-lib')]) z.classList.toggle('over', z === on);
+  };
+  const move = ev => {
+    if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+    if (!moved) {
+      moved = true;
+      card.classList.add('lift');
+      ghost = card.cloneNode(true);
+      ghost.style.cssText = 'position:fixed;z-index:60;pointer-events:none;opacity:.92';
+      document.body.append(ghost);
+    }
+    ghost.style.left = (ev.clientX - 37) + 'px';
+    ghost.style.top = (ev.clientY - 46) + 'px';
+    lit(dropZone(ev.clientX, ev.clientY));
+    ev.preventDefault();
+  };
+  const up = ev => {
+    card.removeEventListener('pointermove', move);
+    card.removeEventListener('pointerup', up);
+    card.removeEventListener('pointercancel', up);
+    lit(null);
+    if (ghost) { ghost.remove(); ghost = null; }
+    card.classList.remove('lift');
+    const to = moved ? dropZone(ev.clientX, ev.clientY)
+                     : (from === el('wr-field') ? el('wr-lib') : el('wr-field'));
+    if (to && to !== from) putSkin(card, to);
+  };
+  card.addEventListener('pointerdown', ev => {
+    if (ev.button > 0) return;
+    from = card.parentElement; moved = false;
+    sx = ev.clientX; sy = ev.clientY;
+    try { card.setPointerCapture(ev.pointerId); } catch (e) {}
+    card.addEventListener('pointermove', move);
+    card.addEventListener('pointerup', up);
+    card.addEventListener('pointercancel', up);
+  });
+}
+
+function putSkin(card, to) {
+  const id = card.dataset.skin, sk = SKIN[id], note = el('wr-note');
+  if (to.id === 'wr-field') {
+    const clash = [...el('wr-field').children].find(c => c !== card
+      && SKIN[c.dataset.skin] && SKIN[c.dataset.skin].unit === sk.unit);
+    if (clash) {
+      note.className = 'wr-note';
+      note.textContent = 'You are already wearing ' + SKIN[clash.dataset.skin].name
+        + ' for the ' + sk.unit + '. Take that one off first.';
+      return;
+    }
+  }
+  to.append(card);
+  note.className = 'wr-note ok';
+  note.textContent = to.id === 'wr-field'
+    ? sk.name + ' is in play.' : sk.name + ' is back in the library.';
+  saveWear();
+}
+
+function saveWear() {
+  const worn = wornSkins();
+  const mine = {};
+  for (const id of worn) if (SKIN[id]) mine[SKIN[id].unit] = id;
+  WEAR = { you: mine, foe: WEAR.foe || {} };
+  if (me) {
+    me.skins = ((me && me.skins) || []).map(
+      o => ({ skin: o.skin, worn: worn.indexOf(o.skin) >= 0 }));
+    api('/wear', 'PUT', { worn: worn })
+      .then(out => { if (out && out.skins) me.skins = out.skins; });
+  }
+  renderHand();                    // the faces in hand change straight away
+}
+
 function showAccount() {
   el('acc-out').hidden = !!me;
   el('acc-in-panel').hidden = !me;
-  if (me) { el('acc-who').textContent = me.name; tally(me.record, me.musters); }
+  if (me) {
+    el('acc-who').textContent = me.name; tally(me.record, me.musters);
+    wearFromAccount(); renderWardrobe();
+  } else { WEAR = { you: {}, foe: WEAR.foe || {} }; }
   // The name sits on a drawn plate, so the plate has to grow with it.
   const accName = el('home-acct-name'), accBox = el('home-acct-box');
   if (accName) {
@@ -8749,6 +8988,8 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   backIn, atBackPost, archerClose, archerMark, archerShot, SHAFT_FLY, worldX,
   shaftAngle, squareTargets, castSpell, bodyLane, arrowVolley,
   vested, vestWatch, vestBanner, reportResult, quitMatch, economyTick, newGame,
+  SKIN, faceFor, skinOn, renderWardrobe, wearFromAccount, get me() { return me; },
+  get WEAR() { return WEAR; }, set WEAR(v) { WEAR = v; },
   get ARCH_SIDE() { return ARCH_SIDE; }, get ARCH_BACK() { return ARCH_BACK; },
   mageIn, magePos, addCreature,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,

@@ -78,6 +78,17 @@ export class Vault {
     )`);
     // Only a hash of each session token is kept, so a copy of this table is
     // not a set of working keys.
+    // What a person owns, and what of it they are wearing. Kept apart from
+    // people rather than added to it: that table is made with CREATE TABLE
+    // IF NOT EXISTS and has no migration path, so a new column there would
+    // never appear on a database that already exists.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS skins (
+      lower TEXT NOT NULL,
+      skin  TEXT NOT NULL,
+      worn  INTEGER NOT NULL DEFAULT 0,
+      given INTEGER NOT NULL,
+      PRIMARY KEY (lower, skin)
+    )`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY, lower TEXT NOT NULL, until INTEGER NOT NULL
     )`);
@@ -211,7 +222,10 @@ export class Vault {
     return {
       name: p.name, decks,
       record: { wins: p.wins, losses: p.losses, pvpWins: p.pvpw, pvpLosses: p.pvpl },
-      musters: this.musters(p.lower)
+      musters: this.musters(p.lower),
+      skins: this.sql.exec(
+        'SELECT skin, worn FROM skins WHERE lower = ? ORDER BY given', p.lower)
+        .toArray().map(r => ({ skin: r.skin, worn: !!r.worn }))
     };
   }
 
@@ -289,6 +303,44 @@ export class Vault {
       if (text.length > 20000) return reply({ bad: 'those decks are too big' }, 413);
       this.sql.exec('UPDATE people SET decks = ? WHERE lower = ?', text, me.lower);
       return reply({ saved: true });
+    }
+
+    // Which of the skins you own you are wearing. Only ones you own can be
+    // set, so a page that asks to wear something it was never given is
+    // simply refused rather than argued with.
+    if (path === '/wear' && request.method === 'PUT') {
+      if (!me) return reply({ bad: 'not signed in' }, 401);
+      const want = Array.isArray(body.worn) ? body.worn.slice(0, 40) : null;
+      if (!want) return reply({ bad: 'that is not a set of skins' }, 400);
+      const owned = new Set(this.sql.exec(
+        'SELECT skin FROM skins WHERE lower = ?', me.lower).toArray().map(r => r.skin));
+      for (const id of want) {
+        if (!owned.has(id)) return reply({ bad: 'that one is not yours' }, 403);
+      }
+      this.sql.exec('UPDATE skins SET worn = 0 WHERE lower = ?', me.lower);
+      for (const id of want) {
+        this.sql.exec('UPDATE skins SET worn = 1 WHERE lower = ? AND skin = ?',
+                      me.lower, id);
+      }
+      return reply({ saved: true, skins: this.seen(this.row(me.lower)).skins });
+    }
+
+    // Granting one. Behind the keeper's key, because owning a skin is the
+    // whole of what makes it worth anything.
+    if (path === '/admin/grant' && request.method === 'POST') {
+      if (!await this.keyFits(request)) return reply({ bad: 'no' }, 401);
+      const who = String(body.name || '').toLowerCase();
+      const skin = String(body.skin || '');
+      if (!who || !skin) return reply({ bad: 'name and skin, please' }, 400);
+      if (!this.row(who)) return reply({ bad: 'nobody by that name' }, 404);
+      if (body.take) {
+        this.sql.exec('DELETE FROM skins WHERE lower = ? AND skin = ?', who, skin);
+        return reply({ taken: true });
+      }
+      this.sql.exec(
+        'INSERT OR IGNORE INTO skins (lower, skin, worn, given) VALUES (?, ?, 0, ?)',
+        who, skin, Date.now());
+      return reply({ granted: true });
     }
 
     // The page reports its own result, so a determined person can pad their
