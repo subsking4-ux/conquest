@@ -181,6 +181,55 @@ def main():
             const a = G.knights.find(k => k.isArcher); return !!a.onKeep; }""")
         check('carried away, he looks again', off, False)
 
+        print('\nthe wall and his orders')
+        # While the wall stands he is a posted body and what must be free is
+        # his own back place. Once it is down he answers like a knight, with
+        # one exception: called home to a square of yours whose back place is
+        # already held, there is nowhere for him to stand.
+        page.evaluate(CALM)
+        page.evaluate("() => { const I = window.__inner;"
+                      "  __game().phase = 'wall';"
+                      "  I.launchKnight('you', 1, false, false, false, false, true); }")
+        standing = page.evaluate(
+            "() => { const I = window.__inner, G = __game();"
+            "  const a = G.knights.find(k => k.isArcher);"
+            "  return {own: I.tacticTakes(a, I.slotOf('you', 2))}; }")
+        check('with the wall up he may still change square', standing['own'], True)
+
+        page.evaluate("() => { __game().phase = 'war'; }")
+        page.evaluate("() => { const I = window.__inner;"
+                      "  I.launchKnight('you', 2, false, false, false, true, false); }")
+        page.evaluate("() => __pump(4)")
+        down = page.evaluate(
+            "() => { const I = window.__inner, G = __game();"
+            "  const a = G.knights.find(k => k.isArcher);"
+            "  return {mine: I.tacticTakes(a, I.slotOf('you', 2)),"
+            "          theirs: I.tacticTakes(a, I.slotOf('foe', 2)),"
+            "          emptyMine: I.tacticTakes(a, I.slotOf('you', 0))}; }")
+        check('a square of mine with a back body will not take him',
+              down['mine'], False)
+        check('the same square on their side will', down['theirs'], True)
+        check('and a square of mine with the place free will',
+              down['emptyMine'], True)
+
+        # and the order is carried out: across the field, into a file, not
+        # back on to a post
+        page.evaluate(CALM)
+        page.evaluate("() => { const I = window.__inner, G = __game();"
+                      "  G.phase = 'war';"
+                      "  I.launchKnight('you', 1, false, false, false, false, true);"
+                      "  const a = G.knights.find(k => k.isArcher);"
+                      "  a.z = a.z - 4;"
+                      "  I.orderTactic([a], I.slotOf('foe', 2)); }")
+        page.evaluate("() => __pump(200)")
+        went = page.evaluate(
+            "() => { const G = __game(), I = window.__inner;"
+            "  const a = G.knights.find(k => k.isArcher);"
+            "  return {atPost: I.atBackPost(a),"
+            "          arrived: Math.abs(a.x - I.LANE_X[2]) < 2.5}; }")
+        check('sent across, he goes', went['arrived'], True)
+        check('and stands in a file, not on a post', went['atPost'], False)
+
         print('\nwhich way he is turned')
         page.evaluate(CALM)
         page.evaluate("""() => { const I = window.__inner;

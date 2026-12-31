@@ -4861,8 +4861,23 @@ function tacticTakes(k, destSlot) {
   // and what must be free is his own back place in that lane, not the one
   // the enemy keeps there.
   if (k.isArcher) {
-    if (destSlot.lane === k.lane) return true;
-    return !backTaken(k.side, destSlot.lane);
+    // While the wall still stands nothing crosses it, so he is a posted body
+    // like the warder: what must be free is his own back place in the lane
+    // he is sent to.
+    if (G.phase !== 'war') {
+      if (destSlot.lane === k.lane) return true;
+      return !backTaken(k.side, destSlot.lane);
+    }
+    // Once it is down he answers an order the way a knight does, either side
+    // of the field. Called home he resumes his post, so one of your own
+    // squares whose back place is already held will not take him -- unless
+    // the body holding it is him. Sent the other way he marches into a file
+    // like anyone else, and whose back place that is does not concern him.
+    if (destSlot.side === k.side) {
+      const held = backIn(destSlot);
+      return !held || held === k;
+    }
+    return true;
   }
   if (!k.isTank) return true;
   if (destSlot.side !== k.side) return false;
@@ -4876,7 +4891,13 @@ function orderTactic(men, destSlot) {
   for (const k of men) {
     if (!tacticTakes(k, destSlot)) continue;
     k.lane = destSlot.lane;                  // the rules move at once; the body catches up
-    if (k.isMage || k.isArcher) {
+    // The bowman goes back to his post when he is called home, and takes a
+    // file like any other man when he is sent the other way. The warder
+    // always goes to a post: he does not cross.
+    const toPost = k.isMage
+      || (k.isArcher && (G.phase !== 'war' || destSlot.side === k.side));
+    if (k.isArcher) { k.onKeep = false; k.mark = null; k.foes = []; }
+    if (toPost) {
       k.onKeep = false;                  // carried off the wall, he looks again
       const seat = magePos(destSlot, !!k.isArcher);
       k.xoff = seat.x - LANE_X[destSlot.lane]; k.vzOff = 0;
