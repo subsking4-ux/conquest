@@ -1808,6 +1808,13 @@
     color:var(--sp-flame-lt)}
   @media (max-width:430px){ .herald b{font-size:24px} }
 
+  /* the strip is drawn at 180x56 and blown up whole, so a pixel stays a
+     pixel however wide the screen is */
+  #view-hub #wait-run{
+    display:block;margin:0 auto 16px;width:min(360px,92%);height:auto;
+    image-rendering:pixelated;image-rendering:crisp-edges;
+    box-shadow:inset 0 0 0 2px var(--sp-oak-dk),0 3px 0 rgba(0,0,0,.28)}
+
 </style>
   <div class="tray">
     <div class="deckpile">
@@ -2098,6 +2105,7 @@
   </div>
   <div id="hub-wait" hidden>
     <h1 class="midtitle">Finding you a match</h1>
+    <canvas id="wait-run" width="180" height="56"></canvas>
     <p class="blurb">Waiting for somebody else who wants a rated match. Leave
       this open; it will begin on its own when the keep pairs you.</p>
     <p class="blurb" id="wait-for"></p>
@@ -7925,6 +7933,7 @@ function showLobby(on) {
 let queueTimer = null, queueFrom = 0;
 
 function stopQueue(tell) {
+  runStop();
   if (!queueTimer) return;
   clearTimeout(queueTimer);
   queueTimer = null;
@@ -7935,6 +7944,105 @@ function stopQueue(tell) {
 // out before starting it, and both sides clear the card the moment the
 // count actually starts, so the two stay together without anything being
 // sent about the card itself.
+/* ── the boar run ───────────────────────────────────────────────────
+   Something to watch while the keep looks for somebody. A strip of the
+   same field the match is played on, drawn at 180 by 56 and blown up
+   with nearest-neighbour so every pixel stays a pixel.
+
+   The greens are sampled off a real render rather than guessed -- the
+   grass in this game is a muted olive under a warm haze, not the bright
+   green a field is usually drawn in -- and the haze is the scene's own
+   fog colour. The boar is the boar: the same two poses the farmer's one
+   charges with, alternated, which reads as a run.                     */
+// The boar's ink runs to the very bottom of its 36-tall frame, so where it
+// is drawn is where its feet are, less 35. The horizon sits high enough to
+// leave a field to run in rather than a line to stand on.
+const RUN_W = 180, RUN_H = 56, RUN_GROUND = 32, RUN_FEET = 7;
+const RUN_SKY = '#d9c7a4', RUN_HAZE = '#bb8a6a';
+const RUN_HILL = '#6b5f7a', RUN_HILL_FAR = '#8a7f96';
+const RUN_GRASS = '#5c6752', RUN_GRASS_LT = '#65705a', RUN_GRASS_DK = '#4b5747';
+let runRAF = null, runT = 0, runLast = 0, runThings = null;
+
+function runSeed() {
+  runThings = [];
+  // a flower every so often, a tuft more often, never two in one place
+  for (let x = 0; x < RUN_W * 2; x += 9 + Math.floor(Math.random() * 13)) {
+    const r = Math.random();
+    runThings.push({ x: x, kind: r < 0.26 ? 'flower' : 'tuft',
+                     tone: Math.random() < 0.5 ? 0 : 1,
+                     petal: r < 0.1 ? '#8c1c1c' : r < 0.19 ? '#f0b429' : '#e8dcc0' });
+  }
+}
+
+function runDraw(c) {
+  const x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  // sky, and the warm band the board sits in
+  x.fillStyle = RUN_SKY; x.fillRect(0, 0, RUN_W, RUN_GROUND);
+  x.fillStyle = RUN_HAZE; x.fillRect(0, RUN_GROUND - 9, RUN_W, 9);
+  // two rows of hills, the far one slower, so there is some depth to it
+  const hill = (speed, colour, base, h) => {
+    x.fillStyle = colour;
+    const off = Math.floor(runT * speed) % 40;
+    for (let i = -1; i < RUN_W / 40 + 1; i++) {
+      const hx = i * 40 - off;
+      for (let k = 0; k < h; k++) {
+        const w = (h - k) * 4;
+        x.fillRect(hx + 20 - w / 2, base - k, w, 1);
+      }
+    }
+  };
+  hill(3, RUN_HILL_FAR, RUN_GROUND - 9, 5);
+  hill(7, RUN_HILL, RUN_GROUND - 4, 4);
+  // the field
+  x.fillStyle = RUN_GRASS; x.fillRect(0, RUN_GROUND, RUN_W, RUN_H - RUN_GROUND);
+  x.fillStyle = RUN_GRASS_DK; x.fillRect(0, RUN_H - 4, RUN_W, 4);
+  // what goes past
+  for (const t of runThings) {
+    const px = Math.floor(RUN_W + ((t.x - runT * 46) % (RUN_W * 2)));
+    const sx = px > RUN_W ? px - RUN_W * 2 : px;
+    if (sx < -6 || sx > RUN_W + 2) continue;
+    const base = RUN_GROUND + 3 + t.tone * 4;
+    if (t.kind === 'tuft') {
+      x.fillStyle = RUN_GRASS_LT;
+      x.fillRect(sx, base, 1, 3); x.fillRect(sx + 1, base + 1, 1, 2);
+      x.fillRect(sx - 1, base + 1, 1, 2);
+    } else {
+      x.fillStyle = RUN_GRASS_LT; x.fillRect(sx, base, 1, 4);
+      x.fillStyle = t.petal;
+      x.fillRect(sx - 1, base - 2, 3, 1); x.fillRect(sx, base - 3, 1, 3);
+    }
+  }
+  // the boar, two poses alternating, lifting a pixel as it goes
+  const img = UNIT_IMG[(Math.floor(runT * 7) % 2) ? 'boar_fa' : 'boar_f'];
+  if (img && img.complete && img.naturalWidth) {
+    const bob = (Math.floor(runT * 7) % 2) ? 1 : 0;
+    x.drawImage(img, 34, RUN_GROUND + RUN_FEET - 35 - bob);
+  }
+}
+
+function runTick(now) {
+  if (!runRAF) return;
+  const c = el('wait-run');
+  if (!c) { runRAF = null; return; }
+  if (!runLast) runLast = now;
+  runT += Math.min(0.1, (now - runLast) / 1000);
+  runLast = now;
+  runDraw(c);
+  runRAF = requestAnimationFrame(runTick);
+}
+
+function runStart() {
+  if (runRAF) return;
+  runSeed(); runT = 0; runLast = 0;
+  runRAF = requestAnimationFrame(runTick);
+}
+
+function runStop() {
+  if (runRAF) cancelAnimationFrame(runRAF);
+  runRAF = null;
+}
+
 const HERALD_MS = 3000;
 
 function herald(name, elo) {
@@ -7963,6 +8071,7 @@ function startQueue() {
   if (!me) { hubStep('foe'); return toast('sign in to play ranked'); }
   queueFrom = Date.now();
   queueTimer = setTimeout(askQueue, 10);
+  runStart();
   el('wait-note').textContent = '';
   el('wait-for').textContent = '';
   hubStep('wait');
@@ -7982,6 +8091,7 @@ async function askQueue() {
     // paired. Whoever was waiting first keeps the board; the one who
     // walked into them watches it, exactly as a friend match works.
     queueTimer = null;
+    runStop();
     NET.bout = out.room;
     const bad = await NET.open(out.room, !!out.host);
     if (bad) { el('wait-note').textContent = bad; NET.bout = null; return; }
