@@ -141,6 +141,32 @@ def main():
               alone.get('waiting'), True)
         call(pa, '/api/queue', 'DELETE')
 
+        print('\nthe herald, and no stopping a rated match')
+        # Through the doors this time rather than the API: both press
+        # Ranked, the keep pairs them, and each is shown who the other is
+        # before anything moves. A rated match is the one place in this
+        # game where who you are playing matters.
+        for pg in (pa, pb):
+            pg.evaluate("() => { __inner.go('hub'); __inner.hubStep('foe'); }")
+            pg.click('#hub-ranked')
+            pg.wait_for_timeout(200)
+            pg.click('#hub-go')
+        pa.wait_for_timeout(2800)
+        up = "() => document.getElementById('herald').classList.contains('on')"
+        check('both sides are heralded',
+              [pa.evaluate(up), pb.evaluate(up)], [True, True])
+        said = "() => document.getElementById('herald').textContent"
+        check('and each is told who the other is, not themselves',
+              [B in pa.evaluate(said), A in pb.evaluate(said)], [True, True])
+        check('with a rank beside the name',
+              'FOOTMAN' in pa.evaluate(said) or 'MAN-AT-ARMS' in pa.evaluate(said), True)
+        check('a rated match cannot be stopped', pa.evaluate(
+            "() => document.getElementById('pause').hidden"), True)
+        pa.wait_for_timeout(3200)
+        check('the card steps aside and the match begins', pa.evaluate(
+            """() => [document.getElementById('herald').classList.contains('on'),
+                   __game().cd > 0 || __game().t > 0]"""), [False, True])
+
         br.close()
 
     print('\n  %d passed, %d failed' % (passed, failed))

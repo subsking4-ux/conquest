@@ -418,6 +418,7 @@ export class Vault {
         const other = mine.a === me.lower ? mine.b : mine.a;
         const them = this.row(other);
         return reply({ room: mine.room, foe: them ? them.name : other,
+                       foeElo: this.rateOf(other).elo,
                        host: mine.a === me.lower });
       }
       const waiting = this.sql.exec(
@@ -437,7 +438,8 @@ export class Vault {
         'INSERT INTO bouts (room, a, b, made, season) VALUES (?, ?, ?, ?, ?)',
         room, waiting.lower, me.lower, now, this.season());
       const them = this.row(waiting.lower);
-      return reply({ room, foe: them ? them.name : waiting.lower, host: false });
+      return reply({ room, foe: them ? them.name : waiting.lower,
+                     foeElo: waiting.elo, host: false });
     }
 
     if (path === '/queue' && request.method === 'DELETE') {

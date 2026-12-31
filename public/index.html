@@ -364,6 +364,7 @@
         </div>
         <div class="toast" id="toast"></div>
         <div class="vest" id="vest"><b></b><i></i></div>
+        <div class="herald" id="herald"><s></s><b></b><i></i></div>
         <div class="popup" id="popup"></div>
       </div>
       <div class="waitbar" id="waitbar" hidden>Waiting for the other player…</div>
@@ -1785,6 +1786,27 @@
   @media (max-width:430px){
     #view-standings .board .wl{display:none}   /* the standing is the point */
   }
+
+  /* ══ the herald ══════════════════════════════════════════════════
+     Who the keep has put in front of you, and what they are worth, held
+     for a moment before the count. A rated match is the one place in
+     this game where who the other person is matters, so it is said
+     before anything moves rather than hidden in a corner of the bar. */
+  .herald{position:absolute;inset:0;z-index:9;display:none;
+    place-content:center;text-align:center;pointer-events:none;
+    background:rgba(6,5,12,.72);opacity:0;transition:opacity .35s}
+  .herald.on{display:grid;opacity:1}
+  .herald.go{opacity:0}
+  .herald s{display:block;text-decoration:none;
+    font-family:'Silkscreen',monospace;font-size:9px;letter-spacing:.22em;
+    color:#c2a97e;margin-bottom:12px}
+  .herald b{display:block;font-family:'EB Garamond',Georgia,serif;
+    font-size:30px;line-height:1.15;color:var(--sp-parch-lt);
+    overflow-wrap:anywhere;padding:0 18px}
+  .herald i{display:block;margin-top:10px;font-style:normal;
+    font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:.06em;
+    color:var(--sp-flame-lt)}
+  @media (max-width:430px){ .herald b{font-size:24px} }
 
 </style>
   <div class="tray">
@@ -4144,7 +4166,12 @@ NET.on('hello', body => {
     // hold-to-count handover it was waiting on could never happen and nobody
     // ever saw three, two, one. Start it here, where the arrival is known.
     G.hold = false;
-    G.cd = COUNT_IN;
+    // A rated match is heralded first: who the keep found you, and what
+    // they are worth. The host holds the count back for as long as that
+    // card is up, and both sides clear the card when the count starts, so
+    // they come out of it together without a word being sent about it.
+    if (NET.bout) setTimeout(() => { if (G.phase !== 'over') G.cd = COUNT_IN; }, HERALD_MS);
+    else G.cd = COUNT_IN;
     pushSnap(true);
   } else {
     // The watcher deals nothing, so it would never learn what either side
@@ -5948,6 +5975,9 @@ function vestWatch() {
     if (now === !!G.vested[side]) continue;
     G.vested[side] = now;
     if (!now) continue;
+    // Said loudly for yours and quietly for theirs, but always said: it
+    // changes what a keep pays for the rest of the match, and finding out
+    // by watching somebody's purse fill twice as fast is no way to learn it.
     if (side === 'you') vestBanner();
     else toast('war time powers vest for them');
   }
@@ -7612,7 +7642,7 @@ function simStep(dt) {
     if (s2.building && G.t >= s2.building.until) {
       s2.field = s2.building.type; s2.building = null; syncFieldArt();
     }
-  economyTick(dt, 'you'); economyTick(dt, 'foe'); vestWatch();
+  economyTick(dt, 'you'); economyTick(dt, 'foe');
   aiTick(dt);
   if (G.phase === 'build' && G.t >= R.wallSec) dropWall();
   if (G.phase === 'war') combatTick(dt);
@@ -7655,13 +7685,24 @@ function frame(now) {
   }
   if (caught === SIM_MAX_CATCHUP) simAcc = 0;   // a long stall is dropped, not crammed in
   if (G.mirror) lerpTick(raw);                 // ease toward what we were last told
+  // Watched out here rather than inside the step, because a mirror never
+  // runs the step: the guest was told nothing had vested, for either side,
+  // including its own. Both halves of it are read off the clock and the two
+  // keeps, and a guest has both of those out of the snapshot, so it works
+  // the same answer out for itself with nothing sent.
+  vestWatch();
+  if (G.cd > 0) clearHerald();      // the count has begun: the card steps aside
   // Nobody plays before both are there. Hosting used to start the match the
   // moment you pressed the button, so a host could lay half a board while the
   // other player was still finding the code.
   if (NET.role === 'host') {
     const ready = !!NET.partner;
     if (!ready) { G.hold = true; G.cd = 0; }
-    else if (G.hold) { G.hold = false; G.cd = COUNT_IN; }
+    else if (G.hold) {
+      G.hold = false;
+      if (NET.bout) setTimeout(() => { if (G.phase !== 'over') G.cd = COUNT_IN; }, HERALD_MS);
+      else G.cd = COUNT_IN;
+    }
     if (G.cd > 0) { G.cd = Math.max(0, G.cd - raw); }
   }
   // A guest is told the count by the host; everyone else keeps their own.
@@ -7883,6 +7924,34 @@ function stopQueue(tell) {
   if (tell) api('/queue', 'DELETE', {}).catch(() => {});
 }
 
+// How long the herald holds before the count begins. The host waits this
+// out before starting it, and both sides clear the card the moment the
+// count actually starts, so the two stay together without anything being
+// sent about the card itself.
+const HERALD_MS = 3000;
+
+function herald(name, elo) {
+  const h = el('herald');
+  if (!h) return;
+  h.querySelector('s').textContent = 'you face';
+  h.querySelector('b').textContent = name || 'somebody';
+  h.querySelector('i').textContent = elo
+    ? tierOf(elo).toUpperCase() + '  \u00b7  ' + elo : 'UNRATED';
+  h.classList.remove('go');
+  h.classList.add('on');
+  clearTimeout(herald._t);
+  // cleared when the count starts, or on its own if it somehow does not
+  herald._t = setTimeout(clearHerald, HERALD_MS + 2500);
+}
+
+function clearHerald() {
+  const h = el('herald');
+  if (!h || !h.classList.contains('on')) return;
+  clearTimeout(herald._t);
+  h.classList.add('go');
+  setTimeout(() => { h.classList.remove('on', 'go'); }, 400);
+}
+
 function startQueue() {
   if (!me) { hubStep('foe'); return toast('sign in to play ranked'); }
   queueFrom = Date.now();
@@ -7913,6 +7982,7 @@ async function askQueue() {
     el('wait-for').textContent = '';
     hubStep('foe');
     go('match');
+    herald(out.foe, out.foeElo);
     return;
   }
   const secs = Math.round((Date.now() - queueFrom) / 1000);
@@ -8094,7 +8164,10 @@ el('lob-close').addEventListener('click', () => {
   }
   showLobby(false);
 });
-el('pause').addEventListener('click', () => setPaused(!G.paused));
+el('pause').addEventListener('click', () => {
+  if (NET.bout) return;             // a rated match is not yours to stop
+  setPaused(!G.paused);
+});
 
 // Press once and the button asks; press again and it does the thing. The
 // restart button already worked this way and quitting needs it more, so it
@@ -8144,6 +8217,8 @@ function go(name) {
     if (h.dataset.shown) h.classList.add('seen'); else h.dataset.shown = '1';
   }
   if (name !== 'match') el('over').classList.remove('on');
+  el('pause').hidden = !!NET.bout;       // a rated match cannot be stopped
+
   G.paused = name !== 'match';
   if (name === 'match') resize();       // the window may have moved meanwhile
 }
