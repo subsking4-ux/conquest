@@ -1815,10 +1815,36 @@
 
   /* the strip is drawn at 180x56 and blown up whole, so a pixel stays a
      pixel however wide the screen is */
+  /* ---- the window you watch the field through --------------------
+     The strip had an inset shadow for a frame, which a canvas paints
+     its bitmap straight over: there was nothing to see. The frame is
+     a thing of its own now, an oak surround with a dark lip inside
+     it and an iron stud at each corner, the same four the gate's
+     board is pinned down with. Sized off the canvas, so the one
+     place the width is written is still the canvas. */
+  #view-hub .run-frame{
+    position:relative;display:block;width:min(360px,92%);margin:0 auto 18px;
+    padding:9px;background:linear-gradient(180deg,var(--sp-oak-lt),
+      var(--sp-oak) 55%,var(--sp-oak-dk));
+    box-shadow:0 0 0 var(--sp-px) var(--sp-edge),
+      inset 0 2px 0 rgba(255,255,255,.2),inset 0 -3px 0 rgba(0,0,0,.34),
+      0 5px 0 rgba(0,0,0,.42),0 14px 26px rgba(0,0,0,.45)}
   #view-hub #wait-run{
-    display:block;margin:0 auto 16px;width:min(360px,92%);height:auto;
+    display:block;width:100%;height:auto;
     image-rendering:pixelated;image-rendering:crisp-edges;
-    box-shadow:inset 0 0 0 2px var(--sp-oak-dk),0 3px 0 rgba(0,0,0,.28)}
+    /* the lip sits on the frame, not on the picture, so the drawing
+       cannot paint over it the way an inset shadow was painted over */
+    outline:var(--sp-px) solid var(--sp-edge);outline-offset:0}
+  #view-hub .run-stud{
+    position:absolute;width:7px;height:7px;background:var(--sp-stone-lt);
+    box-shadow:inset 0 0 0 var(--sp-px) var(--sp-edge),
+      inset 0 var(--sp-px) 0 rgba(255,255,255,.25)}
+  #view-hub .run-stud.tl{top:3px;left:3px}   #view-hub .run-stud.tr{top:3px;right:3px}
+  #view-hub .run-stud.bl{bottom:3px;left:3px} #view-hub .run-stud.br{bottom:3px;right:3px}
+  @media (max-width:360px){
+    #view-hub .run-frame{padding:7px}
+    #view-hub .run-stud{width:5px;height:5px}
+  }
 
 
   /* ══ the gallery and the ranks ════════════════════════════════════
@@ -1898,6 +1924,15 @@
   .room .entry .pr.gold{color:#64450d}
   .room .entry .pr.gem{color:#194f6f}
 
+
+  /* Which season you are looking at. The chooser only turns up once one
+     has ended, so before that the board carried no date at all. */
+  #view-standings .season-is{
+    font-family:'Silkscreen',monospace;font-size:11px;letter-spacing:.08em;
+    color:#5b4733;margin:0 0 12px;text-transform:uppercase}
+  #view-standings .season-is:empty{display:none}
+  #view-standings .season-is.over{color:#7b3030}
+
 </style>
   <div class="tray">
     <div class="deckpile">
@@ -1952,6 +1987,7 @@
   <p class="blurb">Rated matches only &mdash; the ones the keep paired. A match you arranged
     with a friend is counted on your own page, because anybody can pick an
     opponent they beat.</p>
+  <p class="season-is" id="season-is"></p>
   <div class="seasons" id="seasons"></div>
   <div class="board" id="board"></div>
   <button class="restart quiet" id="stand-home">Back</button>
@@ -2019,6 +2055,16 @@
           nothing, and that cannot be undone.</p>
         <div class="menu"><button class="big" id="season-go">End the season</button></div>
         <p class="lob-note" id="season-note"></p>
+      </section>
+      <section class="kpanel">
+        <h3 class="kh">Call this season one</h3>
+        <p class="blurb small">Starts the count again at one. Every standing is
+          left exactly as it is &mdash; nobody's rating moves and no rated record is
+          cleared &mdash; and only the record of seasons gone by is dropped, along
+          with the number that says which one this is. For a board whose
+          seasons ran up while nobody was looking. It cannot be undone.</p>
+        <div class="menu"><button class="big" id="first-go">Call this season one</button></div>
+        <p class="lob-note" id="first-note"></p>
       </section>
     </div>
   </div>
@@ -2229,7 +2275,11 @@
   </div>
   <div id="hub-wait" hidden>
     <h1 class="midtitle">Finding you a match</h1>
-    <canvas id="wait-run" width="180" height="56"></canvas>
+    <div class="run-frame">
+      <canvas id="wait-run" width="180" height="56"></canvas>
+      <span class="run-stud tl"></span><span class="run-stud tr"></span>
+      <span class="run-stud bl"></span><span class="run-stud br"></span>
+    </div>
     <p class="blurb">Waiting for somebody else who wants a rated match. Leave
       this open; it will begin on its own when the keep pairs you.</p>
     <p class="blurb" id="wait-for"></p>
@@ -9022,6 +9072,33 @@ async function loadRoll() {
   }
 }
 
+// Starting the count again asks twice as well. It drops the archive and
+// nothing else: every rating and every rated record stays where it is.
+let firstSure = false;
+el('first-go').addEventListener('click', async () => {
+  const note = el('first-note');
+  if (!keeperKey) return say(note, 'show the list first, so the key is known', true);
+  if (!firstSure) {
+    firstSure = true;
+    el('first-go').textContent = 'Really \u2014 drop every past season?';
+    setTimeout(() => {
+      if (firstSure) { firstSure = false; el('first-go').textContent = 'Call this season one'; }
+    }, 5000);
+    return;
+  }
+  firstSure = false;
+  el('first-go').textContent = 'Call this season one';
+  say(note, 'one moment\u2026', false);
+  const done = await asKeeper('/admin/firstseason', 'POST', {});
+  if (done.bad) return say(note, done.bad, true);
+  say(note, 'this is season 1. ' + done.dropped
+          + (done.dropped === 1 ? ' past record dropped' : ' past records dropped')
+          + '; ' + done.standing
+          + (done.standing === 1 ? ' standing left where it was.'
+                                 : ' standings left where they were.'), false);
+  await loadRoll();
+});
+
 // Ending a season also asks twice. It cannot be undone, though nothing is
 // lost: the closing figures are written down under the season's number.
 let seasonSure = false;
@@ -9188,6 +9265,18 @@ async function showStandings(season) {
   const out = await api('/standings' + (season ? '?season=' + season : ''));
   host.textContent = '';
 
+  // Which season this is. The chooser only appears once a season has
+  // ended, so until then the board said nothing at all about when it
+  // was -- a ladder with no date on it. It says so now, whether or not
+  // there is anything else to choose between.
+  const which = el('season-is');
+  if (which) {
+    const n = out && out.season;
+    which.textContent = !n ? ''
+      : (out.running ? 'Season ' + n : 'Season ' + n + ' \u2014 ended');
+    which.classList.toggle('over', !!(out && n && !out.running));
+  }
+
   // Seasons that have ended are kept, so they can be looked at. Only worth
   // showing the chooser once there is more than the one running.
   const tabs = el('seasons'); tabs.textContent = '';
@@ -9201,8 +9290,11 @@ async function showStandings(season) {
       tabs.append(b);
     };
     tab('this season', 0, !!(out && out.running));
-    for (const s of past)
+    for (const s of past) {
       tab('season ' + s.season, s.season, !!(out && !out.running && out.season === s.season));
+      if (which && out && !out.running && out.season === s.season)
+        which.textContent = 'Season ' + s.season + ' \u2014 ended ' + s.ended;
+    }
   }
 
   const rows = (out && out.standings) || [];
@@ -9599,7 +9691,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   SKIN, faceFor, skinOn, renderWardrobe, wearFromAccount, skinCard, get me() { return me; },
   get WEAR() { return WEAR; }, set WEAR(v) { WEAR = v; },
   get ARCH_SIDE() { return ARCH_SIDE; }, get ARCH_BACK() { return ARCH_BACK; },
-  mageIn, magePos, addCreature, startQueue, stopQueue, herald,
+  mageIn, magePos, addCreature, startQueue, stopQueue, herald, runStart, runStop,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,
   larder, nextMeal, nextWheat, wheatLine, eachMouth, production, fallsIn, foresee,
   mealSecOf, dmgOf, CARD, ZONE_D, YOU_Z, FOE_Z, YOU_HIT_Z, FOE_HIT_Z, CONTACT,

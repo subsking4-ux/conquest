@@ -667,6 +667,43 @@ export class Vault {
       return reply({ ended: now, kept: rows.length, season: now + 1 });
     }
 
+    // Start the count again at one. The ladder is left exactly as it
+    // stands -- every rating, every rated win and loss -- and only the
+    // record of seasons gone by is dropped, along with the number that
+    // says which one this is. For a game whose seasons were a counter
+    // ticking up while nobody was looking: it is season one now, and it
+    // says so, and there is nothing behind it to look at.
+    //
+    // It clears no account's own tally and no rating. Ending a season is
+    // the other button, and still the one that archives and resets.
+    if (path === '/admin/firstseason' && request.method === 'POST') {
+      const shut = this.barred('admin');
+      if (shut) return shut;
+      if (!(await this.keyFits(request))) {
+        if (!this.storedKey() && !this.env.ADMIN_KEY) {
+          return reply({ bad: 'no admin key has been claimed yet' }, 404);
+        }
+        this.wrongly('admin');
+        return reply({ bad: 'no' }, 403);
+      }
+      this.rightly('admin');
+      const was = this.season();
+      const dropped = this.sql.exec('SELECT COUNT(*) AS n FROM rankseasons')
+        .toArray()[0].n + this.sql.exec('SELECT COUNT(*) AS n FROM seasons')
+        .toArray()[0].n;
+      this.sql.exec('DELETE FROM rankseasons');
+      this.sql.exec('DELETE FROM seasons');
+      // A bout carries the season it was fought in, and a finished one is
+      // of no further use; an unfinished one would be settled under a
+      // number that no longer exists.
+      this.sql.exec('DELETE FROM bouts');
+      this.sql.exec('DELETE FROM queue');
+      this.sql.exec("INSERT OR REPLACE INTO settings (k, v) VALUES ('season', '1')");
+      const standing = this.sql.exec(
+        'SELECT COUNT(*) AS n FROM rated WHERE rw + rl > 0').toArray()[0].n;
+      return reply({ season: 1, was, dropped, standing });
+    }
+
     // The way back in for someone who has forgotten theirs. Off unless an
     // ADMIN_KEY secret has been set on the Worker; there is no other path.
     if (path === '/admin/reset' && request.method === 'POST') {
