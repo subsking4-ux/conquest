@@ -1652,6 +1652,49 @@
       linear-gradient(180deg,var(--sp-parch-lt) 0%,var(--sp-parch) 100%)}
   }
 
+  /* ══ the summons ═════════════════════════════════════════════════
+     The last panel still in the old dark theme: a word agreed between
+     two people, so it is written on a ruled line of a page rather than
+     typed into a slot. Same oak and parchment as the book and the case.
+     The heading is set in the serif rather than the pixel face on
+     purpose -- live, it reads In a match called "<word>" with up to
+     twenty-four characters of someone else's word in it, and no pixel
+     face survives that at a width a phone has. It wraps instead. */
+  #lobby{background:rgba(6,5,12,.88);backdrop-filter:blur(2px)}
+  #lobby .lobby-in{
+    border:0;border-radius:0;padding:13px;width:min(430px,92vw);
+    background:linear-gradient(180deg,#311f14 0%,#241710 100%);
+    box-shadow:inset 0 0 0 3px var(--sp-oak-dk),inset 0 0 0 10px var(--sp-oak),
+               inset 0 0 0 13px var(--sp-oak-dk),0 10px 0 rgba(0,0,0,.45)}
+  #lobby .lob-page{
+    padding:17px 17px 19px;
+    background:
+      repeating-linear-gradient(0deg,rgba(92,61,40,.05) 0 3px,transparent 3px 6px),
+      linear-gradient(180deg,var(--sp-parch-lt) 0%,var(--sp-parch) 100%);
+    box-shadow:inset 0 0 0 2px var(--sp-oak-dk)}
+  #lobby .lobby-in h3{
+    font-family:'EB Garamond',Georgia,serif;font-size:21px;letter-spacing:0;
+    color:var(--sp-crimson);margin:0 0 8px;overflow-wrap:anywhere}
+  #lobby .lob-say{
+    font-family:'EB Garamond',Georgia,serif;font-size:16px;color:#3f2f1e;
+    margin:0 0 16px;line-height:1.5}
+  #lobby #lob-code{
+    background:transparent;border:0;border-radius:0;
+    border-bottom:2px solid rgba(92,61,40,.45);color:var(--sp-ink);
+    font-family:'EB Garamond',Georgia,serif;font-size:19px;letter-spacing:.06em;
+    padding:3px 0 6px;margin-bottom:17px}
+  #lobby #lob-code:focus{outline:none;border-bottom-color:var(--sp-crimson)}
+  #lobby #lob-code::placeholder{color:#7a6549}
+  #lobby .lob-btns .restart{
+    font-family:'Silkscreen',monospace;font-size:10px;border-radius:0;border:0;
+    color:#3a2b1c;background:rgba(255,255,255,.44);opacity:1;padding:8px 12px;
+    box-shadow:inset 0 0 0 2px rgba(92,61,40,.55)}
+  #lobby .lob-btns .restart:hover{background:#fff}
+  #lobby .lob-note{
+    font-family:'EB Garamond',Georgia,serif;font-size:15px;color:#5b4733;
+    margin:14px 0 0}
+  #lobby .lob-note.bad{color:#8c1c1c}
+
 </style>
   <div class="tray">
     <div class="deckpile">
@@ -1939,7 +1982,7 @@
         <div class="lob-btns" id="deck-foot"><button class="restart" id="deck-close">Done</button></div>
         <p class="lob-note" id="deck-note"></p>
       </div></div>
-      <div class="lobby" id="lobby" hidden><div class="lobby-in">
+      <div class="lobby" id="lobby" hidden><div class="lobby-in"><div class="lob-page">
         <h3 id="lob-title">Play someone</h3>
         <p class="lob-say" id="lob-say">Agree a word between you and both type it here.</p>
         <input id="lob-code" maxlength="24" autocomplete="off" spellcheck="false"
@@ -1950,7 +1993,7 @@
           <button class="restart" id="lob-close">Back to the AI</button>
         </div>
         <p class="lob-note" id="lob-note"></p>
-      </div></div>
+      </div></div></div>
 <div class="ghost" id="ghost" style="position:fixed;width:46px;pointer-events:none;z-index:40;transform:translate(-50%,-50%);display:none">
   <canvas width="32" height="42" style="width:100%;image-rendering:pixelated;filter:drop-shadow(0 5px 7px rgba(0,0,0,.55))"></canvas>
 </div>
