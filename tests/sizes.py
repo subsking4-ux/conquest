@@ -30,7 +30,8 @@ SHAPES = [
     ('laptop wide',    1920, 1080, True),
 ]
 
-SCREENS = ['home', 'hub', 'guide', 'account', 'standings', 'admin']
+SCREENS = ['home', 'hub', 'guide', 'info', 'gallery', 'ranks',
+           'account', 'standings', 'admin']
 
 passed = failed = 0
 
@@ -98,8 +99,14 @@ def main():
 
             for screen in here:
                 page.evaluate('(s) => __inner.go(s)', screen)
+                # An empty room fits any window, so each one that draws
+                # itself is drawn before it is measured.
                 if screen == 'standings':
                     page.evaluate('() => __inner.showStandings()')
+                if screen == 'gallery':
+                    page.evaluate('() => __inner.renderCatalog()')
+                if screen == 'ranks':
+                    page.evaluate('() => __inner.renderRanks()')
                 page.wait_for_timeout(700)
 
                 seen = page.evaluate("""(s) => {

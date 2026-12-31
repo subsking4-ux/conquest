@@ -31,7 +31,7 @@ def main():
         page.goto(BASE + '/')
         page.wait_for_function('() => window.__inner', timeout=30000)
         page.wait_for_timeout(400)
-        page.click('#home-guide')
+        page.click('#home-info'); page.click('#info-gallery')
         page.wait_for_timeout(1300)
 
         check('every card has an entry',
@@ -137,7 +137,7 @@ def main():
         tp.goto(BASE + '/')
         tp.wait_for_function('() => window.__inner', timeout=30000)
         tp.wait_for_timeout(400)
-        tp.tap('#home-guide')
+        tp.tap('#home-info'); tp.tap('#info-gallery')
         tp.wait_for_timeout(1200)
 
         check('the page says it can be tapped',

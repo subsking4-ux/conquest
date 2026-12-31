@@ -782,8 +782,8 @@
     .catalog{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
     /* The guide is the one screen taller than any window, so its scrollbar
        belongs at the edge of the window rather than partway across it. */
-    #view-guide{overflow-y:auto;align-items:start}
-    #view-guide .guide{max-height:none;overflow:visible}
+    .view.tall{overflow-y:auto;align-items:start}
+    .view.tall .guide{max-height:none;overflow:visible}
     .pickers{max-width:560px;margin-inline:auto}
 
     /* The keeper holds more than any other screen: a roll that grows with
@@ -814,13 +814,13 @@
     .stage{flex:1 1 auto;aspect-ratio:auto;min-height:0}
 
     /* the rooms were 560 of 1440, a card adrift in the dark */
-    #view-hub .view-in,#view-account .view-in,#view-standings .view-in{
+    .room.lit .view-in{
       width:min(620px,100%)}
     #view-home .sp-gate{width:min(560px,100%)}
     #view-home .sp-banner{width:min(400px,80%)}
-    #view-hub .midtitle,#view-account .midtitle,#view-standings .midtitle{
+    .room.lit .midtitle{
       font-size:19px}
-    #view-hub .blurb,#view-account .blurb,#view-standings .blurb{font-size:17px}
+    .room.lit .blurb{font-size:17px}
 
     /* A wider rack holds the same five cards, so left-aligned they sat in
        one corner of it with a yard of bare oak beside them. Centred, the
@@ -1047,12 +1047,17 @@
   #view-home:not(.seen) .sp-banner{
     animation:sp-drop .6s ease-out .5s both, sp-sway 6s ease-in-out .9s infinite}
   #view-home:not(.seen) .sp-board{animation:sp-rise .6s ease-out .68s both}
-  #view-home:not(.seen) .sp-menu > *{animation:sp-rise .42s ease-out both}
-  #view-home:not(.seen) .sp-menu > *:nth-child(1){animation-delay:.86s}
+  /* The delays are listed one per child, so a button added to the gate used
+     to inherit a delay of nought and arrive before the board it sits on.
+     The base now carries the first delay: an unlisted child comes up with
+     the top of the menu rather than ahead of everything. */
+  #view-home:not(.seen) .sp-menu > *{animation:sp-rise .42s ease-out .86s both}
   #view-home:not(.seen) .sp-menu > *:nth-child(2){animation-delay:.94s}
   #view-home:not(.seen) .sp-menu > *:nth-child(3){animation-delay:1.02s}
   #view-home:not(.seen) .sp-menu > *:nth-child(4){animation-delay:1.10s}
   #view-home:not(.seen) .sp-menu > *:nth-child(5){animation-delay:1.18s}
+  #view-home:not(.seen) .sp-menu > *:nth-child(6){animation-delay:1.26s}
+  #view-home:not(.seen) .sp-menu > *:nth-child(7){animation-delay:1.34s}
   #view-home:not(.seen) .sp-foot{animation:sp-fade .6s ease-out 1.3s both}
 
   @media (max-width:420px){
@@ -1084,17 +1089,28 @@
      oath is a thing you sign, the roll is a list of names. Same parchment,
      same oak, same torchlight, four different objects.
 
-     Held to the four views by name so the keeper's screen, the match and
-     the end-of-match scroll are left exactly as they were.
+     Held to the rooms by class, not by name. It was by name, in ten
+     separate selector lists, and every new room since has come out in
+     the old dark theme until somebody noticed and added its id to all
+     ten. A room now says what it is on its own element:
+
+       room   parchment, ink, oak buttons and a nail-head Back
+       night  the night sky behind it
+       lit    a short room: it also gets the stars, the wall it stands
+              at, and the wider column a laptop has room for
+       tall   a room longer than the window, which scrolls instead
+
+     The keeper's screen, the match and the end-of-match scroll carry
+     none of them and are left exactly as they were.
      ================================================================== */
 
   /* the same night behind every room, so it is one building */
-  #view-hub,#view-guide,#view-account,#view-standings{
+  .view.night{
     background:
       radial-gradient(120% 70% at 50% 112%, #2b1d14 0%, transparent 56%),
       linear-gradient(180deg,#080611 0%,#0f0c17 34%,#1b1526 72%,#241a28 100%);
   }
-  #view-hub::before,#view-account::before,#view-standings::before{
+  .view.lit::before{
     content:'';position:absolute;top:0;left:0;width:2px;height:2px;z-index:0;
     background:#fff;opacity:.4;pointer-events:none;
     box-shadow:14vw 11vh 0 #fff,33vw 6vh 0 #cfd6ff,49vw 15vh 0 #fff,61vw 5vh 0 #fff,
@@ -1102,7 +1118,7 @@
       8vw 26vh 0 #fff,42vw 25vh 0 #fff,83vw 24vh 0 #fff,95vw 17vh 0 #ffe9b8;
   }
   /* the wall you are standing at, the same course as at the gate */
-  #view-hub::after,#view-account::after,#view-standings::after{
+  .view.lit::after{
     content:'';position:absolute;left:0;right:0;bottom:0;height:11vh;min-height:58px;
     z-index:0;pointer-events:none;
     background:repeating-linear-gradient(0deg,transparent 0 26px,rgba(0,0,0,.45) 26px 30px),
@@ -1110,14 +1126,12 @@
       linear-gradient(180deg,var(--sp-stone) 0%,var(--sp-stone-dk) 100%);
     box-shadow:inset 0 var(--sp-px) 0 rgba(255,255,255,.07),0 -8px 24px rgba(0,0,0,.6);
   }
-  #view-hub .view-in,#view-guide .view-in,#view-wardrobe .view-in,
-  #view-account .view-in,#view-standings .view-in{position:relative;z-index:1}
+  .room .view-in{position:relative;z-index:1}
 
   /* ---- the parchment every room is written on --------------------- */
   /* Same four offset shadows as the gate's board: the corner steps in by a
      pixel rather than curving, and there is no image to go stale. */
-  #view-hub .view-in,#view-account .view-in,#view-standings .view-in,
-  #view-guide .view-in,#view-wardrobe .view-in{
+  .room .view-in{
     padding:26px 22px 22px;color:var(--sp-ink);text-align:center;
     background:repeating-linear-gradient(90deg,rgba(0,0,0,.035) 0 2px,transparent 2px 5px),
       linear-gradient(180deg,var(--sp-parch-lt),var(--sp-parch) 62%,var(--sp-parch-dk));
@@ -1141,8 +1155,7 @@
      picks up ink instead of cream without knowing anything about it.
      Scoped to .view-in, so the night outside the parchment keeps the
      originals. */
-  #view-hub .view-in,#view-guide .view-in,#view-wardrobe .view-in,
-  #view-account .view-in,#view-standings .view-in{
+  .room .view-in{
     --cream:#241c14;            /* was near-white: now ink */
     --slate:#5b4733;            /* the quieter voice, still 5.8:1 on parchment */
     --line:rgba(92,61,40,.5);
@@ -1153,20 +1166,19 @@
   }
 
   /* ---- the words ---------------------------------------------------- */
-  #view-hub .midtitle,#view-account .midtitle,
-  #view-standings .midtitle,#view-guide .midtitle{
+  .room .midtitle{
     font-family:'Press Start 2P',monospace;font-size:clamp(13px,3.6vw,17px);line-height:1.5;
     color:var(--sp-oak-dk);letter-spacing:.02em;margin:0 0 14px;
     text-shadow:0 var(--sp-px) 0 var(--sp-parch-dk);
   }
-  #view-hub .blurb,#view-account .blurb,#view-standings .blurb{
+  .room .blurb{
     font-family:'EB Garamond',Georgia,serif;font-size:clamp(14px,3.6vw,16px);line-height:1.6;
     color:#5e4a33;font-style:italic;letter-spacing:0;margin:0 0 20px;
   }
   #view-account .blurb.small{font-size:13px;font-style:normal;color:#473524}
 
   /* ---- oak for anything you press ----------------------------------- */
-  #view-hub .big,#view-account .big,#view-standings .big,#view-guide .big{
+  .room .big{
     font-family:'Press Start 2P',monospace;font-size:clamp(9px,2.6vw,11px);line-height:1.5;
     min-height:50px;color:var(--sp-parch-lt);border:0;border-radius:0;
     background:linear-gradient(180deg,var(--sp-oak-lt),var(--sp-oak) 55%,var(--sp-oak-dk));
@@ -1175,12 +1187,10 @@
       inset 0 2px 0 rgba(255,255,255,.22),inset 0 -3px 0 rgba(0,0,0,.4),0 6px 0 rgba(0,0,0,.5);
     transition:filter .12s steps(2),transform .07s steps(1);
   }
-  #view-hub .big:hover,#view-account .big:hover,
-  #view-standings .big:hover,#view-guide .big:hover{
+  .room .big:hover{
     filter:brightness(1.18);background:linear-gradient(180deg,var(--sp-oak-lt),
       var(--sp-oak) 55%,var(--sp-oak-dk));border:0}
-  #view-hub .big:active,#view-account .big:active,
-  #view-standings .big:active,#view-guide .big:active{
+  .room .big:active{
     transform:translateY(6px);
     box-shadow:0 calc(-1 * var(--sp-px)) 0 0 var(--sp-edge),0 var(--sp-px) 0 0 var(--sp-edge),
       calc(-1 * var(--sp-px)) 0 0 0 var(--sp-edge),var(--sp-px) 0 0 0 var(--sp-edge),
@@ -1188,19 +1198,14 @@
 
   /* Back is a small nail-head, not another plank: it should read as the way
      out rather than compete with the thing the room is for. */
-  #view-hub .restart,#view-account .restart,
-  #view-standings .restart,#view-guide .restart{
+  .room .restart{
     font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:.08em;border-radius:0;
     /* was #6d5a40, which measured 2.65 to 3.06 on parchment depending on
        the room. Small text wants 4.5 and this is 10px. */
     color:#473524;background:rgba(92,61,40,.12);border:2px solid rgba(92,61,40,.55)}
-  #view-hub .restart:hover,#view-account .restart:hover,
-  #view-standings .restart:hover,#view-guide .restart:hover{
+  .room .restart:hover{
     color:var(--sp-oak-dk);border-color:var(--sp-oak);background:rgba(92,61,40,.2)}
-  #view-hub .big:focus-visible,#view-account .big:focus-visible,
-  #view-standings .big:focus-visible,#view-guide .big:focus-visible,
-  #view-hub .restart:focus-visible,#view-account .restart:focus-visible,
-  #view-standings .restart:focus-visible,#view-guide .restart:focus-visible{
+  .room .big:focus-visible,.room .restart:focus-visible{
     outline:var(--sp-px) solid var(--sp-crimson);outline-offset:4px}
 
   /* ══ the hub: a war table, and two enemies to choose between ═══════ */
@@ -1273,9 +1278,7 @@
   /* .quiet is opacity:.72, which is a fair way to mute a pale control on a
      dark panel and the wrong one on parchment: it fades the ink toward the
      paper and these measured about 2.9. Muted here by colour instead. */
-  #view-hub .restart.quiet,#view-account .restart.quiet,
-  #view-standings .restart.quiet,#view-guide .restart.quiet,
-  #view-wardrobe .restart.quiet{opacity:1;color:#3a2b1c}
+  .room .restart.quiet{opacity:1;color:#3a2b1c}
 
   /* ══ the roll: a sheet hung from a rod ════════════════════════════ */
   /* Standings is a list of names, so it hangs like one. An oak rod across
@@ -1318,8 +1321,8 @@
     background:linear-gradient(180deg,var(--sp-oak-lt),var(--sp-oak-dk))}
 
   /* ══ the manual: a book, so it reads like one ═════════════════════ */
-  #view-guide .view-in{text-align:left;padding:26px 26px 22px}
-  #view-guide .midtitle{text-align:center}
+  #view-guide .view-in,#view-gallery .view-in{text-align:left;padding:26px 26px 22px}
+  #view-guide .midtitle,#view-gallery .midtitle{text-align:center}
   #view-guide .bits h3{
     font-family:'Press Start 2P',monospace;font-size:10px;line-height:1.6;
     color:var(--sp-crimson);letter-spacing:.02em;margin:0 0 8px;
@@ -1815,6 +1818,91 @@
     image-rendering:pixelated;image-rendering:crisp-edges;
     box-shadow:inset 0 0 0 2px var(--sp-oak-dk),0 3px 0 rgba(0,0,0,.28)}
 
+
+  /* ══ the gallery and the ranks ════════════════════════════════════
+     The gallery is the guide's catalogue in a room of its own, so it
+     only needs its one line of preamble styled; .guide left-aligns
+     everything under it, and the title and the line want centring back. */
+  #view-gallery .gal-say{
+    font-family:'EB Garamond',Georgia,serif;font-size:15px;line-height:1.6;
+    color:#5e4a33;font-style:italic;margin:0 0 4px}
+
+  /* Six steps, read off TIERS. A rung is a name, the band it covers and
+     nothing else: the standing itself is on the board, not here. */
+  /* #5e4a33 is the rooms' quieter voice and measures 5.8 on parchment --
+     but on the foot of the panel's gradient, where the second paragraph
+     lands, the paper is #c4ab7e and it falls to 4.48. The guide's prose
+     ink clears the darkest corner of the sheet at 5.02. */
+  #view-ranks .rk-say{
+    font-family:'EB Garamond',Georgia,serif;font-size:15px;line-height:1.6;
+    color:#4a3828;margin:0 0 14px;text-align:left}
+  #view-ranks .tiers{display:flex;flex-direction:column;gap:6px;margin:0 0 14px}
+  #view-ranks .tier{
+    display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+    padding:9px 12px;background:rgba(255,255,255,.34);
+    border:2px solid rgba(92,61,40,.3)}
+  #view-ranks .tier .nm{
+    font-family:'Silkscreen',monospace;font-size:12px;letter-spacing:.06em;
+    color:var(--sp-ink);text-align:left}
+  #view-ranks .tier .bd{
+    font-family:'EB Garamond',Georgia,serif;font-size:14px;color:#5e4a33;
+    white-space:nowrap}
+  /* The top rung is where the climb is going, so it is the one in oak. */
+  #view-ranks .tier.top{background:rgba(92,61,40,.16);border-color:var(--sp-oak)}
+  @media (max-width:360px){
+    #view-ranks .tier{padding:8px 9px}
+    #view-ranks .tier .nm{font-size:11px}
+    #view-ranks .tier .bd{font-size:13px}
+  }
+
+
+  /* ---- the numbers panel, on parchment ----------------------------
+     An entry's tip is a dark card carrying --cream and --slate text,
+     which is right against the night and wrong in a room: the palette
+     re-cut above turns both of those to ink, and ink on #221c31 is the
+     least readable thing in the game. No audit ever saw it, because it
+     is hidden until you hover or tap the card. Here it is a slip of
+     paper pinned under the entry instead. */
+  .room .entry .tip{
+    background:var(--sp-parch-lt);border:0;border-radius:0;
+    box-shadow:0 0 0 var(--sp-px) var(--sp-edge),
+      inset 0 0 0 var(--sp-px) var(--sp-parch-dk),
+      inset 0 0 0 calc(var(--sp-px) * 2) var(--sp-oak),
+      0 10px 24px rgba(0,0,0,.45)}
+  .room .entry .tip div{color:#4a3828}
+  .room .entry .tip div:first-child{color:var(--sp-crimson)}
+  .room .entry .more{color:#5e4a33;opacity:1}
+  .room .entry.open .more{color:var(--sp-crimson)}
+
+
+  /* ---- a long room must not end in mud ---------------------------
+     The parchment runs light at the top to --sp-parch-dk at the foot.
+     Over a 450px panel that is a sheet catching the light. Over the
+     gallery, which is ten times that, the last third is #c4ab7e, and
+     text that measures 4.8 at the top of the sheet measures 3.0 down
+     there -- which is how the prices came out at 3.56. A tall room
+     holds at the mid tone instead, so the foot of a long page is no
+     darker than the foot of a short one. */
+  .view.tall .view-in{
+    background:repeating-linear-gradient(90deg,rgba(0,0,0,.035) 0 2px,transparent 2px 5px),
+      linear-gradient(180deg,var(--sp-parch-lt),var(--sp-parch) 62%,var(--sp-parch));
+  }
+
+  /* Two inks inside a card entry were drawn for the night and never
+     re-cut, because the catalogue sat below the fold of the guide and
+     the audit only measures what is actually on the screen. The mint
+     "free" was 1.33 against parchment -- the worst contrast in the
+     game -- and the lavender stat line 2.42. */
+  .room .entry .pr.free{color:#29613a}
+  .room .entry .nums{color:#4a3828}
+  /* A price is 11px on a card that is itself tinted and ruled, which is
+     the hardest spot on the sheet: the room's --gold measures 4.8 on
+     plain parchment and 3.89 here. These two are the same hues taken
+     down until they clear 5 against the darkest pixel under them. The
+     variables are left alone -- they are right everywhere else. */
+  .room .entry .pr.gold{color:#64450d}
+  .room .entry .pr.gem{color:#194f6f}
+
 </style>
   <div class="tray">
     <div class="deckpile">
@@ -1853,9 +1941,10 @@
         <button class="sp-btn sp-war" type="button" id="home-play">MARCH TO WAR</button>
         <button class="sp-btn" type="button" id="home-decks">MUSTER A DECK</button>
         <div class="sp-row">
-          <button class="sp-btn" type="button" id="home-standings">STANDINGS</button>
+          <button class="sp-btn" type="button" id="home-info">INFO</button>
           <button class="sp-btn" type="button" id="home-guide">HOW TO PLAY</button>
         </div>
+        <button class="sp-btn" type="button" id="home-standings">STANDINGS</button>
         <button class="sp-btn" type="button" id="home-account"><span id="home-acct-name">Sign in</span></button>
       </nav>
       <p class="sp-foot" id="home-record"></p>
@@ -1863,7 +1952,7 @@
   </div>
 </div>
 
-<div class="view" id="view-standings" hidden><div class="view-in">
+<div class="view room night lit" id="view-standings" hidden><div class="view-in">
   <h1 class="midtitle">Standings</h1>
   <p class="blurb">Rated matches only &mdash; the ones the keep paired. A match you arranged
     with a friend is counted on your own page, because anybody can pick an
@@ -1945,7 +2034,7 @@
   </div>
 </div></div>
 
-<div class="view" id="view-account" hidden><div class="view-in">
+<div class="view room night lit" id="view-account" hidden><div class="view-in">
   <div id="acc-out">
     <h1 class="midtitle">Sign in</h1>
     <p class="blurb">An account keeps your decks and your record. You can play
@@ -1979,7 +2068,7 @@
   </div>
 </div></div>
 
-<div class="view" id="view-wardrobe" hidden><div class="view-in">
+<div class="view room" id="view-wardrobe" hidden><div class="view-in">
   <h1 class="midtitle">Wardrobe</h1>
   <p class="wr-say">Drag a skin up into the field to wear it, and back down to
     take it off. One skin to a unit.</p>
@@ -1991,7 +2080,7 @@
   <button class="restart quiet" id="wr-home">Back</button>
 </div></div>
 
-<div class="view" id="view-guide" hidden><div class="view-in guide">
+<div class="view room night tall" id="view-guide" hidden><div class="view-in guide">
   <h1 class="midtitle">How to play</h1>
 
   <div class="bits">
@@ -2084,16 +2173,56 @@
     </section>
   </div>
 
-  <h3>Every card</h3>
-  <p>Hover a card for its exact numbers, or tap it on a phone. They are read
-     out of the rules as the game runs, so they cannot drift from what
-     actually happens on the field.</p>
-  <div class="catalog" id="catalog"></div>
-
   <div class="menu"><button class="big" id="guide-back">Back</button></div>
 </div></div>
 
-<div class="view" id="view-hub" hidden><div class="view-in">
+<!-- ══ Info: the two things worth reading that are not the rules ══════════
+     The guide is how to play. These two are reference you come back to --
+     what a card costs, what a rank is worth -- so they sit behind their own
+     door rather than at the bottom of a page you have already read. -->
+<div class="view room night lit" id="view-info" hidden><div class="view-in">
+  <h1 class="midtitle">Info</h1>
+  <p class="blurb">Two shelves: every card there is, and what the ranks mean.</p>
+  <div class="menu">
+    <button class="big" id="info-gallery">CARD GALLERY</button>
+    <button class="big" id="info-ranks">RANKS</button>
+  </div>
+  <button class="restart quiet" id="info-back">Back</button>
+</div></div>
+
+<!-- ══ the gallery ═══════════════════════════════════════════════════════
+     Same catalogue, same builder, a room of its own. It wears .guide so it
+     scrolls and goes two cards abreast on a laptop, as it did in the guide. -->
+<div class="view room night tall" id="view-gallery" hidden><div class="view-in guide">
+  <h1 class="midtitle">Card gallery</h1>
+  <p class="gal-say">Hover a card for its exact numbers, or tap it on a phone.
+     They are read out of the rules as the game runs, so they cannot drift
+     from what actually happens on the field.</p>
+  <div class="catalog" id="catalog"></div>
+  <div class="menu"><button class="big" id="gallery-back">Back</button></div>
+</div></div>
+
+<!-- ══ the ranks ═════════════════════════════════════════════════════════
+     The six steps are drawn from TIERS rather than typed out here, for the
+     same reason the catalogue is drawn from the rules: a number written in
+     two places is a number that will disagree with itself. -->
+<div class="view room night lit" id="view-ranks" hidden><div class="view-in scrolls">
+  <h1 class="midtitle">Ranks</h1>
+  <p class="blurb">Only ranked bouts move your standing. Everyone starts at
+     1000.</p>
+  <p class="rk-say">Beat somebody and you take points off them; lose and they
+     take them off you. A close match moves more than one everybody saw
+     coming, and your first ten bouts swing about twice as far. Nobody falls
+     below 100.</p>
+  <div class="tiers" id="tiers"></div>
+  <p class="rk-say">A season's end pulls every standing halfway back toward
+     1000 and clears the win and loss columns, so the work still counts and
+     nobody starts the next one out of reach. The board shows only players
+     who have fought that season.</p>
+  <button class="restart quiet" id="ranks-back">Back</button>
+</div></div>
+
+<div class="view room night lit" id="view-hub" hidden><div class="view-in">
   <div id="hub-foe">
     <h1 class="midtitle">Who are you fighting?</h1>
     <div class="menu">
@@ -8323,6 +8452,9 @@ function go(name) {
   el('view-home').hidden = name !== 'home';
   el('view-hub').hidden  = name !== 'hub';
   el('view-guide').hidden = name !== 'guide';
+  el('view-info').hidden = name !== 'info';
+  el('view-gallery').hidden = name !== 'gallery';
+  el('view-ranks').hidden = name !== 'ranks';
   el('view-account').hidden = name !== 'account';
   el('view-standings').hidden = name !== 'standings';
   el('view-wardrobe').hidden = name !== 'wardrobe';
@@ -8347,7 +8479,8 @@ function go(name) {
 
 /* A place is a <g>, so Enter and Space have to be wired by hand; a button
    would have given us that for free, but a button cannot be a map symbol. */
-for (const id of ['home-play', 'home-standings', 'home-decks', 'home-guide', 'home-account']) {
+for (const id of ['home-play', 'home-standings', 'home-info', 'home-decks',
+                  'home-guide', 'home-account']) {
   const g = el(id);
   if (!g) continue;
   g.addEventListener('keydown', e => {
@@ -8369,6 +8502,26 @@ function hubStep(step) {
 const TIERS = [[1500, 'Marshal'], [1350, 'Banneret'], [1200, 'Knight'],
                [1050, 'Man-at-arms'], [900, 'Footman'], [0, 'Levy']];
 const tierOf = elo => (TIERS.find(t => elo >= t[0]) || TIERS[TIERS.length - 1])[1];
+
+// The rungs on the info page, drawn off TIERS so the page cannot disagree
+// with the board. A band runs from a step's own floor to one below the step
+// above it; the top has no ceiling and the bottom has no floor worth naming.
+function renderRanks() {
+  const host = el('tiers');
+  if (!host) return;
+  host.textContent = '';
+  TIERS.forEach(([floor, name], i) => {
+    const row = document.createElement('div');
+    row.className = 'tier' + (i ? '' : ' top');
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = name;
+    const bd = document.createElement('span'); bd.className = 'bd';
+    bd.textContent = i === 0 ? floor + ' and up'
+                   : floor === 0 ? 'under ' + TIERS[i - 1][0]
+                   : floor + ' \u2013 ' + (TIERS[i - 1][0] - 1);
+    row.append(nm, bd);
+    host.append(row);
+  });
+}
 
 // The decks you may take in, the standard among them. One that is not a full
 // fifty is still shown, greyed, with the count -- better to see why it is
@@ -8663,7 +8816,13 @@ function renderCatalog() {
 
 el('home-play').addEventListener('click', () => { go('hub'); hubStep('foe'); });
 el('home-decks').addEventListener('click', showDecks);
-el('home-guide').addEventListener('click', () => { renderCatalog(); go('guide'); });
+el('home-guide').addEventListener('click', () => go('guide'));
+el('home-info').addEventListener('click', () => go('info'));
+el('info-back').addEventListener('click', () => go('home'));
+el('info-gallery').addEventListener('click', () => { renderCatalog(); go('gallery'); });
+el('gallery-back').addEventListener('click', () => go('info'));
+el('info-ranks').addEventListener('click', () => { renderRanks(); go('ranks'); });
+el('ranks-back').addEventListener('click', () => go('info'));
 el('home-standings').addEventListener('click', () => { showStandings(); go('standings'); });
 el('stand-home').addEventListener('click', () => go('home'));
 
@@ -9361,7 +9520,8 @@ window.__slot = (side, lane) => slotOf(side, lane);
 window.__sprites = { UNIT_SRC, UNIT_IMG, SW, SH };
 // the pieces the test harness cannot reach from outside the script scope
 window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, orderTactic,
-  attachVisual, placeVisual, dropVisual, plainly, renderCatalog, FX, stepWarp,
+  attachVisual, placeVisual, dropVisual, plainly, renderCatalog, renderRanks,
+  TIERS, tierOf, FX, stepWarp,
   WARP_TEX, markColumn,
   tacticPick, tacticPickOne, armTactic, toggleChosen, chosenMen,
   LANE_X, PICK_ONE_R, tacticTakes,

@@ -32,7 +32,7 @@ with sync_playwright() as pw:
     p.goto('http://127.0.0.1:8989/')
     p.wait_for_function("() => window.__inner", timeout=30000)
     p.wait_for_timeout(1200)
-    p.click('#home-guide')
+    p.click('#home-info'); p.click('#info-gallery')
     p.wait_for_timeout(2500)
 
     seen = p.evaluate("""() => [...document.querySelectorAll('.entry')].map(e => ({
@@ -83,20 +83,30 @@ with sync_playwright() as pw:
     wide.goto('http://127.0.0.1:8989/')
     wide.wait_for_function("() => window.__inner", timeout=30000)
     wide.wait_for_timeout(1200)
+    # Two rooms wear .guide now, and the first one in the document is the
+    # manual, which is hidden while the gallery is open and measures zero.
+    # Each claim is asked of the room it is about.
     wide.click('#home-guide')
+    wide.wait_for_timeout(1200)
+    manual = wide.evaluate("""() => {
+        const g = document.querySelector('#view-guide .guide');
+        const secs = [...document.querySelectorAll('#view-guide .guide section')]
+            .map(s => Math.round(s.getBoundingClientRect().left));
+        return { width: Math.round(g.getBoundingClientRect().width),
+                 proseColumns: new Set(secs).size }; }""")
+    check("the guide uses the width", manual['width'] >= 900, True)
+    check("the prose is in two columns", manual['proseColumns'], 2)
+    wide.click('#guide-back')
+    wide.click('#home-info'); wide.click('#info-gallery')
     wide.wait_for_timeout(2500)
     look = wide.evaluate("""() => {
-        const g = document.querySelector('.guide').getBoundingClientRect();
-        const tops = [...document.querySelectorAll('.entry')]
+        const g = document.querySelector('#view-gallery .guide');
+        const tops = [...document.querySelectorAll('#view-gallery .entry')]
             .map(e => Math.round(e.getBoundingClientRect().top));
         const rows = new Set(tops).size, n = tops.length;
-        const secs = [...document.querySelectorAll('.guide section')]
-            .map(s => Math.round(s.getBoundingClientRect().left));
-        return { width: Math.round(g.width), rows, n,
-                 proseColumns: new Set(secs).size,
-                 scroll: document.querySelector('.guide').scrollHeight }; }""")
-    check("the guide uses the width", look['width'] >= 900, True)
-    check("the prose is in two columns", look['proseColumns'], 2)
+        return { width: Math.round(g.getBoundingClientRect().width), rows, n,
+                 scroll: g.scrollHeight }; }""")
+    check("the gallery uses the width", look['width'] >= 900, True)
     check("the cards are two abreast", look['rows'] <= (look['n'] + 1) // 2, True)
     # The claim is that the wide layout packs the guide into far less scroll
     # than the narrow one, not that it fits inside some particular number of
@@ -107,9 +117,10 @@ with sync_playwright() as pw:
     narrow.goto('http://127.0.0.1:8989/')
     narrow.wait_for_function("() => window.__inner", timeout=30000)
     narrow.wait_for_timeout(1200)
-    narrow.click('#home-guide')
+    narrow.click('#home-info'); narrow.click('#info-gallery')
     narrow.wait_for_timeout(2500)
-    tall = narrow.evaluate("() => document.querySelector('.guide').scrollHeight")
+    tall = narrow.evaluate(
+        "() => document.querySelector('#view-gallery .guide').scrollHeight")
     check("so there is far less to scroll", look['scroll'] < tall * 0.62, True)
     print(f"   (wide {look['scroll']}px against the phone's {tall}px)")
     b.close()

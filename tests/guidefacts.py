@@ -47,6 +47,8 @@ def main():
 
         # the prose only, with the generated card panels taken out
         prose = page.evaluate(
+            # the catalogue lives in the card gallery now; the strip stays
+            # so this reads the same whichever side of that move it runs on
             "() => { const g = document.querySelector('.guide').cloneNode(true);"
             " for (const e of g.querySelectorAll('.catalog')) e.remove();"
             " return g.innerText.replace(/\\s+/g, ' '); }").lower()
