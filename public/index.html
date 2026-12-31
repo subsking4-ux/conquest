@@ -1775,6 +1775,17 @@
     margin:10px 0 0;text-align:center;color:#8c1c1c}
   #view-wardrobe .wr-note.ok{color:#1a4d26}
 
+  /* the board carries a standing as well as a tally now, so the row has one
+     more thing in it and the name gives up the space */
+  #view-standings .board .rank{gap:7px}
+  #view-standings .board .tr{
+    font-family:'Silkscreen',monospace;font-size:8px;color:#5f4a2e;
+    letter-spacing:.04em;white-space:nowrap}
+  #view-standings .board .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media (max-width:430px){
+    #view-standings .board .wl{display:none}   /* the standing is the point */
+  }
+
 </style>
   <div class="tray">
     <div class="deckpile">
@@ -1825,8 +1836,9 @@
 
 <div class="view" id="view-standings" hidden><div class="view-in">
   <h1 class="midtitle">Standings</h1>
-  <p class="blurb">Matches against people only. A record against the machine is
-    easy to farm and says nothing about who is any good.</p>
+  <p class="blurb">Rated matches only &mdash; the ones the keep paired. A match you arranged
+    with a friend is counted on your own page, because anybody can pick an
+    opponent they beat.</p>
   <div class="seasons" id="seasons"></div>
   <div class="board" id="board"></div>
   <button class="restart quiet" id="stand-home">Back</button>
@@ -2058,8 +2070,17 @@
     <div class="menu">
       <button class="big" id="hub-ai">The machine</button>
       <button class="big" id="hub-friend">A friend</button>
+      <button class="big" id="hub-ranked">Ranked</button>
     </div>
     <button class="restart quiet" id="hub-home">Back</button>
+  </div>
+  <div id="hub-wait" hidden>
+    <h1 class="midtitle">Finding you a match</h1>
+    <p class="blurb">Waiting for somebody else who wants a rated match. Leave
+      this open; it will begin on its own when the keep pairs you.</p>
+    <p class="blurb" id="wait-for"></p>
+    <p class="lob-note" id="wait-note"></p>
+    <button class="restart quiet" id="wait-stop">Stop looking</button>
   </div>
   <div id="hub-deck" hidden>
     <h1 class="midtitle">Which deck?</h1>
@@ -7453,6 +7474,15 @@ function fmt(sec) {
 // Walking out reports through here as well: see quitMatch.
 function reportResult(won) {
   if (!me) return;
+  // A rated match is reported against the pairing the keep made. Only the
+  // two it put together may report that one, and only the first report
+  // counts, so neither side can tell it twice or tell it the other story.
+  if (NET.bout) {
+    const room = NET.bout;
+    api('/rated', 'POST', { room: room, won: won })
+      .then(out => { if (out && out.rated) { me.rated = out.rated; showAccount(); } });
+    return;
+  }
   api('/result', 'POST', { won: won, pvp: NET.role !== 'solo',
                            foe: NET.role === 'solo' ? (G.foeName || '') : '' })
     .then(out => { if (out && out.record) {
@@ -7834,6 +7864,64 @@ function showLobby(on) {
     setTimeout(() => el('lob-code').focus(), 30);
   }
 }
+/* ── the queue ──────────────────────────────────────────────────────
+   Ranked play is not a room you agree on with somebody: the keep pairs
+   you, which is the whole reason a rated result is worth anything. It
+   knows which two accounts it put together, so it knows which two may
+   report that match, and it settles the match once however many times
+   it is told about it.
+
+   Asking again every couple of seconds rather than holding a second
+   socket open: this is a handful of people, the wait is short, and a
+   poll cannot quietly die without anybody noticing. */
+let queueTimer = null, queueFrom = 0;
+
+function stopQueue(tell) {
+  if (!queueTimer) return;
+  clearTimeout(queueTimer);
+  queueTimer = null;
+  if (tell) api('/queue', 'DELETE', {}).catch(() => {});
+}
+
+function startQueue() {
+  if (!me) { hubStep('foe'); return toast('sign in to play ranked'); }
+  queueFrom = Date.now();
+  queueTimer = setTimeout(askQueue, 10);
+  el('wait-note').textContent = '';
+  el('wait-for').textContent = '';
+  hubStep('wait');
+}
+
+async function askQueue() {
+  if (!queueTimer) return;
+  let out = null;
+  try { out = await api('/queue', 'POST', {}); } catch (e) { /* ask again */ }
+  if (!queueTimer) return;                 // stopped while we were asking
+  if (out && out.bad) {
+    stopQueue(false);
+    el('wait-note').textContent = out.bad;
+    return;
+  }
+  if (out && out.room) {
+    // paired. Whoever was waiting first keeps the board; the one who
+    // walked into them watches it, exactly as a friend match works.
+    queueTimer = null;
+    NET.bout = out.room;
+    const bad = await NET.open(out.room, !!out.host);
+    if (bad) { el('wait-note').textContent = bad; NET.bout = null; return; }
+    if (out.host) newGame(); else G.mirror = true;
+    el('wait-for').textContent = '';
+    hubStep('foe');
+    go('match');
+    return;
+  }
+  const secs = Math.round((Date.now() - queueFrom) / 1000);
+  el('wait-for').textContent = secs < 3 ? ''
+    : 'looking for ' + (secs < 60 ? secs + 's'
+        : Math.floor(secs / 60) + 'm ' + (secs % 60) + 's');
+  queueTimer = setTimeout(askQueue, 2000);
+}
+
 async function enterMatch(asHost) {
   const code = el('lob-code').value.trim().toLowerCase();
   if (!code) return lobbySay('type the word you both agreed first', true);
@@ -8078,8 +8166,17 @@ for (const id of ['home-play', 'home-standings', 'home-decks', 'home-guide', 'ho
 function hubStep(step) {
   el('hub-foe').hidden  = step !== 'foe';
   el('hub-deck').hidden = step !== 'deck';
+  el('hub-wait').hidden = step !== 'wait';
   if (step === 'deck') renderHubDecks();
+  if (step !== 'wait') stopQueue(true);
 }
+
+// Six steps from a levy to a marshal. The number is what actually moves and
+// is shown beside it; the name is there because a number alone says nothing
+// about whether it is any good.
+const TIERS = [[1500, 'Marshal'], [1350, 'Banneret'], [1200, 'Knight'],
+               [1050, 'Man-at-arms'], [900, 'Footman'], [0, 'Levy']];
+const tierOf = elo => (TIERS.find(t => elo >= t[0]) || TIERS[TIERS.length - 1])[1];
 
 // The decks you may take in, the standard among them. One that is not a full
 // fifty is still shown, greyed, with the count -- better to see why it is
@@ -8580,11 +8677,21 @@ el('hub-ai').addEventListener('click', () => {
 });
 el('hub-friend').addEventListener('click', () => {
   pending = 'pvp';
-  el('hub-why').textContent = 'Against a friend \u2014 you will agree a word between you next.';
+  el('hub-why').textContent = 'Against a friend \u2014 you will agree a word between you next. '
+    + 'Counted on your own page, but not on the board.';
   hubStep('deck');
 });
+el('hub-ranked').addEventListener('click', () => {
+  pending = 'ranked';
+  el('hub-why').textContent = me
+    ? 'Rated \u2014 the keep finds you somebody, and the result moves you on the board.'
+    : 'Rated play needs an account, so the result has somewhere to go.';
+  hubStep('deck');
+});
+el('wait-stop').addEventListener('click', () => { stopQueue(true); hubStep('foe'); });
 
 el('hub-go').addEventListener('click', () => {
+  if (pending === 'ranked') return startQueue();   // the keep finds the match
   if (pending === 'pvp') return showLobby(true);   // the lobby starts the match
   if (NET.role !== 'solo') { NET.close(); G.mirror = false; G.away = false; }
   newGame();
@@ -8607,6 +8714,7 @@ el('hub-go').addEventListener('click', () => {
 function quitMatch() {
   const live = G.phase !== 'over';
   if (live) reportResult(false);
+  NET.bout = null;
   if (NET.role !== 'solo') {
     // Tell them before the socket goes. A drop holds a match open, because
     // a dropped player may be back in a moment, but walking out is a thing
@@ -8702,8 +8810,8 @@ async function showStandings(season) {
     const n = document.createElement('div');
     n.className = 'none';
     n.textContent = out && out.bad ? out.bad
-      : out && !out.running ? 'Nobody finished that season with a match against a person.'
-      : 'Nobody has played anybody yet. Win a match against a friend and you will be the first.';
+      : out && !out.running ? 'Nobody finished that season with a rated match.'
+      : 'Nobody has played a rated match yet. Take one and you will be the first.';
     host.append(n);
     return;
   }
@@ -8712,7 +8820,9 @@ async function showStandings(season) {
     d.className = 'rank' + (me && r.name === me.name ? ' you' : '');
     const bit = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; return s; };
     d.append(bit('no', String(i + 1)), bit('who', r.name),
-             bit('wl', r.wins + ' \u2013 ' + r.losses), bit('pc', r.rate + '%'));
+             bit('tr', tierOf(r.elo || 1000)),
+             bit('wl', r.wins + ' \u2013 ' + r.losses),
+             bit('pc', String(r.elo || 1000)));
     host.append(d);
   });
 }
@@ -8735,7 +8845,22 @@ function tally(r, musters) {
   // you. Only the ones actually met are listed.
   for (const m of (musters || []))
     host.append(line('\u00a0\u00a0' + m.name, m.wins, m.losses, 'sub'));
-  host.append(line('against people', r.pvpWins, r.pvpLosses));
+  host.append(line('against friends', r.pvpWins, r.pvpLosses));
+  // Rated play is its own thing: it is the only record that reaches the
+  // board, and it carries a standing as well as a tally.
+  const rt = me && me.rated;
+  if (rt) {
+    host.append(line('ranked', rt.wins, rt.losses));
+    const d = document.createElement('div');
+    d.className = 'sub';
+    const name = document.createElement('span');
+    name.textContent = '\u00a0\u00a0' + (rt.played ? tierOf(rt.elo) : 'unrated');
+    const num = document.createElement('b');
+    num.textContent = rt.played ? String(rt.elo)
+      : 'play a rated match to take a standing';
+    d.append(name, num);
+    host.append(d);
+  }
 }
 
 /* ── the wardrobe ───────────────────────────────────────────────────

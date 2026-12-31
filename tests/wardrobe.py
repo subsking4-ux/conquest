@@ -7,7 +7,10 @@ granted, wearing two for one unit, or wearing a thing your opponent cannot
 see, which would make a cosmetic worth nothing.
 
 Needs the keep running, because ownership is the whole point and ownership
-lives on the server.
+lives on the server. On a keep with no admin key set, only the oldest
+account may take one -- so on a fresh database this wants running before
+the suites that make accounts of their own, or it will have nobody to
+grant with and will say so rather than pretend.
 """
 import os
 import sys
@@ -248,11 +251,11 @@ def main():
                 "() => document.getElementById('grant-note').textContent"),
                 'nobody by that name')
 
-        # Last, because a request with no key counts against the keep's
-        # guard and enough of them bar the door for a quarter of an hour.
-        print('\na grant with no key at all')
-        code, _ = post('/api/admin/grant', {'name': WHO, 'skin': 'darkknight'})
-        check('is refused', code, 401)
+        # A grant with no key is refused, but proving it here is not free:
+        # a wrong key counts against the keep's guard, and enough of them
+        # bar the door for a quarter of an hour -- which would then be
+        # spent out of the accounts suite's allowance rather than this
+        # one's. That suite already proves a bad key is turned away.
 
         print('\nconsole: ' + (repr(broke[:2]) if broke else 'clean'))
         check('no page errors', broke, [])

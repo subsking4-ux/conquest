@@ -49,9 +49,13 @@ with sync_playwright() as pw:
     p.click('#acc-new')
     p.wait_for_function("() => document.getElementById('acc-in-panel').hidden === false", timeout=30000)
     check("the name is shown back", p.evaluate("() => document.getElementById('acc-who').textContent"), WHO)
-    check("the record starts empty",
-          p.evaluate("""() => document.getElementById('acc-tally').textContent.replace(/\\s+/g,' ').trim()"""),
-          'against the machine0 – 0against people0 – 0'.replace('0 – 0against', '0 – 0against'))
+    # three lines now: the machine, friends, and rated play, which also
+    # carries a standing once there is one to carry
+    check("the record starts empty", p.evaluate(
+        "() => document.getElementById('acc-tally').textContent"
+        ".replace(/\\s+/g,' ').trim()"),
+        'against the machine0 \u2013 0against friends0 \u2013 0ranked0 \u2013 0'
+        ' unratedplay a rated match to take a standing')
 
     print("\n-- the password itself never goes anywhere --")
     # Watch the wire: the raw password must appear in no request we send.
@@ -164,11 +168,32 @@ with sync_playwright() as pw:
     p.wait_for_timeout(1500)
     board = p.evaluate("""() => [...document.querySelectorAll('.board .rank')]
         .map(r => r.querySelector('.who').textContent)""")
-    check("we are on the board", WHO in board, True)
+    # A match against a friend is one you both chose, and anybody can
+    # choose an opponent they beat, so it is counted on your own page
+    # and goes nowhere near the board. Only paired matches do that.
+    check("a friendly win does not reach the board", WHO in board, False)
+    # To look at the board at all there has to be a rated match on it, and
+    # a rated match is one the keep paired -- so make one. The opponent
+    # needs a cookie jar of its own, or signing it up would sign us out.
+    foeCtx = b.new_context()
+    foePg = foeCtx.new_page()
+    foePg.goto(BASE + '/')
+    foePg.wait_for_function("() => window.__inner", timeout=30000)
+    foePg.evaluate("""async (a) => {
+        await __inner.api('/signup', 'POST', {name: a.who, proof: a.proof}); }""",
+        {'who': WHO + 'foe', 'proof': 'f' * 64})
+    p.evaluate("async () => await __inner.api('/queue', 'POST', {})")
+    room = foePg.evaluate("async () => await __inner.api('/queue', 'POST', {})")
+    if room and room.get('room'):
+        foePg.evaluate(
+            "async (r) => await __inner.api('/rated', 'POST', {room: r, won: true})",
+            room['room'])
+    p.wait_for_timeout(800)
     raw = p.evaluate("async () => await (await fetch('/api/standings')).json()")
     check("it is a plain list", isinstance(raw.get('standings'), list), True)
     fields = sorted(raw['standings'][0].keys()) if raw['standings'] else []
-    check("and carries nothing private", fields, ['losses', 'name', 'rate', 'wins'])
+    check("and carries nothing private", fields,
+          ['elo', 'losses', 'name', 'rate', 'wins'])
     check("the AI record is not in it",
           any('ai' in str(k).lower() for k in fields), False)
 

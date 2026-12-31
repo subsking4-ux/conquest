@@ -89,6 +89,32 @@ export class Vault {
       given INTEGER NOT NULL,
       PRIMARY KEY (lower, skin)
     )`);
+    // Ranked play, kept apart from the friendly kind. A match against a
+    // friend is still counted, but only on your own page: the board is for
+    // matches the keep itself paired, where neither side chose the other.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS rated (
+      lower  TEXT PRIMARY KEY,
+      elo    INTEGER NOT NULL DEFAULT 1000,
+      rw     INTEGER NOT NULL DEFAULT 0,
+      rl     INTEGER NOT NULL DEFAULT 0,
+      played INTEGER NOT NULL DEFAULT 0
+    )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS rankseasons (
+      season INTEGER NOT NULL, name TEXT NOT NULL, ended INTEGER NOT NULL,
+      elo INTEGER NOT NULL, rw INTEGER NOT NULL, rl INTEGER NOT NULL
+    )`);
+    // Who is waiting to be paired, and who was paired with whom. The second
+    // is what makes a rated result worth anything: the keep made the pairing,
+    // so it knows which two accounts may report that match, and it settles
+    // the match once however many times it is told about it.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS queue (
+      lower TEXT PRIMARY KEY, since INTEGER NOT NULL, elo INTEGER NOT NULL
+    )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS bouts (
+      room TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL,
+      made INTEGER NOT NULL, season INTEGER NOT NULL,
+      done INTEGER NOT NULL DEFAULT 0
+    )`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY, lower TEXT NOT NULL, until INTEGER NOT NULL
     )`);
@@ -173,6 +199,36 @@ export class Vault {
   // where no deploy can touch it -- and only ever as a hash of itself.
   //
   // An ADMIN_KEY binding, if one ever does arrive, still works and wins.
+  // ── rated play ────────────────────────────────────────────────────
+  // Everyone starts level. A new player's rating moves fast so it finds
+  // roughly the right place in a handful of matches, then settles down so
+  // one bad evening does not undo a season.
+  rateOf(lower) {
+    const r = this.sql.exec('SELECT * FROM rated WHERE lower = ?', lower).toArray()[0];
+    if (r) return r;
+    this.sql.exec('INSERT OR IGNORE INTO rated (lower) VALUES (?)', lower);
+    return this.sql.exec('SELECT * FROM rated WHERE lower = ?', lower).toArray()[0];
+  }
+
+  // Beating somebody rated above you is worth more than beating somebody
+  // below, which is the whole reason for doing it this way rather than a
+  // flat number of points: it cannot be farmed off a weaker opponent.
+  settle(room, winner, loser) {
+    const w = this.rateOf(winner), l = this.rateOf(loser);
+    const k = p => (p < 10 ? 40 : 24);
+    const expected = 1 / (1 + Math.pow(10, (l.elo - w.elo) / 400));
+    const wNew = Math.round(w.elo + k(w.played) * (1 - expected));
+    const lNew = Math.round(l.elo + k(l.played) * (0 - (1 - expected)));
+    this.sql.exec(
+      'UPDATE rated SET elo = ?, rw = rw + 1, played = played + 1 WHERE lower = ?',
+      wNew, winner);
+    this.sql.exec(
+      'UPDATE rated SET elo = ?, rl = rl + 1, played = played + 1 WHERE lower = ?',
+      Math.max(100, lNew), loser);
+    this.sql.exec('UPDATE bouts SET done = 1 WHERE room = ?', room);
+    return { you: wNew, them: Math.max(100, lNew) };
+  }
+
   storedKey() {
     const r = this.sql.exec("SELECT v FROM settings WHERE k = 'adminkey'").toArray()[0];
     return r ? r.v : null;
@@ -223,6 +279,9 @@ export class Vault {
       name: p.name, decks,
       record: { wins: p.wins, losses: p.losses, pvpWins: p.pvpw, pvpLosses: p.pvpl },
       musters: this.musters(p.lower),
+      // the friendly record is yours to see; the rated one is also on the board
+      rated: (r => ({ elo: r.elo, wins: r.rw, losses: r.rl, played: r.played }))(
+        this.rateOf(p.lower)),
       skins: this.sql.exec(
         'SELECT skin, worn FROM skins WHERE lower = ? ORDER BY given', p.lower)
         .toArray().map(r => ({ skin: r.skin, worn: !!r.worn }))
@@ -343,6 +402,50 @@ export class Vault {
       return reply({ granted: true });
     }
 
+    // ── the queue ──────────────────────────────────────────────────
+    // Join, and either somebody is already waiting and the keep pairs you
+    // both at once, or you wait. The pairing is made here, which is what
+    // lets the keep know later which two accounts may report that match.
+    if (path === '/queue' && request.method === 'POST') {
+      if (!me) return reply({ bad: 'not signed in' }, 401);
+      const now = Date.now();
+      // anyone who stopped asking two minutes ago has gone
+      this.sql.exec('DELETE FROM queue WHERE since < ?', now - 120000);
+      const mine = this.sql.exec(
+        'SELECT * FROM bouts WHERE done = 0 AND (a = ? OR b = ?) AND made > ? ' +
+        'ORDER BY made DESC LIMIT 1', me.lower, me.lower, now - 300000).toArray()[0];
+      if (mine) {
+        const other = mine.a === me.lower ? mine.b : mine.a;
+        const them = this.row(other);
+        return reply({ room: mine.room, foe: them ? them.name : other,
+                       host: mine.a === me.lower });
+      }
+      const waiting = this.sql.exec(
+        'SELECT * FROM queue WHERE lower != ? ORDER BY since ASC LIMIT 1',
+        me.lower).toArray()[0];
+      if (!waiting) {
+        this.sql.exec(
+          'INSERT OR REPLACE INTO queue (lower, since, elo) VALUES (?, ?, ?)',
+          me.lower, now, this.rateOf(me.lower).elo);
+        return reply({ waiting: true });
+      }
+      // First come rather than closest rating: with a handful of people
+      // online, waiting for a nearer match means waiting for nobody.
+      this.sql.exec('DELETE FROM queue WHERE lower IN (?, ?)', me.lower, waiting.lower);
+      const room = 'r' + Math.random().toString(36).slice(2, 10);
+      this.sql.exec(
+        'INSERT INTO bouts (room, a, b, made, season) VALUES (?, ?, ?, ?, ?)',
+        room, waiting.lower, me.lower, now, this.season());
+      const them = this.row(waiting.lower);
+      return reply({ room, foe: them ? them.name : waiting.lower, host: false });
+    }
+
+    if (path === '/queue' && request.method === 'DELETE') {
+      if (!me) return reply({ bad: 'not signed in' }, 401);
+      this.sql.exec('DELETE FROM queue WHERE lower = ?', me.lower);
+      return reply({ left: true });
+    }
+
     // The page reports its own result, so a determined person can pad their
     // own record. For a game between friends that is a fair trade against
     // the work of judging every match on the server.
@@ -360,6 +463,30 @@ export class Vault {
       }
       return reply({ record: this.seen(this.row(me.lower)).record,
                      musters: this.musters(me.lower) });
+    }
+
+    // A rated result. Only the two the keep paired may report it, and only
+    // the first report counts: the other side reporting the same match
+    // finds it settled and is told the standing rather than moving it
+    // again. That is also what stops a lost match being reported as a win
+    // by the loser -- whoever speaks first is believed, and both of them
+    // were put there by the keep rather than by each other.
+    if (path === '/rated' && request.method === 'POST') {
+      if (!me) return reply({ bad: 'not signed in' }, 401);
+      const room = String(body.room || '');
+      const bout = this.sql.exec('SELECT * FROM bouts WHERE room = ?', room).toArray()[0];
+      if (!bout) return reply({ bad: 'no such match' }, 404);
+      if (bout.a !== me.lower && bout.b !== me.lower) {
+        return reply({ bad: 'that was not your match' }, 403);
+      }
+      if (!bout.done) {
+        const other = bout.a === me.lower ? bout.b : bout.a;
+        if (body.won) this.settle(room, me.lower, other);
+        else this.settle(room, other, me.lower);
+      }
+      const r = this.rateOf(me.lower);
+      return reply({ settled: true,
+                     rated: { elo: r.elo, wins: r.rw, losses: r.rl, played: r.played } });
     }
 
     // Has anybody taken the keys yet? The keeper's screen asks this so it
@@ -402,9 +529,13 @@ export class Vault {
       // Which seasons there are to look at, so the board can offer them.
       // Only seasons that hold a match against a person: this board shows
       // nothing else, so offering an empty one is a dead end.
+      // The board is rated play only. A match against a friend is still
+      // counted and still shown on that person's own page, but it is not
+      // standing: both sides chose each other, and anybody can choose an
+      // opponent they beat.
       const past = this.sql.exec(
-        `SELECT season, MAX(ended) AS ended FROM seasons
-          WHERE pvpw + pvpl > 0 GROUP BY season ORDER BY season DESC`
+        `SELECT season, MAX(ended) AS ended FROM rankseasons
+          GROUP BY season ORDER BY season DESC`
       ).toArray().map(s => ({ season: s.season,
                               ended: new Date(s.ended).toISOString().slice(0, 10) }));
       const asked = +(url.searchParams.get('season') || 0);
@@ -413,20 +544,25 @@ export class Vault {
       // the running one from the live tallies.
       const rows = asked && asked !== now
         ? this.sql.exec(
-            `SELECT name, pvpw, pvpl FROM seasons
-              WHERE season = ? AND pvpw + pvpl > 0
-              ORDER BY pvpw DESC, pvpl ASC, name ASC LIMIT 50`, asked).toArray()
+            `SELECT name, elo, rw, rl FROM rankseasons
+              WHERE season = ? ORDER BY elo DESC, rw DESC, name ASC LIMIT 50`,
+            asked).toArray()
         : this.sql.exec(
-            `SELECT name, pvpw, pvpl FROM people
-              WHERE pvpw + pvpl > 0
-              ORDER BY pvpw DESC, pvpl ASC, name ASC LIMIT 50`).toArray();
+            // This season's competitors, not everyone who ever played one.
+            // A standing survives a season, softly pulled back toward the
+            // middle, but a board of people who have not turned up is not a
+            // board -- it is last season's, with the numbers rubbed out.
+            `SELECT p.name AS name, r.elo AS elo, r.rw AS rw, r.rl AS rl
+               FROM rated r JOIN people p ON p.lower = r.lower
+              WHERE r.rw + r.rl > 0
+              ORDER BY r.elo DESC, r.rw DESC, p.name ASC LIMIT 50`).toArray();
       return reply({
         season: asked && asked !== now ? asked : now,
         running: !asked || asked === now,
         past,
         standings: rows.map(r => ({
-          name: r.name, wins: r.pvpw, losses: r.pvpl,
-          rate: Math.round(r.pvpw / (r.pvpw + r.pvpl) * 100)
+          name: r.name, wins: r.rw, losses: r.rl, elo: r.elo,
+          rate: (r.rw + r.rl) ? Math.round(r.rw / (r.rw + r.rl) * 100) : 0
         }))
       });
     }
@@ -512,6 +648,19 @@ export class Vault {
                       now, r.name, when, r.wins, r.losses, r.pvpw, r.pvpl);
       }
       this.sql.exec('UPDATE people SET wins = 0, losses = 0, pvpw = 0, pvpl = 0');
+      // Rated play is written down the same way, then pulled halfway back
+      // toward where everyone started. A season should begin with the board
+      // open again without throwing away what was learned about who is good.
+      const rank = this.sql.exec(
+        `SELECT p.name AS name, r.* FROM rated r JOIN people p ON p.lower = r.lower
+          WHERE r.rw + r.rl > 0`).toArray();
+      for (const r of rank) {
+        this.sql.exec(
+          `INSERT INTO rankseasons (season, name, ended, elo, rw, rl)
+           VALUES (?, ?, ?, ?, ?, ?)`, now, r.name, when, r.elo, r.rw, r.rl);
+      }
+      this.sql.exec('UPDATE rated SET elo = 1000 + (elo - 1000) / 2, rw = 0, rl = 0');
+      this.sql.exec('DELETE FROM queue');
       this.sql.exec("INSERT OR REPLACE INTO settings (k, v) VALUES ('season', ?)", String(now + 1));
       return reply({ ended: now, kept: rows.length, season: now + 1 });
     }
