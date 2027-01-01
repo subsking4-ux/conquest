@@ -40,12 +40,24 @@ def nudge(page, card, sign, times):
 
 
 def state(page):
+    # Text alone is not enough, and that is the whole lesson of this file.
+    # Both lines once carried a modifier class called "over", which is also
+    # the end-of-match scroll -- display:none until a match ends. So the
+    # moment a deck went past a limit, the line saying by how much was
+    # styled as a hidden overlay and disappeared, with the right words in
+    # it the whole time. Every assertion here passed. Read the box too.
     return page.evaluate(
-        "() => ({ sum: document.getElementById('deck-sum').textContent,"
-        " land: document.getElementById('deck-land').textContent,"
-        " over: document.getElementById('deck-land').classList.contains('over'),"
-        " why: document.getElementById('deck-why').textContent,"
-        " canSave: !document.getElementById('deck-save').disabled })")
+        "() => { const box = e => { const r = e.getBoundingClientRect();"
+        "   return r.width > 1 && r.height > 1"
+        "     && getComputedStyle(e).display !== 'none'"
+        "     && getComputedStyle(e).visibility !== 'hidden'; };"
+        " const s = document.getElementById('deck-sum'),"
+        "       l = document.getElementById('deck-land');"
+        " return { sum: s.textContent, land: l.textContent,"
+        "   over: l.classList.contains('toomany'),"
+        "   sumSeen: box(s), landSeen: box(l),"
+        "   why: document.getElementById('deck-why').textContent,"
+        "   canSave: !document.getElementById('deck-save').disabled }; }")
 
 
 def try_save(page):
@@ -65,6 +77,17 @@ def main():
         page.goto(BASE + '/')
         page.wait_for_function('() => window.__inner', timeout=30000)
         page.wait_for_timeout(600)
+
+        # Nothing but the end-of-match scroll may wear .over. It is
+        # display:none until a match ends, so anything else given the
+        # class for its own reasons goes invisible -- which is how the
+        # builder lost both of its counters and the board lost the date
+        # on a closed season, all three with the right words in them.
+        borrowed = page.evaluate(
+            "() => [...document.querySelectorAll('.over')]"
+            ".filter(e => e.id !== 'over')"
+            ".map(e => e.tagName + '#' + e.id + '.' + e.className)")
+        check('only the end-of-match scroll wears .over', borrowed, [])
 
         # ---- the rule, and who already obeys it ----
         check('twelve is the ceiling', page.evaluate('() => __inner.LAND_CAP'), 12)
@@ -108,6 +131,9 @@ def main():
         check('going over is said plainly',
               broken['land'], '15 of 12 lands — 3 too many')
         check('and marked', broken['over'], True)
+        check('and the ground line is actually on the screen',
+              broken['landSeen'], True)
+        check('and so is the count beside it', broken['sumSeen'], True)
         # The button stays live on purpose: a dead one explains nothing, and
         # the question a builder has at that moment is why.
         check('pressing save says why it will not',

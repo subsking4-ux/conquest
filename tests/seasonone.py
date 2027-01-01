@@ -148,6 +148,15 @@ def main():
         closed = pa.evaluate("()=>document.getElementById('season-is').textContent")
         check('a closed season is named as closed',
               closed.startswith('Season %d \u2014 ended' % before['season']), True)
+        # It is not enough for the words to be right. This line was given a
+        # class called "over", which is also the end-of-match scroll and so
+        # display:none until a match ends: the date was in the element and
+        # nowhere on the screen.
+        check('and is actually on the screen', pa.evaluate(
+            "() => { const e = document.getElementById('season-is');"
+            " const r = e.getBoundingClientRect();"
+            " return r.width > 1 && r.height > 1"
+            "   && getComputedStyle(e).display !== 'none'; }"), True)
         check('and carries the day it closed', len(closed) > len('Season 9 — ended'), True)
 
         # Ending a season is supposed to clear the ladder, and did: the pair

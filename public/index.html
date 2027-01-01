@@ -93,9 +93,9 @@
     cursor:pointer;padding:0}
   .deck-row button:hover{background:#353d2e}
   .deck-sum{margin:12px 0;font-size:12.5px;color:var(--slate)}
-  .deck-sum.full{color:var(--you)} .deck-sum.over{color:var(--ember)}
+  .deck-sum.full{color:var(--you)} .deck-sum.toomany{color:var(--ember)}
   .deck-land{margin:-6px 0 12px;font-size:11.5px;color:var(--slate);opacity:.8}
-  .deck-land.over{color:var(--ember);opacity:1}
+  .deck-land.toomany{color:var(--ember);opacity:1}
   .deck-why{margin:0 0 12px;font-size:12px;color:var(--ember);min-height:1em}
   .lobby{position:fixed;inset:0;display:grid;place-items:center;z-index:40;
     background:rgba(16,18,15,.82);backdrop-filter:blur(2px)}
@@ -295,6 +295,14 @@
     line-height:1.5;letter-spacing:0;color:#f7cf72}
   .vest i{display:block;margin-top:6px;font-style:normal;
     font-family:'Silkscreen',monospace;font-size:9px;color:#f7ddd2}
+  /* .over is the end-of-match scroll and nothing else. It is display:none
+     until the match ends, so any other element given the same class for
+     its own reasons -- "over the limit", "rolled over", "dragged over" --
+     vanishes. That is not hypothetical: the deck builder used it to mean
+     too many cards, so the line saying how many too many disappeared at
+     exactly the moment it had something to say, and the standings used it
+     for a closed season and lost the date. Modifiers that mean something
+     else are named something else. */
   .over{position:absolute;inset:0;z-index:6;display:none;place-items:center;
     background:radial-gradient(62% 62% at 50% 44%, rgba(22,17,32,.74), rgba(12,9,20,.93))}
   .over.on{display:grid}
@@ -1630,11 +1638,11 @@
   #deckwrap .deck-sum{
     margin:14px 0 0;text-align:center;color:#3f2f1e;
     font-family:'Silkscreen',monospace;font-size:10px}
-  #deckwrap .deck-sum.full{color:#1a4d26} #deckwrap .deck-sum.over{color:#8c1c1c}
+  #deckwrap .deck-sum.full{color:#1a4d26} #deckwrap .deck-sum.toomany{color:#8c1c1c}
   #deckwrap .deck-land{
     margin:7px 0 0;text-align:center;opacity:1;color:#5b4733;
     font-family:'Silkscreen',monospace;font-size:9px}
-  #deckwrap .deck-land.over{color:#8c1c1c}
+  #deckwrap .deck-land.toomany{color:#8c1c1c}
   #deckwrap .deck-why{
     margin:8px 0 0;text-align:center;color:#8c1c1c;
     font-family:'EB Garamond',Georgia,serif;font-size:15px;font-style:italic}
@@ -1741,7 +1749,7 @@
     display:flex;gap:8px;flex-wrap:wrap;justify-content:center;min-height:116px;
     padding:9px;background:rgba(255,255,255,.26);
     box-shadow:inset 0 0 0 2px rgba(92,61,40,.42)}
-  #view-wardrobe .wr-field.over{
+  #view-wardrobe .wr-field.dropping{
     background:rgba(255,255,255,.46);box-shadow:inset 0 0 0 2px var(--sp-crimson)}
   #view-wardrobe .wr-field:empty::before{
     content:'nothing worn';align-self:center;margin:0 auto;
@@ -1752,7 +1760,7 @@
     display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:9px;
     background:rgba(92,61,40,.10);
     box-shadow:inset 0 0 0 2px rgba(92,61,40,.30)}
-  #view-wardrobe .wr-lib.over{box-shadow:inset 0 0 0 2px var(--sp-crimson)}
+  #view-wardrobe .wr-lib.dropping{box-shadow:inset 0 0 0 2px var(--sp-crimson)}
   #view-wardrobe .wr-lib:empty::before{
     content:'nothing yet';margin:auto;
     font-family:'EB Garamond',Georgia,serif;font-size:15px;color:#6b5640}
@@ -1760,8 +1768,18 @@
   /* the record ends and the wardrobe begins: a plain gap says so better
      than a rule would */
   #view-account #acc-wr-menu{margin-top:30px}
+  /* touch-action:none is what makes a card draggable rather than a surface
+     to scroll: without it the browser claims the gesture as a pan and sends
+     pointercancel partway through, and the drop lands at nought,nought.
+     The hand's cards have said so since they were written; these never did,
+     and got away with it only because the zone being dragged over was
+     absolutely positioned over the whole view while the drag was in flight,
+     which left nothing able to scroll. Renaming that class to stop it
+     colliding with the end-of-match scroll took the accident away and the
+     fault underneath it showed. */
   #view-wardrobe .wr-card{
     flex:0 0 auto;width:74px;padding:5px 4px;cursor:grab;border:0;border-radius:0;
+    touch-action:none;-webkit-user-select:none;user-select:none;
     background:linear-gradient(180deg,#2a1b11 0%,#1c130d 100%);
     box-shadow:inset 0 0 0 2px var(--sp-oak-dk),inset 0 0 0 4px var(--sp-oak);
     display:flex;flex-direction:column;align-items:center;gap:4px}
@@ -1931,7 +1949,7 @@
     font-family:'Silkscreen',monospace;font-size:11px;letter-spacing:.08em;
     color:#5b4733;margin:0 0 12px;text-transform:uppercase}
   #view-standings .season-is:empty{display:none}
-  #view-standings .season-is.over{color:#7b3030}
+  #view-standings .season-is.ended{color:#7b3030}
 
 </style>
   <div class="tray">
@@ -2299,7 +2317,7 @@
 
       <div class="lobby" id="deckwrap" hidden><div class="deck-in">
         <h3>Your decks</h3>
-        <p class="lob-say" id="deck-say">Fifty cards, in whatever shape you like.
+        <p class="lob-say" id="deck-say">Sixty cards, in whatever shape you like.
           Nothing is barred — but an army eats, and spells want miners.</p>
         <div class="deck-shelf" id="deck-shelf"></div>
         <div class="deck-edit" id="deck-edit" hidden>
@@ -8474,7 +8492,7 @@ function renderDraft() {
   const n = deckTotal(draft), land = landTotal(draft), sum = el('deck-sum');
   const overLand = land > LAND_CAP;
   sum.className = 'deck-sum'
-    + (overLand || n > DECK_SIZE ? ' over' : n === DECK_SIZE ? ' full' : '');
+    + (overLand || n > DECK_SIZE ? ' toomany' : n === DECK_SIZE ? ' full' : '');
   // "ready" only when it really is: sixty cards with too much ground among
   // them is a deck that cannot be saved, and saying ready beside a dead
   // Save button is the screen arguing with itself.
@@ -8486,7 +8504,7 @@ function renderDraft() {
   // limit than one you can see coming.
   const lands = el('deck-land');
   if (lands) {
-    lands.className = 'deck-land' + (overLand ? ' over' : '');
+    lands.className = 'deck-land' + (overLand ? ' toomany' : '');
     lands.textContent = land + ' of ' + LAND_CAP + ' lands'
       + (overLand ? ' \u2014 ' + (land - LAND_CAP) + ' too many' : '');
   }
@@ -8502,7 +8520,7 @@ function showDecks() {
   // Signed out there is nowhere to keep one, and saying so beforehand is
   // kinder than letting someone build sixty cards and then telling them.
   el('deck-say').textContent = me
-    ? 'Fifty cards, and at most ten lands among them. Beyond that it is yours \u2014 but an army eats, and spells want miners.'
+    ? 'Sixty cards, and at most twelve lands among them. Beyond that it is yours \u2014 but an army eats, and spells want miners.'
     : 'Decks live on your account. You can build one now, but it will not outlast this visit unless you sign in.';
 }
 el('deck-close').addEventListener('click', () => { el('deckwrap').hidden = true; });
@@ -9298,7 +9316,7 @@ async function showStandings(season) {
     const n = out && out.season;
     which.textContent = !n ? ''
       : (out.running ? 'Season ' + n : 'Season ' + n + ' \u2014 ended');
-    which.classList.toggle('over', !!(out && n && !out.running));
+    which.classList.toggle('ended', !!(out && n && !out.running));
   }
 
   // Seasons that have ended are kept, so they can be looked at. Only worth
@@ -9417,7 +9435,13 @@ function skinCard(id) {
   const c = document.createElement('div');
   c.className = 'wr-card'; c.dataset.skin = id;
   const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = sk.name;
+  // An image is draggable by default, and a native image drag takes the
+  // pointer away from the one being used to move the card: the browser
+  // fires pointercancel a few pixels in and the drop lands at nought,
+  // nought. The hand's cards have said draggable = false since they were
+  // written; these never did.
   const im = document.createElement('img'); im.src = sk.face; im.alt = '';
+  im.draggable = false;
   const ut = document.createElement('div'); ut.className = 'ut'; ut.textContent = sk.unit;
   c.append(nm, im, ut);
   dragSkin(c);
@@ -9441,7 +9465,7 @@ const dropZone = (x, y) => {
 function dragSkin(card) {
   let ghost = null, from = null, moved = false, sx = 0, sy = 0;
   const lit = on => {
-    for (const z of [el('wr-field'), el('wr-lib')]) z.classList.toggle('over', z === on);
+    for (const z of [el('wr-field'), el('wr-lib')]) z.classList.toggle('dropping', z === on);
   };
   const move = ev => {
     if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
