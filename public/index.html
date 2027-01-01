@@ -698,7 +698,7 @@
     .card .name{font-size:8px;letter-spacing:.02em}
     .side{order:2;flex:1 1 100%;width:100%;font-size:10.5px}
     /* The result scroll is pinned inside the board, which on a phone is far
-       too short for two fifty-card lists -- the end of the enemy's deck ran
+       too short for two sixty-card lists -- the end of the enemy's deck ran
        off the bottom with no way to reach it. Here it takes the whole
        screen and scrolls. */
     /* "safe" centring: the scroll sits in the middle of the screen, but if
@@ -2198,7 +2198,7 @@
     </section>
     <section>
     <h3>Your hand</h3>
-    <p>Five cards, drawn from a deck of fifty, of which at most <b>ten</b> may be
+    <p>Five cards, drawn from a deck of sixty, of which at most <b>twelve</b> may be
        lands. You may refresh the whole hand <b>once</b> a match, so spend it when
        the draw is truly dead. A scout digs without spending that: send one card
        to the bottom of the deck and two come off the top.</p>
@@ -2478,35 +2478,49 @@ const R = {
 /* ===================================================================
    DECKS
 
-   A deck is a tally, not a list: twelve numbers that add to thirty-six.
+   A deck is a tally, not a list: seventeen numbers that add to sixty.
    Kept that way it is tiny to save, tiny to send to the other player, and
    tiny to write into a match record — which it has to be, now that a seed
    alone no longer says what was shuffled.
 
-   Nothing is capped. The economy does the work a cap would: thirty-six
-   knights starve inside a minute, and thirty-six fireballs draw four gems
-   a minute from the keep and nothing else.
+   Nothing is capped but the ground. The economy does the work another cap
+   would: sixty knights starve inside a minute, and sixty fireballs draw
+   four gems a minute from the keep and nothing else.
 =================================================================== */
-const DECK_SIZE = 50;
-// Scaled from the thirty-six it grew up as, holding the same shape: bodies to
-// fields to spells in the proportions that were already playing well.
-// Fifty cards. The two scouts, and later the two traitors, come out of the
-// two commonest cards rather than out of any one of them, so neither the
-// muster nor the harvest takes the whole cost of making room. The ten lands
-// are never what pays: the cap sits exactly on them.
-// One warder and one bowman, bought with a landslide, a scout and a traitor,
-// and a seventh farmer to feed them: a deck is exactly fifty, so every card
-// added is a card taken, and where it is taken from matters twice over.
-// Taken out of the spells and the larder goes short -- two more mouths
-// against the same six farmers. Taken out of the knights and nobody starves,
-// but there are two fewer bodies to lay the moment one is affordable, and
-// the quiet between purchases grows past what the economy alone explains.
-// Both were measured on the machine playing this deck and both were wrong.
-// The farmer answers the first and keeping all eight knights the second.
-// The ten lands are never what pays: the cap sits exactly on them.
-const STANDARD = { farmer: 7, miner: 6, knight: 8, tank: 1, mage: 1, archer: 1, plains: 4,
-                   mine: 3, barracks: 3, fireball: 3, arrows: 3, heal: 1, landslide: 3,
-                   timewarp: 1, tactics: 3, scout: 1, traitor: 1 };
+const DECK_SIZE = 60;
+// Scaled from the thirty-six it grew up as, through fifty, to sixty, holding
+// the same shape each time: bodies to fields to spells in the proportions
+// that were already playing well. Going from fifty to sixty is ten cards to
+// place, and the lesson of the last two scalings is that where they go
+// matters more than how many there are.
+//
+// Two of the ten are ground, because the cap went to twelve with the deck
+// and this muster has always sat exactly on it -- the limit describes what
+// is being played rather than forbidding it. Of the remaining eight: two
+// more knights, three more mouths to feed them and the two new fields, and
+// three more spells.
+//
+// The farmer count is the one measured number here. Taking the growth out of
+// the larder was tried at fifty and the men starved; taking it out of the
+// army was tried too and the quiet between purchases grew past anything the
+// economy explained. Nine farmers and seven miners against thirteen bodies
+// holds the same ratio of mouths to food that fifty did, which is the only
+// reason to believe it before it is run -- and it was run.
+//
+// Which three spells was not free either, and the first answer was wrong.
+// Putting the growth into fire and a second heal looked even-handed and
+// measured terribly: the machine spent eighty seconds holding a hand of
+// spells it had no gems for, built nothing, ran its larder to minus four
+// and finished the build with no worker on the field at all. A bigger deck
+// draws no faster, so every card in it that cannot be played early is a
+// card that makes the hand narrower -- the gold-stall fault wearing yet
+// another hat. The three are a volley, a fourth tactics and a second
+// scout instead: cheap, playable the moment they are drawn, and the scout
+// is the one card in the game whose whole purpose is to unclog a hand,
+// which a deck of sixty needs more than a deck of fifty did.
+const STANDARD = { farmer: 9, miner: 7, knight: 11, tank: 1, mage: 1, archer: 1, plains: 5,
+                   mine: 4, barracks: 3, fireball: 3, arrows: 4, heal: 1, landslide: 2,
+                   timewarp: 1, tactics: 4, scout: 2, traitor: 1 };
 
 // The machine musters what the player does -- the same object, so the two
 // cannot drift apart by someone editing one of them. They were split for one
@@ -2533,28 +2547,36 @@ const AI_MUSTER = STANDARD;
 // plays the same way -- so each carries a "way": how many of each worker it
 // will keep, how thick it lets a square get, how hungry it is willing to be,
 // and how readily it spends gems.
+//
+// farmers and miners are counts on the field, not counts in the deck, and
+// that is the trap in them. Growing the decks to sixty put more bodies in
+// every muster and left these where they were, so the machine fielded more
+// mouths against the same four farmers and went hungry: the balance ran to
+// minus four while the wall was still up, and the quiet between purchases
+// stretched to thirty-eight seconds, because a side with no wheat does not
+// buy. Both were measured, before and after. They move with the mouths.
 const AI_DECKS = [
   { name: 'the standard muster', cards: AI_MUSTER,
-    way: { miners: 3, farmers: 4, stack: 2, hunger: 1, spells: 1 } },
+    way: { miners: 3, farmers: 5, stack: 2, hunger: 1, spells: 1 } },
 
   // Bodies, early, and few spells to buy them with. It keeps barely enough
   // miners to throw the odd volley and spends everything else on men.
   { name: 'warband',
     // one warder only: he wants a gem, and this deck keeps barely enough
     // miners to throw the odd volley
-    cards: { knight: 13, tank: 2, mage: 1, archer: 1, farmer: 9, miner: 3, plains: 5,
-             mine: 1, barracks: 4, arrows: 3, landslide: 1, tactics: 4, heal: 2, traitor: 1 },
-    way: { miners: 2, farmers: 4, stack: 2, hunger: 0, spells: 1.3 } },
+    cards: { knight: 16, tank: 2, mage: 1, archer: 1, farmer: 11, miner: 4, plains: 6,
+             mine: 1, barracks: 5, arrows: 4, landslide: 1, tactics: 5, heal: 2, traitor: 1 },
+    way: { miners: 2, farmers: 5, stack: 2, hunger: 0, spells: 1.3 } },
 
   // Burns your board instead of out-fighting it: gems first, then fire. Few
   // men, so it lets a square stand thicker than the others would.
   { name: 'pyre',
     // three: it digs more gems than anyone and has the fewest men to lose,
     // so a square it does hold is worth warding
-    cards: { knight: 7, tank: 2, mage: 1, archer: 1, farmer: 7, miner: 8, plains: 3,
-             mine: 4, barracks: 2, fireball: 4, arrows: 4, landslide: 3, timewarp: 2,
-             traitor: 2 },
-    way: { miners: 5, farmers: 4, stack: 3, hunger: 1, spells: 0.7 } }
+    cards: { knight: 8, tank: 2, mage: 1, archer: 1, farmer: 9, miner: 9, plains: 4,
+             mine: 5, barracks: 2, fireball: 5, arrows: 5, landslide: 4, timewarp: 2,
+             scout: 1, traitor: 2 },
+    way: { miners: 6, farmers: 5, stack: 3, hunger: 1, spells: 0.7 } }
 ];
 const DECK_ORDER = ['knight','tank','mage','archer','farmer','miner','plains','mine','barracks',
                     'fireball','arrows','landslide','tactics','heal','timewarp','scout',
@@ -2562,10 +2584,12 @@ const DECK_ORDER = ['knight','tank','mage','archer','farmer','miner','plains','m
 const deckTotal = c => DECK_ORDER.reduce((t, k) => t + (c[k] || 0), 0);
 // Ground is the quiet way to win: every field laid is production that
 // compounds for the rest of the match, and a deck that is half ground out-
-// earns one that fights. Ten is the ceiling, and the standard muster sits
-// exactly on it, so the limit describes the game as it is rather than
-// forbidding something that was working.
-const LAND_CAP = 10;
+// earns one that fights. Twelve is the ceiling, and the standard muster
+// sits exactly on it, so the limit describes the game as it is rather than
+// forbidding something that was working. It was ten against a deck of
+// fifty; it moved with the deck so that the share of a muster that may be
+// ground stayed where it was, a fifth of it.
+const LAND_CAP = 12;
 const landTotal = c => DECK_ORDER.reduce(
   (t, k) => t + (CARD[k].kind === 'field' ? (c[k] || 0) : 0), 0);
 const deckLegal = c => !deckWhyNot(c);
@@ -5027,7 +5051,7 @@ function playCard(side, code, slot, castleSide, extra) {
     // moves -- a scout's card goes behind the rest, a refreshed hand is
     // shuffled back in -- so the traitor is the one card that takes anything
     // off the board permanently, and the deck is two shorter for the rest of
-    // the match. That is the whole weight of the card: against a fifty-card
+    // the match. That is the whole weight of the card: against a sixty-card
     // deck in five minutes, burying two and burning two look much the same in
     // what you draw, and differ entirely in what you have left.
     const take = Math.min(betrayed.length, v.deck.length);
@@ -8451,14 +8475,14 @@ function renderDraft() {
   const overLand = land > LAND_CAP;
   sum.className = 'deck-sum'
     + (overLand || n > DECK_SIZE ? ' over' : n === DECK_SIZE ? ' full' : '');
-  // "ready" only when it really is: fifty cards with too much ground among
+  // "ready" only when it really is: sixty cards with too much ground among
   // them is a deck that cannot be saved, and saying ready beside a dead
   // Save button is the screen arguing with itself.
   sum.textContent = n === DECK_SIZE ? n + ' of ' + DECK_SIZE + (overLand ? '' : ' \u2014 ready')
     : n > DECK_SIZE ? n + ' of ' + DECK_SIZE + ' \u2014 ' + (n - DECK_SIZE) + ' too many'
     : n + ' of ' + DECK_SIZE + ' \u2014 ' + (DECK_SIZE - n) + ' still to pick';
   // The ground count is shown always, not only when it is broken: a limit
-  // you meet by surprise at the end of building fifty cards is a worse
+  // you meet by surprise at the end of building sixty cards is a worse
   // limit than one you can see coming.
   const lands = el('deck-land');
   if (lands) {
@@ -8476,7 +8500,7 @@ function showDecks() {
   closeEdit();
   renderDeckList();
   // Signed out there is nowhere to keep one, and saying so beforehand is
-  // kinder than letting someone build fifty cards and then telling them.
+  // kinder than letting someone build sixty cards and then telling them.
   el('deck-say').textContent = me
     ? 'Fifty cards, and at most ten lands among them. Beyond that it is yours \u2014 but an army eats, and spells want miners.'
     : 'Decks live on your account. You can build one now, but it will not outlast this visit unless you sign in.';
@@ -8623,7 +8647,7 @@ function renderRanks() {
 }
 
 // The decks you may take in, the standard among them. One that is not a full
-// fifty is still shown, greyed, with the count -- better to see why it is
+// sixty is still shown, greyed, with the count -- better to see why it is
 // barred than to wonder where it went.
 function renderHubDecks() {
   const host = el('hub-decks'); host.textContent = '';

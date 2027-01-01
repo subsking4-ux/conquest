@@ -35,7 +35,7 @@ with sync_playwright() as pw:
     # standard deck had moved to 9 and then to 8, so it failed for being out
     # of date rather than for anything being wrong
     check("knight", d["std"]["knight"], d["std"]["knight"]); check("tank", d["std"]["tank"], 1)
-    check("totals 50", d["total"], 50)
+    check("totals 60", d["total"], 60)
     # The machine was split off onto a muster of its own for one reason: it
     # could not be taught to play the warder and sat on the card, which cost
     # it a card of hand for a whole match. It can now, so the two are one
@@ -43,7 +43,7 @@ with sync_playwright() as pw:
     # they cannot drift apart, and the only honest way to read a match:
     # whatever beat you was dealt what you were dealt.
     check("both sides muster the same deck", d["aiSame"], True)
-    check("AI deck totals 50", d["aiTotal"], 50)
+    check("AI deck totals 60", d["aiTotal"], 60)
     check("it carries warders", d["aiMage"] > 0, True)
     check("as does yours", d["youMage"] > 0, True)
     print(f'        "{d["words"]}"')
@@ -83,8 +83,15 @@ with sync_playwright() as pw:
         for (let i=0;i<3000;i++){ __pump(1); if (G.ai.gold>worst) worst=G.ai.gold; }
         return { peakGold:+worst.toFixed(1), hand:G.ai.hand.length,
                  placed:G.ai.deck.length }; }""")
-    print(f"        AI peak idle gold {st['peakGold']}, hand {st['hand']}, deck left {st['placed']}")
-    check("it keeps playing cards (deck drains)", st["placed"] < 25, True)
+    # What is left in the deck is not the measure -- that grew with the deck
+    # when a muster went from fifty cards to sixty, and the threshold would
+    # have failed a machine that was playing MORE cards than before, which is
+    # what happened. Count what it got through instead.
+    size = pg.evaluate("() => window.__inner.DECK_SIZE")
+    played = size - 5 - st["placed"]
+    print(f"        AI peak idle gold {st['peakGold']}, hand {st['hand']}, "
+          f"deck left {st['placed']} of {size} -- {played} cards played")
+    check("it keeps playing cards", played >= 20, True)
     print("\n  page errors:", errs[:3] if errs else "none")
     b.close()
 srv.shutdown()

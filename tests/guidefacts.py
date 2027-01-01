@@ -4,7 +4,7 @@ The card panels generate themselves out of R, so they cannot drift. The
 prose above them is hand-written, and it did drift: it said all three
 fields were free when barracks cost a gold, it described Tactics as
 picking up every man when it takes one, and it had nothing at all about
-the five-minute limit, the draw, the ten-land cap or the scout.
+the five-minute limit, the draw, the land cap or the scout.
 
 So the figures in the prose are checked against the rules here. The prose
 spells its numbers out, which is right for prose, so the check spells the

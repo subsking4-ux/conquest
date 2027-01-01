@@ -32,7 +32,7 @@ with sync_playwright() as pw:
         pg.on("pageerror", lambda e,t=t: errs.append(f"{t}: {str(e)[:150]}"))
         pg.goto("http://127.0.0.1:9013/index.html?seed=64&play=1")
         pg.wait_for_function("() => window.__game && window.__inner", timeout=60000)
-    guest.evaluate("([n,c]) => __inner.useDeck(n,c)", ["wall", {"tank":46,"farmer":4}])
+    guest.evaluate("([n,c]) => __inner.useDeck(n,c)", ["wall", {"tank":55,"farmer":5}])
     for pg,bt in ((host,'lob-host'),(guest,'lob-join')):
         pg.evaluate("() => __inner.showLobby(true)"); pg.fill("#lob-code","ash"); pg.click("#"+bt); pg.wait_for_timeout(350)
     tick(host,guest,14)

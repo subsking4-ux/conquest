@@ -210,8 +210,8 @@ def main():
             ".map(d => ({ name: d.name, total: __inner.deckTotal(d.c),"
             " lands: __inner.landTotal(d.c), traitor: d.c.traitor || 0 }))")
         for d in decks:
-            check(d['name'] + ' is still fifty', d['total'], 50)
-            check(d['name'] + ' is inside the land cap', d['lands'] <= 10, True)
+            check(d['name'] + ' is still sixty', d['total'], 60)
+            check(d['name'] + ' is inside the land cap', d['lands'] <= 12, True)
         check('the machine can draw one', all(d['traitor'] > 0 for d in decks), True)
         check('a deck with it is legal', page.evaluate(
             "() => __inner.deckLegal(__inner.STANDARD)"), True)

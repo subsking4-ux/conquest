@@ -32,7 +32,10 @@ with sync_playwright() as pw:
         pg.wait_for_function("() => window.__game && window.__inner", timeout=60000)
     # the guest must genuinely HOLD tanks: the host validates every play against
     # the hand it dealt, so a card the far deck never had is refused on arrival
-    guest.evaluate("([n,c]) => __inner.useDeck(n,c)", ["wall of men", {"tank":40,"farmer":10}])
+    # A deck has to be a real one: the host validates every play against the
+    # hand it believes the guest holds, so a tally that is not a legal deck
+    # has its cards refused and the test measures the refusal. Sixty now.
+    guest.evaluate("([n,c]) => __inner.useDeck(n,c)", ["wall of men", {"tank":48,"farmer":12}])
     for pg,bt in ((host,'lob-host'),(guest,'lob-join')):
         pg.evaluate("() => __inner.showLobby(true)"); pg.fill("#lob-code","yew"); pg.click("#"+bt); pg.wait_for_timeout(350)
     tick(host,guest,12)

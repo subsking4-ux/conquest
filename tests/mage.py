@@ -246,8 +246,8 @@ def main():
             ".map(d => ({ name:d.name, total:__inner.deckTotal(d.c),"
             " lands:__inner.landTotal(d.c), mage:d.c.mage || 0 }))")
         for d in decks:
-            check(d['name'] + ' is still fifty', d['total'], 50)
-            check(d['name'] + ' is inside the land cap', d['lands'] <= 10, True)
+            check(d['name'] + ' is still sixty', d['total'], 60)
+            check(d['name'] + ' is inside the land cap', d['lands'] <= 12, True)
         # He was the player's card alone while the machine could not be
         # taught when to post one. It can now, and the tuning that took is
         # worth naming: the branch was gated on not starving, which an army

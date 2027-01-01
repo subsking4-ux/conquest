@@ -30,8 +30,8 @@ with sync_playwright() as pw:
         pg.goto("http://127.0.0.1:9011/index.html?seed=52&play=1")
         pg.wait_for_function("() => window.__game && window.__inner", timeout=60000)
     # both sides need Tactics genuinely in hand: the host validates every play
-    guest.evaluate("([n,c]) => __inner.useDeck(n,c)", ["schemers", {"tactics":25,"farmer":25}])
-    host.evaluate("([n,c]) => __inner.useDeck(n,c)",  ["schemers", {"tactics":25,"farmer":25}])
+    guest.evaluate("([n,c]) => __inner.useDeck(n,c)", ["schemers", {"tactics":30,"farmer":30}])
+    host.evaluate("([n,c]) => __inner.useDeck(n,c)",  ["schemers", {"tactics":30,"farmer":30}])
     for pg,bt in ((host,'lob-host'),(guest,'lob-join')):
         pg.evaluate("() => __inner.showLobby(true)"); pg.fill("#lob-code","elm"); pg.click("#"+bt); pg.wait_for_timeout(350)
     tick(host,guest,14)
@@ -77,6 +77,13 @@ with sync_playwright() as pw:
     check("the host's own men did not budge", after, before)
 
     print("\n-- the host casts, and the guest watches it happen --")
+    # The host needs Tactics in hand, and drawing it was left to the shuffle.
+    # That held until a deck stopped being fifty cards and started being
+    # sixty: the same seed dealt the host five farmers and the cast never
+    # happened, so the test failed for the deal rather than for anything it
+    # is about. Put the card in its hand and measure the thing itself.
+    host.evaluate("() => { __game().you.hand[0] = 'tactics'; }")
+    print("  host hand:", host.evaluate("() => __game().you.hand"))
     host.evaluate("""() => { const G=__game(), I=window.__inner;
         const men = G.knights.filter(k=>k.side==='you'&&!k.dead);
         I.queuePlay('you','tactics', G.slots.find(s=>s.side==='you'&&s.lane===0), null, {men}); }""")

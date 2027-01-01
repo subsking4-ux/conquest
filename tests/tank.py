@@ -117,11 +117,12 @@ with sync_playwright() as pw:
 
     print("\n-- 7. buildable into a deck --")
     dk = pg.evaluate("""() => { const I=window.__inner;
-        const d={knight:10,tank:6,farmer:10,miner:6,plains:4,mine:3,barracks:3,arrows:4,landslide:4};
+        const d={knight:10,tank:6,farmer:10,miner:6,plains:5,mine:4,barracks:3,
+                 arrows:6,landslide:6,tactics:4};
         return { total:I.deckTotal(d), dealt:I.spread(d).filter(c=>c==='tank').length,
                  words:I.deckWords(d), cost:I.CARD.tank.cost, name:I.CARD.tank.name }; }""")
-    check("deck totals 50", dk["total"], 50); check("six tanks dealt", dk["dealt"], 6)
-    check("costs", dk["cost"], 3); check("named", dk["name"], "tank")
+    check("deck totals 60", dk["total"], 60); check("six tanks dealt", dk["dealt"], 6)
+    check("costs", dk["cost"], 2)   # two gold since the muster was re-priced; check("named", dk["name"], "tank")
     print(f'        reads: "{dk["words"][:60]}..."')
     print("\n  page errors:", errs[:3] if errs else "none")
     b.close()

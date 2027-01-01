@@ -1,8 +1,10 @@
-"""At most ten pieces of ground in a deck of fifty.
+"""At most twelve pieces of ground in a deck of sixty.
 
 Ground is the quiet way to win. Every field laid is production that
 compounds for the rest of the match, so a deck that is half ground
-out-earns one that fights, and the fight is the game. Ten is the ceiling.
+out-earns one that fights, and the fight is the game. Twelve is the
+ceiling -- it was ten against a deck of fifty and moved with the deck,
+so the share of a muster that may be ground is where it always was.
 
 The standard muster sits exactly on it and every machine deck is at or
 under it, which is the point: the limit describes the game as it was
@@ -65,9 +67,9 @@ def main():
         page.wait_for_timeout(600)
 
         # ---- the rule, and who already obeys it ----
-        check('ten is the ceiling', page.evaluate('() => __inner.LAND_CAP'), 10)
+        check('twelve is the ceiling', page.evaluate('() => __inner.LAND_CAP'), 12)
         check('the standard muster sits exactly on it',
-              page.evaluate('() => __inner.landTotal(__inner.STANDARD)'), 10)
+              page.evaluate('() => __inner.landTotal(__inner.STANDARD)'), 12)
         check('and is legal', page.evaluate('() => __inner.deckLegal(__inner.STANDARD)'), True)
         check('every muster the machine brings is within it', page.evaluate(
             "() => __inner.AI_DECKS.every(d => __inner.landTotal(d.cards)"
@@ -75,17 +77,17 @@ def main():
 
         # only ground counts toward it
         check('only ground counts', page.evaluate(
-            "() => { const d = {}; d.plains = 4; d.mine = 3; d.barracks = 3;"
-            " d.knight = 40; return __inner.landTotal(d); }"), 10)
+            "() => { const d = {}; d.plains = 5; d.mine = 4; d.barracks = 3;"
+            " d.knight = 40; return __inner.landTotal(d); }"), 12)
 
-        # ---- fifty cards is not enough on its own ----
+        # ---- a full sixty is not enough on its own ----
         heavy = page.evaluate(
             "() => { const d = Object.assign({}, __inner.STANDARD);"
             " d.plains += 3; d.knight -= 3;"
             " return { total: __inner.deckTotal(d), land: __inner.landTotal(d),"
             "          legal: __inner.deckLegal(d) }; }")
-        check('a deck can be fifty cards and still illegal', heavy['total'], 50)
-        check('because of the ground in it', heavy['land'], 13)
+        check('a deck can be the full sixty and still illegal', heavy['total'], 60)
+        check('because of the ground in it', heavy['land'], 15)
         check('and it is refused', heavy['legal'], False)
 
         # ---- the maker says so while you build ----
@@ -97,19 +99,19 @@ def main():
 
         at_start = state(page)
         check('the ground is counted from the first moment',
-              at_start['land'], '10 of 10 lands')
+              at_start['land'], '12 of 12 lands')
         check('and a legal deck can be saved', at_start['canSave'], True)
 
         nudge(page, 'plains', '+', 3)
         nudge(page, 'knight', '-', 3)
         broken = state(page)
         check('going over is said plainly',
-              broken['land'], '13 of 10 lands — 3 too many')
+              broken['land'], '15 of 12 lands — 3 too many')
         check('and marked', broken['over'], True)
         # The button stays live on purpose: a dead one explains nothing, and
         # the question a builder has at that moment is why.
         check('pressing save says why it will not',
-              try_save(page), '3 lands too many — at most 10 in a deck')
+              try_save(page), '3 lands too many — at most 12 in a deck')
         check('and it is not saved', page.evaluate(
             "() => __inner.landTotal(__inner.myDecks[0] ? __inner.myDecks[0].cards"
             " : __inner.STANDARD) <= __inner.LAND_CAP"), True)

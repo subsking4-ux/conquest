@@ -71,7 +71,7 @@ def main():
         # so a deck that really contains the card is not optional
         for pg in (host, guest):
             pg.evaluate("([n, c]) => __inner.useDeck(n, c)",
-                        ['turncoats', {'traitor': 25, 'farmer': 25}])
+                        ['turncoats', {'traitor': 30, 'farmer': 30}])
         for pg, bt in ((host, 'lob-host'), (guest, 'lob-join')):
             pg.evaluate("() => __inner.showLobby(true)")
             pg.fill('#lob-code', 'elm')
@@ -145,10 +145,16 @@ def main():
         host.evaluate("""() => { const G = __game();
             G.you.gold = 9; G.you.gems = 9;
             G.you.hand = ['traitor','farmer','farmer','farmer','farmer']; }""")
-        guest.evaluate("""() => { const G = __game();
-            G.you.hand = ['knight','tank','mine','plains','heal']; }""")
+        # The host is authoritative over both hands: setting the guest's
+        # copy and ticking lets a snapshot put it straight back, which is
+        # what happened the day a deck stopped being fifty cards. Set the
+        # one the host actually holds, and read it from there.
+        hand = ['knight', 'tank', 'mine', 'plains', 'heal']
+        host.evaluate("(h) => { __game().ai.hand = h.slice(); }", hand)
+        guest.evaluate("(h) => { __game().you.hand = h.slice(); }", hand)
         tick(host, guest, 2)
-        gbefore = guest.evaluate("() => __game().you.hand.slice()")
+        host.evaluate("(h) => { __game().ai.hand = h.slice(); }", hand)
+        gbefore = host.evaluate("() => __game().ai.hand.slice()")
         host.evaluate("() => __inner.queuePlay('you', 'traitor', null, null, null)")
         tick(host, guest, 3)                 # inside the beat again
         gm = guest.evaluate("() => document.querySelectorAll('.xmark').length")
@@ -156,9 +162,15 @@ def main():
         gs = guest.evaluate(
             "() => document.getElementById('hand').classList.contains('sealed')")
         tick(host, guest, 8)
-        gafter = guest.evaluate("() => __game().you.hand.slice()")
-        check('the guest loses two this time',
-              len([c for c in gbefore if gbefore.count(c) > gafter.count(c)]), 2)
+        gafter = host.evaluate("() => __game().ai.hand.slice()")
+        print('        before', gbefore, '\n        after ', gafter)
+        # Count the cards that went, not the entries that changed. Over a
+        # hand holding two of a kind the old reading counted one loss three
+        # times, so it only ever gave the right answer for a hand of five
+        # different cards -- which is a property of the fixture, not of the
+        # card being tested.
+        gone = sum(max(0, gbefore.count(c) - gafter.count(c)) for c in set(gbefore))
+        check('the guest loses two this time', gone, 2)
         check('and the guest is the one shown the marks', gm > 0, True)
         check('with their hand held for it', gs, True)
         check('the host sees none of his own', hm, 0)
