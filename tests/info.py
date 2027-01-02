@@ -201,14 +201,8 @@ with sync_playwright() as pw:
     for w, h in [(360, 640), (390, 844), (1440, 900)]:
         page.set_viewport_size({'width': w, 'height': h})
         page.wait_for_timeout(500)
-        reach = page.evaluate("""() => {
-            const i = document.querySelector('#view-ranks .view-in');
-            const b = document.getElementById('ranks-back').getBoundingClientRect();
-            const s = getComputedStyle(i).overflowY;
-            // either it fits, or the panel it sits in can scroll to it
-            return b.bottom <= innerHeight + 1
-                || (s === 'auto' || s === 'scroll');
-        }""")
+        reach = page.evaluate("""() => { const b = document.getElementById('ranks-back').getBoundingClientRect();
+            return b.top >= 0 && b.bottom <= innerHeight + 1; }""")
         ok('back is reachable at %dx%d' % (w, h), reach)
 
     check('nothing threw', broke, [])

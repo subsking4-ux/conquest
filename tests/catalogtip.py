@@ -129,20 +129,16 @@ def main():
             " const r = e.getBoundingClientRect();"
             " return r.width > 0 && Math.abs(r.width - r.height) < 0.5; })"), True)
 
-        # Whatever scrolling the guide needs belongs to the window, not to a
-        # box partway across it. Asserting that it scrolls at all was wrong:
-        # moving the numbers behind the hover made the page short enough to
-        # fit, and the test failed for the page getting better.
-        # By the property, not by the geometry: a box with overflow visible
-        # has a scrollHeight past its clientHeight and no scrollbar at all,
-        # so comparing the two says nothing about who owns one.
-        check('the inner box never takes the scrollbar',
-              page.evaluate("() => getComputedStyle("
-                            "document.querySelector('#view-gallery .guide')).overflowY"),
-              'visible')
-        check('the window is what scrolls when there is more than fits',
-              page.evaluate("() => getComputedStyle("
-                            "document.getElementById('view-gallery')).overflowY"), 'auto')
+        # The cards scroll between the title and the way out, so the sheet
+        # can stop short and leave the library in sight. The sheet itself
+        # and the window must not scroll as well: two bars, one page.
+        flow = page.evaluate("""() => { const o = q => getComputedStyle(document.querySelector(q)).overflowY;
+            return [o('#view-gallery .catalog'), o('#view-gallery .view-in'), o('#view-gallery')]; }""")
+        check('the cards scroll, and nothing round them does', flow, ['auto', 'visible', 'hidden'])
+        page.mouse.move(8, 400); page.mouse.wheel(0, 300); page.wait_for_timeout(300)
+        check('a wheel over the books turns the page too', page.evaluate(
+            "() => document.querySelector('#view-gallery .catalog').scrollTop > 0"), True)
+        page.evaluate("() => { document.querySelector('#view-gallery .catalog').scrollTop = 0; }")
 
         # ---- a thumb has to be able to reach it ----
         # A div is not a control: iOS does not reliably fire click on one,

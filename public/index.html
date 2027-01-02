@@ -1863,6 +1863,30 @@
   }
 
 
+  /* ══ the library's two long sheets ═════════════════════════════════
+     Title at the head, the way out at the foot, and only what is between
+     them scrolls -- so the sheet can stop short of the window and leave the
+     books in sight. */
+  #view-ranks,#view-gallery{grid-template-rows:minmax(0,1fr)}
+  #view-ranks .view-in,#view-gallery .view-in{display:flex;flex-direction:column;align-items:center;
+    box-sizing:border-box;max-height:min(100%,max(450px,66vh));max-height:min(100%,max(450px,66dvh));
+    overflow:visible;padding:22px 18px 18px}
+  #view-ranks .view-in > *,#view-gallery .view-in > *{flex:0 0 auto}
+  #view-ranks .midtitle,#view-gallery .midtitle{margin:0 0 10px}
+  #view-ranks .rk-body,#view-gallery .catalog{flex:0 1 auto;min-height:0;align-self:stretch;
+    overflow-y:auto;overscroll-behavior:contain;margin:0 0 14px;padding-right:2px;
+    scrollbar-width:thin;scrollbar-color:rgba(92,61,40,.5) transparent}
+  #view-gallery .catalog > *{flex:0 0 auto}
+  #view-gallery .view-in .gal-say{text-align:center;margin:0 0 10px;font-size:14px;line-height:1.4}
+  /* the last line fades, because a phone shows no scrollbar to say there is more */
+  #view-ranks .rk-body,#view-gallery .catalog{padding-bottom:16px;margin-bottom:8px;
+    -webkit-mask:linear-gradient(#000 calc(100% - 20px),transparent);mask:linear-gradient(#000 calc(100% - 20px),transparent)}
+  #view-ranks .blurb{margin:0 0 8px;line-height:1.4}
+  @media (min-width:750px){
+    #view-gallery .view-in{width:min(760px,calc(100% - 130px))}
+    #view-ranks .view-in,#view-gallery .view-in{max-height:min(100%,86vh);padding:28px 26px 22px}
+  }
+
   /* ══ the gallery and the ranks ════════════════════════════════════
      The gallery is the guide's catalogue in a room of its own, so it
      only needs its one line of preamble styled; .guide left-aligns
@@ -1878,12 +1902,12 @@
      lands, the paper is #c4ab7e and it falls to 4.48. The guide's prose
      ink clears the darkest corner of the sheet at 5.02. */
   #view-ranks .rk-say{
-    font-family:'EB Garamond',Georgia,serif;font-size:15px;line-height:1.6;
-    color:#4a3828;margin:0 0 14px;text-align:left}
-  #view-ranks .tiers{display:flex;flex-direction:column;gap:6px;margin:0 0 14px}
+    font-family:'EB Garamond',Georgia,serif;font-size:15px;line-height:1.42;
+    color:#4a3828;margin:0 0 10px;text-align:left}
+  #view-ranks .tiers{display:flex;flex-direction:column;gap:4px;margin:0 0 10px}
   #view-ranks .tier{
     display:flex;align-items:baseline;justify-content:space-between;gap:12px;
-    padding:9px 12px;background:rgba(255,255,255,.34);
+    padding:5px 12px;background:rgba(255,255,255,.34);
     border:2px solid rgba(92,61,40,.3)}
   #view-ranks .tier .nm{
     font-family:'Silkscreen',monospace;font-size:12px;letter-spacing:.06em;
@@ -2380,7 +2404,7 @@
      The guide is how to play. These two are reference you come back to --
      what a card costs, what a rank is worth -- so they sit behind their own
      door rather than at the bottom of a page you have already read. -->
-<div class="view room night lit" id="view-info" hidden><div class="view-in">
+<div class="view room night lit tavern" id="view-info" hidden><div class="view-in">
   <h1 class="midtitle">Info</h1>
   <p class="blurb">Two shelves: every card there is, and what the ranks mean.</p>
   <div class="menu">
@@ -2393,21 +2417,22 @@
 <!-- ══ the gallery ═══════════════════════════════════════════════════════
      Same catalogue, same builder, a room of its own. It wears .guide so it
      scrolls and goes two cards abreast on a laptop, as it did in the guide. -->
-<div class="view room night tall" id="view-gallery" hidden><div class="view-in guide">
+<div class="view room night tavern" id="view-gallery" hidden><div class="view-in guide">
   <h1 class="midtitle">Card gallery</h1>
   <p class="gal-say">Turn a card over for its exact numbers. They are read
      out of the rules as the game runs, so they cannot drift from what
      actually happens on the field.</p>
   <div class="catalog" id="catalog"></div>
-  <div class="menu"><button class="big" id="gallery-back">Back</button></div>
+  <button class="restart quiet" id="gallery-back">Back</button>
 </div></div>
 
 <!-- ══ the ranks ═════════════════════════════════════════════════════════
      The six steps are drawn from TIERS rather than typed out here, for the
      same reason the catalogue is drawn from the rules: a number written in
      two places is a number that will disagree with itself. -->
-<div class="view room night lit" id="view-ranks" hidden><div class="view-in scrolls">
+<div class="view room night lit tavern" id="view-ranks" hidden><div class="view-in">
   <h1 class="midtitle">Ranks</h1>
+  <div class="rk-body" id="ranks-sheet">
   <p class="blurb">Only ranked bouts move your standing. Everyone starts at
      1000.</p>
   <p class="rk-say">Beat somebody and you take points off them; lose and they
@@ -2419,6 +2444,7 @@
      1000 and clears the win and loss columns, so the work still counts and
      nobody starts the next one out of reach. The board shows only players
      who have fought that season.</p>
+  </div>
   <button class="restart quiet" id="ranks-back">Back</button>
 </div></div>
 
@@ -9254,27 +9280,151 @@ function armPaint(W, H, wide, panel) {
 /* A star that opens and shuts on gold, or a bright band that slides the length
    of a blade. Drawn over the baked frame, on a clock far longer than its own. */
 function roomGlint(x, glints, tick) {
-  for (const g of glints || []) { const q = (tick + g.off) % g.every;
+  for (const g of glints || []) {
+    if (g.mote) { const b = (((g.y - tick * g.v) % g.H) + g.H) % g.H, a = g.x + Math.sin(tick * .05 + g.s) * 4;
+      if (Math.sin(tick * .09 + g.s * 3) > -.3) { x.fillStyle = 'rgba(255,226,160,.55)'; x.fillRect(Math.round(a), Math.round(b), 1, 1); } continue; }
+    const q = (tick + g.off) % g.every;
+    if (g.lids) { if (q < 2) { x.fillStyle = g.lids; x.fillRect(g.x, g.y, 2, 3); x.fillRect(g.x + 4, g.y, 2, 3); } continue; }
     if (g.star) { const s = [0, 1, 2, 2, 1, 0][q]; if (s === undefined) continue; const n = Math.min(s, g.star) + (s === 2 ? 1 : 0), a = Math.round(g.x), b = Math.round(g.y);
       x.fillStyle = '#ffeeb0'; x.fillRect(a - n, b, n * 2 + 1, 1); x.fillRect(a, b - n, 1, n * 2 + 1); x.fillStyle = '#ffffff'; x.fillRect(a, b, 1, 1); if (s === 2) { x.fillRect(a - 1, b, 3, 1); x.fillRect(a, b - 1, 1, 3); }
     } else if (q < 9) { for (let i = 0; i < 5; i++) { const d = q / 8 * g.n + i; x.fillStyle = i % 4 ? '#ffffff' : '#dbe8ff'; if (d <= g.n) x.fillRect(Math.round(g.x + g.dx * d) - g.w, Math.round(g.y + g.dy * d), g.w * 2 + (g.dx ? 0 : 1), 1); } } }
 }
+/* ---- the library -------------------------------------------------------
+   Behind Info, the card gallery and the ranks: the keep's own books. It is a
+   castle library and not a study -- books on chains, scrolls in pigeonholes,
+   coloured glass in lead, a scribe's desk with the page still open, and an
+   armillary sphere where a globe would be too late by a century or two. */
+function libPaint(W, H, wide, panel) {
+  let seed = 23;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  const cv = mk(), x = cv.getContext('2d'), tmp = mk(), t = tmp.getContext('2d'), ink = mk(), k = ink.getContext('2d');
+  const on = ctx => (c, a, b, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h)); };
+  const r = on(x), p = on(t), lights = [], glow = [], wicks = [], glints = [], tall = H > 150;
+  const floor = H - Math.round(Math.max(16, H * (wide ? .15 : .09)));
+  const put = draw => { t.clearRect(0, 0, W, H); draw();
+    k.globalCompositeOperation = 'source-over'; k.clearRect(0, 0, W, H); k.drawImage(tmp, 0, 0);
+    k.globalCompositeOperation = 'source-in'; k.fillStyle = '#120b08'; k.fillRect(0, 0, W, H);
+    x.globalAlpha = .45; x.drawImage(ink, 2, 2); x.globalAlpha = 1;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) x.drawImage(ink, a, b);
+    x.drawImage(tmp, 0, 0); };
+  const HIDE = [['#7d2b27', '#a8443a', '#4f1917'], ['#2f5a41', '#477d5b', '#1c3828'], ['#2c4568', '#42638f', '#1a2a42'], ['#8a5a2c', '#b07a42', '#57361a'],
+    ['#5a3a24', '#7b5234', '#372214'], ['#b79c6c', '#d6bf90', '#82693f'], ['#5b3560', '#7d4f83', '#38203c'], ['#9a7420', '#c29a3a', '#614810']];
+
+  // --- books. A row is filled spine by spine, with the odd leaning one, a
+  // pile laid flat, or a gap with something else put down in it.
+  const spine = (a, b, w, h) => { const [m, l, d] = pick(HIDE); r(m, a, b - h, w, h); r(l, a, b - h, 1, h); r(d, a + w - 1, b - h, 1, h); r(d, a, b - 1, w, 1);
+    if (w > 2) { const g = rnd() < .5 ? '#e0b04a' : l; r(g, a + 1, b - h + 2, w - 2, 1); r(g, a + 1, b - 4, w - 2, 1); if (h > 11 && rnd() < .6) r(g, a + 1, b - h + 5, w - 2, 3);
+      if (g !== l && rnd() < .16) glints.push({ x: a + 1, y: b - h + 2, star: 1 }); } };
+  const pile = (a, b, w, n) => { for (let i = 0; i < n; i++) { const [m, l, d] = pick(HIDE), q = Math.floor(rnd() * 3); r(m, a + q, b - 3 * i - 3, w - 2 * q + 1, 3); r(l, a + q, b - 3 * i - 3, w - 2 * q + 1, 1); r('#e9dcb8', a + w - q - 1, b - 3 * i - 2, 2, 1); r(d, a + q, b - 3 * i - 1, w - 2 * q + 1, 1); } };
+  const fill = (a, b, w, h) => { let q = a; const end = a + w;
+    while (q < end - 1) { const roll = rnd(), left = end - q;
+      if (roll < .07 && left > 12) { pile(q, b, 10, 2 + Math.floor(rnd() * 2)); q += 13; }
+      else if (roll < .1 && left > 7) { r('#3f6b4a', q + 1, b - 6, 4, 6); r('#6fa37c', q + 1, b - 6, 1, 5); r('#3f6b4a', q + 2, b - 9, 2, 3); r('#b58a5a', q + 2, b - 10, 2, 1); q += 7; }
+      else if (roll < .13 && left > 9) { for (const [u, v] of [[0, 0], [1, 4]]) { r('#e2d2a6', q + u, b - v - 3, 9, 3); r('#f4e8c6', q + u, b - v - 3, 9, 1); r('#a88b58', q + u, b - v - 2, 1, 1); r('#a88b58', q + u + 8, b - v - 2, 1, 1); r('#a02f2a', q + u + 4, b - v - 3, 1, 3); } q += 12; }
+      else if (roll < .17) q += 2;
+      else { const s = Math.min(left, 3 + Math.floor(rnd() * 3)); if (s < 2) break; spine(q, b, s, Math.min(h - 2, Math.round(h * (.66 + rnd() * .26)))); q += s; } } };
+  // a run of cases, wall to wall, with the top shelf on chains
+  const cases = (a, top, w, pitch) => { r('#24140c', a, top, w, floor - top);
+    const n = Math.max(1, Math.round(w / 46)), cw = w / n;
+    for (let b = top + pitch, row = 0; b < floor + 4; b += pitch, row++) { const sh = Math.min(b, floor - 2);
+      for (let i = 0; i < n; i++) fill(a + cw * i + 4, sh, cw - 6, Math.min(pitch - 3, sh - (b - pitch) - 3));
+      r('#7b4d2c', a, sh, w, 3); r('#a87245', a, sh, w, 1); r('#3a2214', a, sh + 2, w, 1); r('#170d07', a, sh + 3, w, 2);
+      if (row % 3 === 1) { r('#6d675e', a, sh + 5, w, 1); for (let q = a + 7; q < a + w - 4; q += 9 + Math.floor(rnd() * 5)) for (let v = 0; v < 4; v++) r(v % 2 ? '#a39a88' : '#77705f', q + (v > 1 ? 1 : 0), sh + 1 - v * 2, 1, 2); } }
+    for (let i = 0; i <= n; i++) { const q = Math.round(Math.min(a + w - 4, Math.max(a, a + cw * i - 2))); r('#6b4227', q, top, 4, floor - top); r('#97633b', q, top, 1, floor - top); r('#331d10', q + 3, top, 1, floor - top); r('#b98a3c', q + 1, top + 3, 2, 2); }
+    r('#5e3a22', a, top - 5, w, 6); r('#a06b40', a, top - 5, w, 1); r('#2e1a0e', a, top, w, 1);
+    for (let q = a + 2; q < a + w - 3; q += 7) { r('#b98a3c', q + 1, top - 3, 2, 1); r('#3e2414', q, top - 2, 4, 1); } };
+  // the ceiling above the cases: boards, and the beam they hang from
+  r('#4a2e1c', 0, 0, W, 20); for (let a = 0; a < W; a += 9) r('#38210f', a, 0, 1, 20); r('#6b4227', 0, 0, W, 4); r('#8f5d38', 0, 3, W, 1); r('#2a180d', 0, 4, W, 1);
+  // floorboards and a runner of crimson
+  r('#5d3b25', 0, floor, W, H - floor); r('#22130b', 0, floor - 1, W, 2);
+  for (let b = floor + 4, s = 4; b < H; b += s, s++) { r('#3b2416', 0, b, W, 1); for (let a = rnd() * 24; a < W; a += 26 + rnd() * 20) r('#3b2416', a, b - s, 1, s); }
+  const rug = (a, w) => { const b = floor + 4, h = H - b - 2; r('#5b1719', a, b, w, h); r('#8c2b2a', a + 2, b + 1, w - 4, h - 2); r('#d3a544', a + 4, b + 2, w - 8, 1); r('#d3a544', a + 4, b + h - 3, w - 8, 1);
+    for (let q = a + 9; q < a + w - 9; q += 10) { const y = Math.round(b + h / 2); r('#d3a544', q + 1, y - 2, 1, 5); r('#d3a544', q - 1, y, 5, 1); r('#d3a544', q, y - 1, 3, 3); r('#5b1719', q + 1, y, 1, 1); } };
+
+  // --- a pointed window: lead, and glass that lights itself
+  const glass = (cx, top, w, h) => { const hw = w / 2, arch = Math.round(w * .62);
+    const half = b => b >= arch ? hw : hw * Math.sqrt(Math.max(0, 1 - Math.pow(1 - (b + .6) / arch, 1.9)));
+    for (let b = -4; b < h + 3; b++) { const q = Math.round(half(Math.max(0, b + 3)) + 4); if (b + 3 >= 0) { r('#7a7280', cx - q, top + b, q * 2 + 1, 1); r('#a299a8', cx - q, top + b, 1, 1); r('#4b4552', cx + q, top + b, 1, 1); } }
+    r('#8f8795', cx - hw - 6, top + h + 3, w + 13, 3); r('#b6adbb', cx - hw - 6, top + h + 3, w + 13, 1);
+    const C = ['#b5382f', '#2f6fb0', '#e0a93a', '#2f8f5f', '#7f52a8', '#4f9ccf'], mid = Math.round(h * .5);
+    for (let b = 0; b < h; b++) { const q = Math.round(half(b)); for (let a = -q; a <= q; a++) {
+      const d = Math.hypot(a, b - mid), di = (a + b + 400) % 7, dj = (b - a + 400) % 7; let c;
+      if (d < hw * .62) { const ring = d > hw * .46, seg = Math.floor((Math.atan2(b - mid, a) + Math.PI) / (Math.PI / 4)) % 8;   // a rose in the middle
+        c = Math.abs(d - hw * .46) < .55 || (ring && Math.abs(((Math.atan2(b - mid, a) + Math.PI) / (Math.PI / 4)) % 1) < .12) ? '#15110f' : ring ? C[seg % 2 ? 0 : 1] : d < 2.4 ? '#fff0b8' : (Math.abs(a) < 1.1 || Math.abs(b - mid) < 1.1) ? '#f0c04c' : '#c8453a'; }
+      else if (Math.abs(d - hw * .68) < .9 || di === 0 || dj === 0 || a === 0) c = '#15110f';
+      else c = Math.abs(a) > hw - 3 ? C[2] : [C[1], C[5], C[1], C[3]][(Math.floor((a + b + 400) / 7) + Math.floor((b - a + 400) / 7)) % 4];
+      glow.push([c, cx + a, top + b, 1, 1]); } }
+    lights.push([cx, top + h * .6, w * 1.9, .6, 0]); glints.push({ x: cx, y: top + mid, star: 2 }); };
+
+  // --- furniture
+  const candle = (a, b, h = 6) => { put(() => { p('#efe0bd', a, b - h, 3, h); p('#c9b489', a + 2, b - h, 1, h); p('#fff6da', a, b - h, 1, 2); p('#b98a3c', a - 2, b - 1, 7, 1); p('#7c5a22', a - 1, b, 5, 1); }); wicks.push([a + 1, b - h]); lights.push([a + 1, b - h - 3, wide ? 62 : 52, .95, 1]); };
+  const ring = (cx, top, w) => { put(() => { p('#3a342e', cx, 0, 1, top); for (let i = 0; i < w / 2; i += 1) { p('#3a342e', cx - i, top - 7 + i * 14 / w, 1, 1); p('#3a342e', cx + i, top - 7 + i * 14 / w, 1, 1); }
+      p('#4b443c', cx - w / 2, top, w + 1, 3); p('#7a7064', cx - w / 2, top, w + 1, 1); for (const q of [-.5, -.17, .17, .5]) { p('#efe0bd', cx + q * (w - 2) - 1, top - 5, 2, 5); } });
+    for (const q of [-.5, -.17, .17, .5]) wicks.push([Math.round(cx + q * (w - 2)) - 1, top - 5]); lights.push([cx, top - 6, wide ? Math.min(96, H * .55) : 66, tall ? 1 : .7, 1]); };
+  const ladder = (a, top, lean) => put(() => { const n = floor - top; for (let i = 0; i <= n; i++) { const q = lean * (1 - i / n); p('#a87245', a + q, top + i, 2, 1); p('#6b4227', a + q + 1, top + i); p('#a87245', a + q + 13, top + i, 2, 1); p('#6b4227', a + q + 14, top + i); if (i % 9 === 5) { p('#c08a56', a + q + 2, top + i, 11, 1); p('#6b4227', a + q + 2, top + i + 1, 11, 1); } } });
+  const tome = (cx, b) => put(() => { p('#5a2320', cx - 14, b - 2, 29, 3); for (let i = 0; i < 13; i++) { const u = Math.round(Math.sin(i / 12 * Math.PI) * 2); p('#f1e4c2', cx - 13 + i, b - 5 - u, 1, 4 + u); p('#f1e4c2', cx + 1 + i, b - 5 - u, 1, 4 + u); }
+      p('#b9a477', cx, b - 6, 1, 5); for (const q of [-11, 3]) for (let v = 0; v < 2; v++) p('#6d5a3e', cx + q + (q < 0 && !v ? 4 : 0), b - 5 + v * 2, q < 0 && !v ? 5 : 9, 1);
+      p('#b02f2b', cx - 11, b - 6, 3, 3); p('#e0b04a', cx - 10, b - 5); p('#b02f2b', cx + 6, b - 2, 2, 7); });
+  const desk = (cx, w) => { const b = floor + 5, h = tall ? 21 : 17; put(() => { p('#8a5833', cx - w / 2, b - h, w, 3); p('#b98050', cx - w / 2, b - h, w, 1); p('#5d3820', cx - w / 2 + 3, b - h + 3, w - 6, 6); p('#3a2214', cx - w / 2 + 3, b - h + 8, w - 6, 1);
+      for (const q of [-.26, .26]) { p('#734625', cx + q * w - 7, b - h + 4, 14, 4); p('#d3a544', cx + q * w - 1, b - h + 5, 2, 1); }
+      for (const q of [cx - w / 2 + 4, cx + w / 2 - 8]) { p('#734625', q, b - h + 9, 4, h - 9); p('#97633b', q, b - h + 9, 1, h - 9); p('#5d3820', q - 1, b - 3, 6, 3); } });
+    const top = b - h; tome(cx, top); candle(cx - w / 2 + 6, top - 1, 7);
+    put(() => { p('#26323f', cx + w / 2 - 14, top - 4, 6, 4); p('#4c6075', cx + w / 2 - 14, top - 4, 6, 1); for (let i = 0; i < 11; i++) { p('#f3efe4', cx + w / 2 - 11 + i * .55, top - 5 - i, i > 3 ? 3 : 1, 1); } });
+    put(() => { p('#e2d2a6', cx + w / 2 - 25, top - 3, 9, 3); p('#f4e8c6', cx + w / 2 - 25, top - 3, 9, 1); p('#b02f2b', cx + w / 2 - 21, top - 3, 2, 3); }); };
+  const sphere = (cx, b, R) => put(() => { p('#734625', cx - 1, b - 9, 3, 7); p('#97633b', cx - 1, b - 9, 1, 7); p('#734625', cx - 6, b - 2, 13, 2); p('#97633b', cx - 6, b - 2, 13, 1); const cy = b - 9 - R;
+      for (let q = 0; q < 6.3; q += .5 / R) { const c = Math.cos(q), s = Math.sin(q); p(s < 0 ? '#ffe08a' : '#c98f2e', cx + c * R, cy + s * R, 1, 1); p('#d3a544', cx + c * R * .38, cy + s * R); p(c > 0 ? '#8f6420' : '#e2b04a', cx + c * R, cy + s * R * .34); p('#b98a3c', cx + (c * .8 - s * .5) * R * .9, cy + (c * .55 + s * .35) * R * .9); }
+      p('#3f7fc0', cx - 1, cy - 1, 3, 3); p('#a8d4f5', cx - 1, cy - 1); p('#ffe08a', cx, cy - R - 2, 1, 2); glints.push({ x: cx - R * .6, y: cy - R * .7, star: 2 }); });
+  const stack = (a, b, w, n) => { put(() => { for (let i = 0; i < n; i++) { const [m, l, d] = pick(HIDE), q = Math.floor(rnd() * 4), y = b - 4 * i - 4; p(m, a + q, y, w - q, 4); p(l, a + q, y, w - q, 1); p(d, a + q, y + 3, w - q, 1); p('#e9dcb8', a + w - 2, y + 1, 2, 2); p('#e0b04a', a + q + 3, y + 1, 1, 2); } }); return b - 4 * n; };
+  const owl = (cx, b) => { put(() => { const B = ['..b....b..', '.bbbbbbbb.', '.bWWbbWWb.', 'bbWKbbKWbb', 'bbWWYYWWbb', 'bdbbYYbbdb', 'bdcbcbcbdb', 'bdbcbcbcdb', 'bdcbcbcbdb', '.dbcbcbdd.', '..dbbbbd..', '...Y..Y...'];
+      const Q = { b: '#8a6240', d: '#5c3d26', c: '#d8c094', W: '#fbf1d4', K: '#1a120c', Y: '#e6a530' }; B.forEach((s, j) => [...s].forEach((c, i) => Q[c] && p(Q[c], cx - 5 + i, b - 12 + j))); });
+    glints.push({ x: cx - 3, y: b - 10, lids: '#8a6240' }); };
+  const scrolls = (a, b, w, h) => put(() => { p('#6b4227', a, b - h, w, h); p('#97633b', a, b - h, w, 1); for (let v = b - h + 2; v < b - 5; v += 8) for (let q = a + 2; q < a + w - 6; q += 8) { p('#1d110a', q, v, 7, 7); if (rnd() < .85) { p('#e2d2a6', q + 2, v + 1, 3, 5); p('#e2d2a6', q + 1, v + 2, 5, 3); p('#f4e8c6', q + 2, v + 1, 3, 1); p('#8c6f42', q + 2, v + 2, 3, 3); p('#e2d2a6', q + 3, v + 3, 1, 1); } } });
+
+  // --- and where it all goes
+  if (wide) { const side = panel.l, lc = side / 2, rc = panel.r + (W - panel.r) / 2, big = side > 62;
+    cases(0, tall ? 15 : 9, W, tall ? 24 : 20);
+    const gw = Math.min(40, Math.max(22, side * .5)), gh = Math.min(86, floor * .52), gt = tall ? 34 : 18;
+    r('#4a4450', lc - gw / 2 - 9, 10, gw + 19, gt + gh + (tall ? 4 : 0)); for (let b = 10, row = 0; b < gt + gh + 12; b += 7, row++) for (let a = lc - gw / 2 - 9 - (row % 2) * 6; a < lc + gw / 2 + 9; a += 12) { const l = Math.max(a, lc - gw / 2 - 9), e = Math.min(a + 11, lc + gw / 2 + 10); if (e > l) { r(pick(['#6a6270', '#625a69', '#726a79']), l, b, e - l, 6); r('#837b8a', l, b, e - l, 1); } }
+    r('#5e3a22', 0, tall ? 10 : 4, W, 6); r('#a06b40', 0, tall ? 10 : 4, W, 1); glass(Math.round(lc), gt, Math.round(gw), Math.round(gh));
+    rug(Math.round(panel.l - side * .45), Math.round(panel.r - panel.l + side * .9));
+    if (tall) desk(Math.round(lc), Math.min(70, side - 14)); else { stack(lc - 14, floor + 4, 20, 3); candle(Math.round(lc + 9), floor + 3, 7); }
+    ladder(Math.round(rc + (big ? 8 : 2)), tall ? 20 : 14, big ? -20 : -10);
+    if (tall) { if (big) { scrolls(Math.round(rc - side * .44), floor + 4, 27, 27); owl(Math.round(rc - side * .44 + 9), floor - 23); candle(Math.round(rc - side * .44 + 20), floor - 24, 6); } sphere(Math.round(rc + (big ? side * .3 : -6)), floor + 6, big ? 12 : 9); if (big) stack(Math.round(rc - 4), floor + 7, 22, 3); }
+    else { const y = stack(rc - 17, floor + 4, 20, 4); owl(Math.round(rc - 7), y); }
+    if (tall) ring(Math.round(rc), 40, Math.min(34, side * .5)); lights.push([rc, floor * .62, Math.max(60, side), .55, 0]);
+  } else { const c = Math.round(W / 2);
+    cases(0, 11, W, 22);
+    const gw = W > 180 ? 46 : 32, gh = Math.min(62, H * .24); r('#4a4450', c - gw / 2 - 8, 9, gw + 17, gh + 22);
+    for (let b = 9, row = 0; b < gh + 30; b += 7, row++) for (let a = c - gw / 2 - 8 - (row % 2) * 6; a < c + gw / 2 + 8; a += 12) { const l = Math.max(a, c - gw / 2 - 8), e = Math.min(a + 11, c + gw / 2 + 9); if (e > l) { r(pick(['#6a6270', '#625a69', '#726a79']), l, b, e - l, 6); r('#837b8a', l, b, e - l, 1); } }
+    r('#5e3a22', 0, 6, W, 6); r('#a06b40', 0, 6, W, 1); glass(c, 20, gw, Math.round(gh));
+    ladder(W - 21, 18, -5); for (const a of [c - gw / 2 - 15, c + gw / 2 + 12]) candle(Math.round(a), 34, 7);
+    rug(14, W - 28); const y = stack(2, floor + 6, 21, 4); owl(13, y); desk(c, Math.min(74, W - 52)); sphere(W - 13, floor + 7, 9);
+    lights.push([c, H * .5, W * .8, .35, 0]);
+  }
+  glints.forEach((g, i) => { g.off = (i * 37) % 61; g.every = g.lids ? 41 : 36 + (i * 13) % 29; });
+  for (let i = 0; i < (wide ? 26 : 16); i++) glints.push({ mote: 1, x: rnd() * W, y: rnd() * H, v: .06 + rnd() * .1, s: rnd() * 6, H });
+  const frames = roomLit(x, W, H, lights, glow, wide ? .6 : .52, 8, (f, d) => { for (const [a, b] of wicks) { const s = Math.round(Math.sin(f * 1.9 + a) * .6);
+    d('#c8501a', a - 1, b - 3, 3, 3); d('#ffb43c', a - 1 + (s > 0 ? 1 : 0), b - 4, 2, 3); d('#fff2b8', a, b - 3, 1, 2); d('#ffb43c', a + s, b - 5 - (f % 2), 1, 2); } });
+  frames.glints = glints; return frames;
+}
 function tavFit() {
-  const view = ['hub', 'quests', 'standings'].map(n => el('view-' + n)).find(v => !v.hidden);
+  const view = ['hub', 'quests', 'standings', 'info', 'ranks', 'gallery'].map(n => el('view-' + n)).find(v => !v.hidden);
   if (!view) { clearInterval(TAV.timer); TAV.timer = 0; return; }
   if (!TAV.cv) { TAV.cv = document.createElement('canvas'); TAV.cv.className = 'tavern-cv'; TAV.cv.setAttribute('aria-hidden', 'true'); }
   if (TAV.cv.parentNode !== view) view.prepend(TAV.cv);
   const vw = view.clientWidth, vh = view.clientHeight; if (!vw || !vh) return;
   const cell = Math.max(3, Math.round(Math.max(vw, vh) / 400)), W = Math.round(vw / cell), H = Math.round(vh / cell);
-  const arms = view.id === 'view-standings', key = [W, H, cell, arms].join('x');
+  const arms = view.id === 'view-standings', lib = /info|ranks|gallery/.test(view.id);
+  const key = [W, H, cell, arms ? 'arms' : lib ? 'books' : 'ale'].join('x');
   if (key !== TAV.key) {
     // laid out round the menu as it stands on the first step, and kept there
     // for the others: a room does not rearrange itself when you turn a page
     const wide = vw / vh >= 1.2, pw = el('view-hub').hidden ? null : el('view-hub').querySelector('.view-in').getBoundingClientRect();
-    const mw = pw ? pw.width : Math.min(vw - 40, wide ? 620 : 560), mh = pw ? pw.height : arms ? 480 : 375;
+    const mw = lib ? el('view-gallery').hidden ? Math.min(vw - 40, wide ? vw > 1000 ? 760 : 620 : 560) : view.querySelector('.view-in').clientWidth : pw ? pw.width : Math.min(vw - 40, wide ? 620 : 560), mh = pw ? pw.height : arms ? 480 : 375;
     const panel = { l: (vw - mw) / 2 / cell, r: (vw + mw) / 2 / cell, t: (vh - mh) / 2 / cell, b: (vh + mh) / 2 / cell };
     TAV.key = key; TAV.cv.width = W; TAV.cv.height = H;
-    TAV.frames = (arms ? armPaint : tavPaint)(W, H, wide, panel);
+    TAV.frames = (arms ? armPaint : lib ? libPaint : tavPaint)(W, H, wide, panel);
   }
   const show = () => { const x = TAV.cv.getContext('2d'); TAV.at++;
     x.putImageData(TAV.frames[TAV.at % TAV.frames.length], 0, 0);
@@ -9284,6 +9434,10 @@ function tavFit() {
   TAV.timer = REDUCED ? 0 : setInterval(show, 125);
 }
 addEventListener('resize', () => tavFit());
+// A wheel turned over the books still turns the page: only the sheet scrolls,
+// and on a laptop most of the window is not the sheet.
+for (const [v, s] of [['view-gallery', 'catalog'], ['view-ranks', 'ranks-sheet'], ['view-standings', 'board']])
+  el(v).addEventListener('wheel', e => { if (!el(s).contains(e.target)) el(s).scrollTop += e.deltaMode ? e.deltaY * 16 : e.deltaY; }, { passive: true });
 
 /* The three quests, pinned to the board where you can read how far along
    you are without opening it. */
