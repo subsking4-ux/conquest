@@ -30,7 +30,7 @@ SHAPES = [
     ('laptop wide',    1920, 1080, True),
 ]
 
-SCREENS = ['home', 'hub', 'guide', 'info', 'gallery', 'ranks',
+SCREENS = ['home', 'hub', 'guide', 'info', 'gallery', 'ranks', 'quests',
            'account', 'standings', 'admin']
 
 passed = failed = 0
@@ -107,6 +107,15 @@ def main():
                     page.evaluate('() => __inner.renderCatalog()')
                 if screen == 'ranks':
                     page.evaluate('() => __inner.renderRanks()')
+                if screen == 'quests':
+                    # an empty board fits any window; draw three unfinished
+                    # rows and the pair of prizes so there is something to
+                    # measure
+                    page.evaluate("""() => __inner.drawQuests({ all: true,
+                        chose: null, quests: [
+                          {id:'machine', say:'Play the machine three times', need:3, n:3, done:true},
+                          {id:'ranked',  say:'Play ten ranked bouts', need:10, n:10, done:true},
+                          {id:'rankwon', say:'Win five ranked bouts', need:5, n:5, done:true}] })""")
                 page.wait_for_timeout(700)
 
                 seen = page.evaluate("""(s) => {

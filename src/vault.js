@@ -146,6 +146,61 @@ export class Vault {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS guard (
       what TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL
     )`);
+    /* How far along each quest somebody is. One row per person per
+       quest, counted up as results come in rather than read off the
+       records at the end -- a season's end halves the standings and
+       clears the rated columns, so anything read off those would go
+       backwards the night a season turned over. These do not. */
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS questlog (
+      lower TEXT NOT NULL, quest TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (lower, quest)
+    )`);
+    /* And what they took when they finished. Recorded on its own rather
+       than read back out of the skins they hold, because the keeper can
+       hand a skin out too, and a gift is not a reward claimed. */
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS questprize (
+      lower TEXT PRIMARY KEY, chose TEXT NOT NULL, at INTEGER NOT NULL
+    )`);
+  }
+
+  /* The three that are posted, and what each counts. The list lives here
+     rather than in the page because the page is the one thing a person
+     can edit: a quest that counts itself on the client is a quest anyone
+     can finish in a console. */
+  static QUESTS = [
+    { id: 'machine', need: 3,  say: 'Play the machine three times' },
+    { id: 'ranked',  need: 10, say: 'Play ten ranked bouts' },
+    { id: 'rankwon', need: 5,  say: 'Win five ranked bouts' },
+  ];
+
+  // One more toward a quest. Silently does nothing for an unknown id, so
+  // a counting call left behind by a removed quest cannot throw.
+  bump(lower, quest) {
+    if (!Vault.QUESTS.some(q => q.id === quest)) return;
+    this.sql.exec(
+      `INSERT INTO questlog (lower, quest, n) VALUES (?, ?, 1)
+       ON CONFLICT (lower, quest) DO UPDATE SET n = n + 1`, lower, quest);
+  }
+
+  // Where somebody stands: every quest with its count, whether the lot is
+  // done, and what they took if they have taken it.
+  questsOf(lower) {
+    const got = {};
+    for (const r of this.sql.exec('SELECT quest, n FROM questlog WHERE lower = ?',
+                                  lower).toArray()) got[r.quest] = r.n;
+    const list = Vault.QUESTS.map(q => ({
+      id: q.id, say: q.say, need: q.need,
+      // the true count, not one clipped to what was asked: clipping it
+      // made an eleventh bout look exactly like the tenth, which is how
+      // a test meant to prove a bout is not counted twice passed while
+      // counting nothing at all
+      n: got[q.id] || 0,
+      done: (got[q.id] || 0) >= q.need,
+    }));
+    const prize = this.sql.exec('SELECT chose FROM questprize WHERE lower = ?',
+                                lower).toArray()[0];
+    return { quests: list, all: list.every(q => q.done),
+             chose: prize ? prize.chose : null };
   }
 
   // Returns a Response while the door is barred, and null while it is open.
@@ -226,6 +281,13 @@ export class Vault {
       'UPDATE rated SET elo = ?, rl = rl + 1, played = played + 1 WHERE lower = ?',
       Math.max(100, lNew), loser);
     this.sql.exec('UPDATE bouts SET done = 1 WHERE room = ?', room);
+    // Both of them played one; only one of them won it. Counted here, in
+    // the one place a rated bout is ever settled, so neither side can
+    // count a bout twice by reporting it twice -- the second report finds
+    // it done and never reaches this.
+    this.bump(winner, 'ranked');
+    this.bump(loser, 'ranked');
+    this.bump(winner, 'rankwon');
     return { you: wNew, them: Math.max(100, lNew) };
   }
 
@@ -458,6 +520,9 @@ export class Vault {
       // Against the machine, remember which muster it was. The name comes
       // from the client and is only ever shown back to the person it came
       // from, so it is held to a short plain string and nothing more.
+      // a bout against the machine counts toward the first quest, win or
+      // lose: it asks you to play three, not to win three
+      if (!body.pvp) this.bump(me.lower, 'machine');
       const foe = typeof body.foe === 'string' ? body.foe.slice(0, 40) : '';
       if (!body.pvp && foe) {
         this.sql.exec('INSERT INTO matches (at, lower, foe, won, season) VALUES (?, ?, ?, ?, ?)',
@@ -489,6 +554,36 @@ export class Vault {
       const r = this.rateOf(me.lower);
       return reply({ settled: true,
                      rated: { elo: r.elo, wins: r.rw, losses: r.rl, played: r.played } });
+    }
+
+    // Where somebody stands on the quests.
+    if (path === '/quests') {
+      if (!me) return reply({ bad: 'not signed in' }, 401);
+      return reply(this.questsOf(me.lower));
+    }
+
+    /* Taking the prize. Once, and only with every quest finished, and
+       only one of the two on offer -- which is the whole point of the
+       choice. The check is here and not in the page because the page
+       belongs to the person reading it. */
+    if (path === '/quests/claim' && request.method === 'POST') {
+      if (!me) return reply({ bad: 'not signed in' }, 401);
+      const want = String(body.skin || '');
+      if (want !== 'samurai' && want !== 'elven') {
+        return reply({ bad: 'that is not one of the two' }, 400);
+      }
+      const where = this.questsOf(me.lower);
+      if (!where.all) return reply({ bad: 'the quests are not finished' }, 403);
+      if (where.chose) {
+        return reply({ bad: 'you have already taken the ' + where.chose }, 409);
+      }
+      this.sql.exec(
+        'INSERT INTO questprize (lower, chose, at) VALUES (?, ?, ?)',
+        me.lower, want, Date.now());
+      this.sql.exec(
+        'INSERT OR IGNORE INTO skins (lower, skin, worn, given) VALUES (?, ?, 0, ?)',
+        me.lower, want, Date.now());
+      return reply({ chose: want, skins: this.seen(this.row(me.lower)).skins });
     }
 
     // Has anybody taken the keys yet? The keeper's screen asks this so it

@@ -2013,6 +2013,65 @@
     #view-hub .quest-soon{transition:none}
   }
 
+
+  /* ---- the quest board ---------------------------------------------
+     A line of work, how far along it is, and a bar under it. The bar is
+     the only thing here that is not words, so it is drawn rather than
+     styled with a border-radius the rest of the game does not have. */
+  #view-quests .quests{display:flex;flex-direction:column;gap:10px;margin:4px 0 16px}
+  #view-quests .quest{
+    display:grid;grid-template-columns:1fr auto;gap:2px 10px;
+    padding:10px 12px;background:rgba(255,255,255,.34);
+    border:2px solid rgba(92,61,40,.3)}
+  #view-quests .quest.done{background:rgba(92,61,40,.14);border-color:var(--sp-oak)}
+  #view-quests .q-say{
+    font-family:'EB Garamond',Georgia,serif;font-size:15px;color:#3a2b1c;
+    text-align:left}
+  #view-quests .q-tally{
+    font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:.06em;
+    color:#5a4731;white-space:nowrap;text-transform:uppercase}
+  #view-quests .quest.done .q-tally{color:#1a4d26}
+  #view-quests .q-bar{
+    grid-column:1 / -1;height:7px;margin-top:4px;
+    background:rgba(92,61,40,.24);box-shadow:inset 0 0 0 var(--sp-px) rgba(92,61,40,.5)}
+  #view-quests .q-bar span{display:block;height:100%;background:var(--sp-oak)}
+  #view-quests .quest.done .q-bar span{background:#1a4d26}
+
+  /* The two on offer, side by side, because the point is that it is one
+     of them. The one not taken stays on the board, greyed, rather than
+     disappearing: a choice you cannot see the other half of is not a
+     choice you remember making. */
+  #view-quests .prize{margin:0 0 14px}
+  #view-quests .prize-say{
+    font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:.08em;
+    color:var(--sp-crimson);text-transform:uppercase;margin:0 0 10px}
+  #view-quests .prize-pair{display:flex;gap:12px;justify-content:center}
+  #view-quests .prize-card{
+    flex:0 0 auto;width:104px;padding:9px 7px;cursor:pointer;
+    background:var(--sp-parch-lt);border:0;
+    box-shadow:0 0 0 var(--sp-px) var(--sp-edge),
+      inset 0 0 0 var(--sp-px) var(--sp-parch-dk),
+      inset 0 0 0 calc(var(--sp-px) * 2) var(--sp-oak),0 4px 0 rgba(0,0,0,.35);
+    transition:transform .12s ease-out}
+  #view-quests .prize-card:hover:not(:disabled){transform:translateY(-3px)}
+  #view-quests .prize-card.asking{box-shadow:0 0 0 var(--sp-px) var(--sp-edge),
+      inset 0 0 0 calc(var(--sp-px) * 2) var(--sp-crimson),0 4px 0 rgba(0,0,0,.35)}
+  #view-quests .prize-card img{
+    display:block;width:56px;height:56px;margin:6px auto;
+    image-rendering:pixelated;image-rendering:crisp-edges}
+  #view-quests .pc-name{
+    font-family:'Silkscreen',monospace;font-size:9px;letter-spacing:.06em;
+    color:#3a2b1c;text-transform:uppercase}
+  #view-quests .pc-un{
+    font-family:'EB Garamond',Georgia,serif;font-size:12px;color:#5a4731}
+  #view-quests .prize-card.taken{background:rgba(92,61,40,.16)}
+  #view-quests .prize-card.taken .pc-un{color:#1a4d26}
+  #view-quests .prize-card.gone{opacity:.45;cursor:default}
+  #view-quests .prize-card:disabled{cursor:default}
+  @media (prefers-reduced-motion: reduce){
+    #view-quests .prize-card{transition:none}
+  }
+
 </style>
   <div class="tray">
     <div class="deckpile">
@@ -2297,6 +2356,25 @@
   <div class="menu"><button class="big" id="guide-back">Back</button></div>
 </div></div>
 
+<!-- ══ the quest board ═══════════════════════════════════════════════════
+     Three to finish and one prize between them, which is a choice and
+     not a list: taking the samurai means never taking the elven. The
+     counting is the keep's, not the page's -- what is drawn here is
+     whatever /quests says, and the claim is refused at the door if the
+     work is not done. -->
+<div class="view room night lit" id="view-quests" hidden><div class="view-in scrolls">
+  <h1 class="midtitle">The quest board</h1>
+  <p class="blurb" id="quest-say">Finish all three and take your pick of two
+     musters' colours. One or the other, not both.</p>
+  <div class="quests" id="quest-list"></div>
+  <div class="prize" id="quest-prize" hidden>
+    <p class="prize-say" id="prize-say">Choose. This cannot be undone.</p>
+    <div class="prize-pair" id="prize-pair"></div>
+    <p class="lob-note" id="prize-note"></p>
+  </div>
+  <button class="restart quiet" id="quests-back">Back</button>
+</div></div>
+
 <!-- ══ Info: the two things worth reading that are not the rules ══════════
      The guide is how to play. These two are reference you come back to --
      what a card costs, what a rank is worth -- so they sit behind their own
@@ -2353,8 +2431,6 @@
     <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAYAAAA7MK6iAAABFklEQVR42mNgGO7g/82K/8h8RnQFnOx8/2lh8fefnxiR7WDBpujbpSyqWsqlNw3ua0b1DsZvl7IYGLH59PlaaapaLBn8FMVTjOodjEzICubn89AsjmFmM6p3MDIwMDBgDeodhz7SPLEx0jpR4UpgjNgUcLLz/X/z9ARVLBORtkCxEAZY8Gn6/OYhRZbyisjjlGMhpLkktZBkC3tm9xNUw0INQ8gBNPExMQ4eHj4mxZGjcTz0fEyqAwevjwmBO5eP45QzdCSzyMRX1hJj+KCsFlnQWwmJE79QvSUCMzNxIsN/mOVYg9rDjp+6Xp34BXtQowczLRt7cB/DmpzIlvOr+lM5dqdhtEJY0Jud0HYwzRMa1u7FsAYAWLFxyaMd5nIAAAAASUVORK5CYII=" alt="">
     <span class="cs-dot" id="quest-dot" hidden></span>
   </button>
-  <p class="quest-soon" id="quest-soon" role="status" aria-live="polite" hidden>
-    The board is bare. Quests come later.</p>
   <div class="view-in">
   <div id="hub-foe">
     <h1 class="midtitle">Who are you fighting?</h1>
@@ -8735,6 +8811,7 @@ function go(name) {
   el('view-hub').hidden  = name !== 'hub';
   el('view-guide').hidden = name !== 'guide';
   el('view-info').hidden = name !== 'info';
+  el('view-quests').hidden = name !== 'quests';
   el('view-gallery').hidden = name !== 'gallery';
   el('view-ranks').hidden = name !== 'ranks';
   el('view-account').hidden = name !== 'account';
@@ -9101,20 +9178,130 @@ el('home-decks').addEventListener('click', showDecks);
 el('home-guide').addEventListener('click', () => go('guide'));
 el('home-info').addEventListener('click', () => go('info'));
 
-// The scroll is hung before there is anything on it, so that the corner it
-// lives in is settled while the rest is built. Saying so is better than a
-// button that does nothing when pressed.
-let soonTimer = null;
-el('hub-quests').addEventListener('click', () => {
-  const p = el('quest-soon');
-  p.hidden = false;
-  requestAnimationFrame(() => p.classList.add('on'));
-  clearTimeout(soonTimer);
-  soonTimer = setTimeout(() => {
-    p.classList.remove('on');
-    setTimeout(() => { if (!p.classList.contains('on')) p.hidden = true; }, 260);
-  }, 3600);
-});
+/* ---- the quest board -------------------------------------------------
+   Everything shown here comes from the keep. The page holds no count of
+   its own and decides nothing: a quest counted in the browser is a quest
+   anybody can finish in a console, and a prize the page hands out is a
+   prize the page can hand out twice. */
+let questState = null;
+
+el('hub-quests').addEventListener('click', () => { loadQuests(); go('quests'); });
+el('quests-back').addEventListener('click', () => go('hub'));
+
+async function loadQuests() {
+  const list = el('quest-list'), prize = el('quest-prize');
+  if (!me) {
+    questState = null;
+    list.textContent = '';
+    el('quest-say').textContent = 'Sign in and the board is yours to take from.';
+    prize.hidden = true;
+    return;
+  }
+  list.textContent = 'reading the board\u2026';
+  let out;
+  try { out = await api('/quests'); } catch (err) { out = { bad: 'the keep did not answer' }; }
+  if (!out || out.bad) {
+    list.textContent = (out && out.bad) || 'the keep did not answer';
+    return;
+  }
+  questState = out;
+  drawQuests(out);
+  questPip();
+}
+
+function drawQuests(out) {
+  const list = el('quest-list');
+  list.textContent = '';
+  for (const q of out.quests) {
+    const row = document.createElement('div');
+    row.className = 'quest' + (q.done ? ' done' : '');
+    const say = document.createElement('div');
+    say.className = 'q-say'; say.textContent = q.say;
+    const tally = document.createElement('div');
+    tally.className = 'q-tally';
+    tally.textContent = q.done ? 'done' : q.n + ' of ' + q.need;
+    const bar = document.createElement('div');
+    bar.className = 'q-bar';
+    const fill = document.createElement('span');
+    // the count keeps going past what was asked; the bar does not
+    fill.style.width = Math.min(100, Math.round(q.n / q.need * 100)) + '%';
+    bar.append(fill);
+    row.append(say, tally, bar);
+    list.append(row);
+  }
+  el('quest-say').textContent = out.chose
+    ? 'Finished, and the prize taken.'
+    : out.all
+      ? 'All three are done. Take your pick \u2014 one or the other, not both.'
+      : 'Finish all three and take your pick of two musters\u2019 colours.';
+  drawPrize(out);
+}
+
+function drawPrize(out) {
+  const prize = el('quest-prize'), pair = el('prize-pair');
+  prize.hidden = !out.all;
+  if (!out.all) return;
+  pair.textContent = '';
+  for (const id of ['samurai', 'elven']) {
+    const sk = SKIN[id];
+    if (!sk) continue;
+    const taken = out.chose === id;
+    const gone = !!out.chose && !taken;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'prize-card' + (taken ? ' taken' : '') + (gone ? ' gone' : '');
+    b.disabled = !!out.chose;
+    const im = document.createElement('img');
+    im.src = sk.face; im.alt = ''; im.draggable = false;
+    const nm = document.createElement('div');
+    nm.className = 'pc-name'; nm.textContent = sk.name;
+    const un = document.createElement('div');
+    un.className = 'pc-un';
+    un.textContent = taken ? 'yours' : gone ? 'not taken' : skinCovers(sk).length + ' bodies';
+    b.append(nm, im, un);
+    b.addEventListener('click', () => takePrize(id, b));
+    pair.append(b);
+  }
+  el('prize-say').textContent = out.chose
+    ? 'Taken. The other was the road not walked.'
+    : 'Choose. This cannot be undone.';
+}
+
+// Two presses, like everything else that cannot be taken back.
+let prizeSure = '';
+async function takePrize(id, btn) {
+  const note = el('prize-note');
+  if (prizeSure !== id) {
+    prizeSure = id;
+    btn.classList.add('asking');
+    note.className = 'lob-note';
+    note.textContent = 'Press ' + SKIN[id].name + ' again to take it for good.';
+    return;
+  }
+  prizeSure = '';
+  btn.classList.remove('asking');
+  note.textContent = 'one moment\u2026';
+  const out = await api('/quests/claim', 'POST', { skin: id });
+  if (!out || out.bad) {
+    note.className = 'lob-note bad';
+    note.textContent = (out && out.bad) || 'the keep did not answer';
+    return;
+  }
+  note.className = 'lob-note';
+  note.textContent = 'The ' + SKIN[id].name + ' colours are yours. They are in the wardrobe.';
+  // the keep hands back the skins it now holds for this account, so the
+  // wardrobe has the new card without asking for the account again
+  if (out.skins) { me.skins = out.skins; wearFromAccount(); renderWardrobe(); }
+  loadQuests();
+}
+
+// A pip on the scroll when there is something to collect, so the corner
+// says so without being opened.
+function questPip() {
+  const dot = el('quest-dot');
+  if (!dot) return;
+  dot.hidden = !(me && questState && questState.all && !questState.chose);
+}
 el('info-back').addEventListener('click', () => go('home'));
 el('info-gallery').addEventListener('click', () => { renderCatalog(); go('gallery'); });
 el('gallery-back').addEventListener('click', () => go('info'));
@@ -9919,7 +10106,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   SKIN, faceFor, skinOn, renderWardrobe, wearFromAccount, skinCard, get me() { return me; },
   get WEAR() { return WEAR; }, set WEAR(v) { WEAR = v; },
   get ARCH_SIDE() { return ARCH_SIDE; }, get ARCH_BACK() { return ARCH_BACK; },
-  skinCovers, skinArt,
+  skinCovers, skinArt, loadQuests, drawQuests, questPip, takePrize,
   MAGE_SIDE, MAGE_BACK,
   mageIn, magePos, addCreature, startQueue, stopQueue, herald, runStart, runStop,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,
