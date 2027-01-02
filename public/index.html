@@ -47,7 +47,7 @@
   /* Citadel is proportional. Figures that move while you watch — the piles,
      the rates, the larder clock, the keep — keep the monospace, so a digit
      turning over cannot shove the line sideways under the eye. */
-  .res b,.res i,.spy b,.spy i,#timer,.num{font-family:"DM Mono",ui-monospace,monospace}
+  .res b,.res i,#timer,.num{font-family:"DM Mono",ui-monospace,monospace}
   .bigcount{position:absolute;inset:0;display:grid;place-items:center;z-index:36;
     pointer-events:none;text-align:center}
   .bigcount[hidden]{display:none}
@@ -190,12 +190,7 @@
     color:var(--slate);transition:color .15s,border-color .15s,background .15s}
   .restart:hover{color:var(--cream);border-color:var(--slate)}
   .restart.armed{color:var(--ember);border-color:var(--ember);background:rgba(224,122,74,.14)}
-  .spy{display:flex;gap:15px;flex-wrap:wrap;align-items:center;font-size:10px;color:var(--slate);
-    width:100%;padding:7px 11px;border-radius:7px;background:rgba(240,138,155,.07);
-    border:1px solid rgba(240,138,155,.22)}
-  .spy .lbl{color:var(--foe);letter-spacing:.15em;padding-left:.15em}
-  .spy b{color:var(--cream);font-weight:500}
-  .spy i{font-style:normal;opacity:.6}
+
   [hidden]{display:none!important}
 </style>
 <div class="wrap">
@@ -211,16 +206,7 @@
     <div class="right">
       <div class="clock"><span id="phase">wall holds ·</span> <b id="timer">2:00</b><span class="starve" id="r-starve"></span></div>
       <button class="restart" id="quit">quit</button>
-      <button class="restart" id="spytoggle">enemy</button>
       <button class="restart" id="pause">pause</button>
-    </div>
-    <div class="spy" id="spy" hidden>
-      <span class="lbl">enemy</span>
-      <span class="g">gold <b id="e-gold">0</b> <i id="e-goldrate"></i></span>
-      <span class="m">gems <b id="e-gems">0</b> <i id="e-gemrate"></i></span>
-      <span class="w" id="e-wheatwrap">wheat <b id="e-wheat">0</b> <i id="e-wheatrate"></i></span>
-      <span>mouths <b id="e-workers">0</b></span>
-      <span>starved — them <b id="e-starved">0</b> · you <b id="y-starved">0</b></span>
     </div>
   </div>
 
@@ -1215,6 +1201,12 @@
     background:linear-gradient(180deg,#e0a63a,#9c6c14)}
   #view-hub #hub-friend::after{left:50%;margin-left:4px;
     background:linear-gradient(180deg,#f3ead4,#b9ab8c)}
+  #view-hub #hub-ranked::before{
+    top:27px;left:50%;margin-left:-24px;width:48px;height:38px;
+    background:linear-gradient(180deg,#ffd978,#f0b429 55%,#a8741a);
+    clip-path:polygon(0 16%,25% 50%,50% 0,75% 50%,100% 16%,92% 100%,8% 100%)}
+  #view-hub #hub-ranked::after{top:55px;left:50%;margin-left:-3px;width:6px;height:6px;
+    background:var(--sp-crimson);box-shadow:-12px 0 0 #2f8fd8,12px 0 0 #2f8fd8}
   #view-hub #hub-ai{background:linear-gradient(180deg,#6b4a52,#3f2630 58%,#2a1920)}
   #view-hub #hub-friend{background:linear-gradient(180deg,#4a5a6b,#2b3845 58%,#1c2530)}
   @media (max-width:430px){
@@ -1396,8 +1388,7 @@
     background:linear-gradient(180deg,#9e3a2a,#6b2118 55%,#4a1610);color:#ffd9c4}
   .topbar .restart:focus-visible{outline:2px solid var(--sp-flame);outline-offset:3px}
 
-  .topbar .spy{font-family:'Silkscreen',monospace;font-size:9px;letter-spacing:.04em}
-  .topbar .spy b{font-family:'Silkscreen',monospace;font-weight:400}
+
 
   /* ---- the castle gauges: iron bands, not progress bars ------------ */
   /* A blurred shadow is no help over a bright field -- the label sits on
@@ -1936,72 +1927,61 @@
   #view-standings .season-is.ended{color:#7b3030}
 
 
-  /* ---- the quest scroll, in the corner of the battle screen --------
-     Outside the parchment, on the night, where it can be seen without
-     taking a place in the menu. Pixel-doubled with nearest neighbour so
-     it stays a drawing rather than a smudge, and lifted on a press the
-     way the oak buttons are. */
-  #view-hub .corner-scroll{
-    position:absolute;right:18px;bottom:18px;z-index:4;
-    padding:0;border:0;background:none;cursor:pointer;line-height:0;
-    filter:drop-shadow(0 3px 0 rgba(0,0,0,.55));
-    transition:transform .12s ease-out}
-  #view-hub .corner-scroll img{
-    display:block;width:76px;height:76px;
-    image-rendering:pixelated;image-rendering:crisp-edges}
-  #view-hub .corner-scroll:hover{transform:translateY(-3px)}
-  #view-hub .corner-scroll:active{transform:translateY(1px)}
-  #view-hub .corner-scroll:focus-visible{
-    outline:var(--sp-px) solid var(--sp-flame-lt);outline-offset:3px}
-  /* a spark on the corner when something is finished and waiting */
-  #view-hub .cs-dot{
-    position:absolute;right:-2px;top:-2px;width:14px;height:14px;
-    background:var(--sp-crimson-lt);
-    box-shadow:0 0 0 var(--sp-px) var(--sp-edge)}
+  /* ---- the tavern, and the quest board on its wall ---------------- */
+  .view.tavern{background:#140c08;overflow:hidden}
+  .view.tavern::before,.view.tavern::after{content:none}
+  .tavern-cv{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;pointer-events:none;
+    image-rendering:-moz-crisp-edges;image-rendering:pixelated}
+  #view-hub .qboard{
+    position:absolute;left:50%;bottom:calc(100% + 30px);transform:translateX(-50%);
+    width:min(306px,94%);padding:19px 11px 11px;border:0;border-radius:0;cursor:pointer;
+    background:radial-gradient(circle 1px,rgba(60,34,16,.5) 98%,transparent) 0 0/7px 9px,
+      radial-gradient(circle 1px,rgba(255,220,160,.25) 98%,transparent) 3px 4px/11px 7px,#a9763f;
+    box-shadow:inset 0 0 0 var(--sp-px) var(--sp-oak-lt),inset 0 0 0 6px var(--sp-oak-dk),
+      0 0 0 var(--sp-px) var(--sp-edge),0 9px 0 rgba(0,0,0,.45),0 14px 26px rgba(0,0,0,.5);
+    transition:filter .12s steps(2)}
+  /* two ropes up to the beam */
+  #view-hub .qboard::before{content:'';position:absolute;left:34px;right:34px;bottom:100%;height:60vh;
+    border:solid #2b1a0e;border-width:0 4px;pointer-events:none;
+    -webkit-mask:linear-gradient(#000,#000);mask:linear-gradient(#000,#000)}
+  #view-hub .qboard:hover{filter:brightness(1.12)}
+  #view-hub .qboard:active{filter:brightness(.92)}
+  #view-hub .qboard:focus-visible{outline:var(--sp-px) solid var(--sp-flame-lt);outline-offset:6px}
+  #view-hub .qb-sign{
+    position:absolute;left:50%;top:-13px;transform:translateX(-50%);padding:7px 13px 6px;
+    font:400 11px/1 'Press Start 2P',monospace;color:#ffe2a0;
+    background:linear-gradient(180deg,var(--sp-oak-lt),var(--sp-oak) 55%,var(--sp-oak-dk));
+    box-shadow:0 0 0 var(--sp-px) var(--sp-edge),inset 0 2px 0 rgba(255,255,255,.22)}
+  #view-hub .qb-notes{display:flex;gap:9px}
+  #view-hub .qb-note{
+    position:relative;flex:1 1 0;min-width:0;padding:14px 2px 8px;text-align:center;
+    background:linear-gradient(180deg,#f8efd8,#e2cfa6);color:#3a2b1c;
+    box-shadow:0 3px 0 rgba(0,0,0,.35)}
+  #view-hub .qb-note:nth-child(2){margin-top:4px;margin-bottom:-4px}
+  #view-hub .qb-note::before{content:'';position:absolute;left:50%;top:4px;width:6px;height:6px;margin-left:-3px;
+    background:var(--sp-crimson-lt);box-shadow:inset 2px 2px 0 rgba(255,255,255,.4),0 2px 0 rgba(0,0,0,.35)}
+  #view-hub .qb-note b{display:block;font:400 10px/1.2 'Silkscreen',monospace;letter-spacing:0}
+  #view-hub .qb-note i{display:block;margin-top:5px;font:400 11px/1.2 'Press Start 2P',monospace;letter-spacing:-.04em}
+  #view-hub .qb-note.done{background:linear-gradient(180deg,#e6efcf,#c3d3a0)}
+  #view-hub .qb-note.done i{color:#1a4d26}
+  /* a wax seal when the prize is waiting */
+  #view-hub .cs-dot{position:absolute;right:-7px;top:-7px;width:16px;height:16px;
+    background:var(--sp-crimson-lt);box-shadow:0 0 0 var(--sp-px) var(--sp-edge),inset 3px 3px 0 rgba(255,255,255,.35)}
   #view-hub .cs-dot[hidden]{display:none}
-  /* A thumb wants something to aim at, and the corner of a phone is
-     where the hand already is, so it grows rather than shrinks there --
-     64 is the size the rest of the game's hit targets are built to. */
-  @media (max-width:430px){
-    #view-hub .corner-scroll{right:14px;bottom:14px}
-    #view-hub .corner-scroll img{width:64px;height:64px}
+  @media (min-aspect-ratio:6/5){
+    /* centred on the bare wall to the left of the menu */
+    #view-hub .qboard{left:auto;bottom:auto;top:46%;transform:translate(50%,-50%);
+      right:calc(100% + (100vw - 100%) / 4);width:min(250px,calc((100vw - 100%) / 2 - 34px))}
   }
-  @media (max-width:360px){
-    #view-hub .corner-scroll{right:10px;bottom:10px}
-    #view-hub .corner-scroll img{width:56px;height:56px}
+  @media (min-aspect-ratio:6/5) and (max-width:1100px){
+    #view-hub .qb-notes{flex-direction:column;gap:7px}
+    #view-hub .qb-note,#view-hub .qb-note:nth-child(2){margin:0;padding:6px 8px 6px 18px;
+      display:flex;justify-content:space-between;align-items:center;gap:6px}
+    #view-hub .qb-note::before{left:9px;top:50%;margin-top:-3px}
+    #view-hub .qb-note b{font-size:9px} #view-hub .qb-note i{margin:0;font-size:9px}
   }
+  @media (max-aspect-ratio:6/5) and (max-height:700px){ #view-hub .qboard{bottom:calc(100% + 16px)} }
 
-
-  /* A slip pinned up beside the scroll, for as long as it takes to read.
-     Laid out from the same corner as the scroll so the two move together
-     at every width, and kept narrow enough not to cross the parchment. */
-  #view-hub .quest-soon{
-    position:absolute;right:18px;bottom:104px;z-index:4;margin:0;
-    max-width:min(228px,62vw);padding:9px 11px;text-align:left;
-    font-family:'EB Garamond',Georgia,serif;font-size:14px;line-height:1.5;
-    color:#3a2b1c;background:var(--sp-parch-lt);
-    box-shadow:0 0 0 var(--sp-px) var(--sp-edge),
-      inset 0 0 0 var(--sp-px) var(--sp-parch-dk),
-      inset 0 0 0 calc(var(--sp-px) * 2) var(--sp-oak),
-      0 6px 0 rgba(0,0,0,.4),0 14px 26px rgba(0,0,0,.45);
-    opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s}
-  #view-hub .quest-soon.on{opacity:1;transform:none}
-  #view-hub .quest-soon[hidden]{display:none}
-  @media (max-width:430px){
-    #view-hub .quest-soon{right:14px;bottom:92px;font-size:13px}
-  }
-  @media (max-width:360px){
-    #view-hub .quest-soon{right:10px;bottom:78px}
-  }
-  @media (prefers-reduced-motion: reduce){
-    #view-hub .quest-soon{transition:none}
-  }
-
-
-  /* ---- the quest board ---------------------------------------------
-     A line of work, how far along it is, and a bar under it. The bar is
-     the only thing here that is not words, so it is drawn rather than
-     styled with a border-radius the rest of the game does not have. */
   #view-quests .quests{display:flex;flex-direction:column;gap:10px;margin:4px 0 16px}
   #view-quests .quest{
     display:grid;grid-template-columns:1fr auto;gap:2px 10px;
@@ -2346,7 +2326,7 @@
      counting is the keep's, not the page's -- what is drawn here is
      whatever /quests says, and the claim is refused at the door if the
      work is not done. -->
-<div class="view room night lit" id="view-quests" hidden><div class="view-in scrolls">
+<div class="view room night lit tavern" id="view-quests" hidden><div class="view-in scrolls">
   <h1 class="midtitle">The quest board</h1>
   <p class="blurb" id="quest-say">Finish all three and take your pick of two
      musters' colours. One or the other, not both.</p>
@@ -2405,18 +2385,17 @@
   <button class="restart quiet" id="ranks-back">Back</button>
 </div></div>
 
-<div class="view room night lit" id="view-hub" hidden>
-  <!-- Pinned in the corner of the battle screen rather than put in the
-       menu: quests are something to glance at on the way past, not a
-       fourth thing to choose between when you came here to fight. The
-       scroll is drawn for this game out of the theme's own palette. -->
-  <button class="corner-scroll" id="hub-quests" type="button"
-          aria-label="Quests" title="Quests">
-    <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAYAAAA7MK6iAAABFklEQVR42mNgGO7g/82K/8h8RnQFnOx8/2lh8fefnxiR7WDBpujbpSyqWsqlNw3ua0b1DsZvl7IYGLH59PlaaapaLBn8FMVTjOodjEzICubn89AsjmFmM6p3MDIwMDBgDeodhz7SPLEx0jpR4UpgjNgUcLLz/X/z9ARVLBORtkCxEAZY8Gn6/OYhRZbyisjjlGMhpLkktZBkC3tm9xNUw0INQ8gBNPExMQ4eHj4mxZGjcTz0fEyqAwevjwmBO5eP45QzdCSzyMRX1hJj+KCsFlnQWwmJE79QvSUCMzNxIsN/mOVYg9rDjp+6Xp34BXtQowczLRt7cB/DmpzIlvOr+lM5dqdhtEJY0Jud0HYwzRMa1u7FsAYAWLFxyaMd5nIAAAAASUVORK5CYII=" alt="">
-    <span class="cs-dot" id="quest-dot" hidden></span>
-  </button>
+<div class="view room night lit tavern" id="view-hub" hidden>
   <div class="view-in">
   <div id="hub-foe">
+    <!-- The quests hang on the tavern wall: above the menu on a phone, on
+         the wall beside it where there is a wall beside it. Still not a
+         fourth thing to choose between, but part of the room. -->
+    <button class="qboard" id="hub-quests" type="button" aria-label="Quests">
+      <span class="qb-sign">Quests</span>
+      <span class="qb-notes" id="qb-notes"></span>
+      <span class="cs-dot" id="quest-dot" hidden></span>
+    </button>
     <h1 class="midtitle">Who are you fighting?</h1>
     <div class="menu">
       <button class="big" id="hub-ai">The machine</button>
@@ -8424,19 +8403,6 @@ function frame(now) {
     el('fill-' + side).style.width = (100 * p.castle / R.castleHP) + '%';
     el('num-' + side).textContent = Math.ceil(p.castle) + ' / ' + R.castleHP;
   }
-  if (!spyEl.hasAttribute('hidden')) {
-    const e = rates('foe');
-    el('e-gold').textContent = Math.floor(G.ai.gold);
-    el('e-gems').textContent = Math.floor(G.ai.gems);
-    el('e-wheat').textContent = Math.floor(G.ai.wheat);
-    el('e-goldrate').textContent = '+' + (R.goldPerSec * 60).toFixed(0) + '/min';
-    el('e-gemrate').textContent = '+' + e.gGen.toFixed(0) + '/min';
-    el('e-wheatrate').textContent = wheatLine(e.wProd, e.wEat);
-    el('e-wheatwrap').classList.toggle('short', e.wEat > e.wProd);
-    el('e-workers').textContent = e.mouths;
-    el('e-starved').textContent = G.starved.foe || 0;
-    el('y-starved').textContent = G.starved.you || 0;
-  }
   el('deckcount').textContent = G.you.deck.length;
   el('foedeckcount').textContent = G.ai.deck.length;
   refreshBtn.disabled = G.refreshUsed || G.phase === 'over';
@@ -8483,13 +8449,6 @@ refreshBtn.addEventListener('click', () => {
   handSig = null;
   renderHand(); renderSlots();
   toast('fresh hand drawn');
-});
-
-const spyEl = el('spy'), spyBtn = el('spytoggle');
-spyBtn.addEventListener('click', () => {
-  const turningOn = spyEl.hasAttribute('hidden');
-  if (turningOn) spyEl.removeAttribute('hidden'); else spyEl.setAttribute('hidden', '');
-  spyBtn.classList.toggle('armed', turningOn);
 });
 
 // ---- the lobby ----
@@ -8933,6 +8892,9 @@ function go(name) {
   if (name !== 'match') el('over').classList.remove('on');
   el('pause').hidden = !!NET.bout;       // a rated match cannot be stopped
 
+  tavFit();
+  if (name === 'hub') { drawBoard(); if (me) loadQuests(); }
+
   G.paused = name !== 'match';
   if (name === 'match') resize();       // the window may have moved meanwhile
 }
@@ -8951,6 +8913,189 @@ for (const id of ['home-play', 'home-standings', 'home-info', 'home-decks',
   g.addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); g.dispatchEvent(new Event('click')); }
   });
+}
+
+/* ---- the tavern --------------------------------------------------------
+   The room you pick a fight in. Painted once per size onto a small canvas
+   and scaled up in whole pixels, the same way the rest of the game is drawn,
+   so there is no picture to fetch and it fits any shape of screen: upright,
+   the hearth stands under the menu; on its side or on a laptop, to the right
+   of it with the quest board on the wall opposite.
+   Light is worked out cell by cell and stepped through an ordered dither, so
+   it falls off in bands of pixels rather than as a smooth web gradient. The
+   fire's few frames are baked when it is painted; after that a frame is one
+   putImageData, eight times a second, and only while the room is open. */
+const TAV = { cv: null, frames: [], key: '', at: 0, timer: 0 };
+function tavPaint(W, H, wide, panel) {
+  let seed = 7;                                  // its own dice, never rng()
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  const r = (c, a, b, w, h) => { x.fillStyle = c; x.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h)); };
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const lights = [], glow = [];                  // what shines, and what is drawn lit
+  const floor = H - Math.round(Math.max(16, H * (wide ? .15 : .1)));
+
+  // plank wall
+  for (let a = 0; a < W;) {
+    const w = 9 + Math.floor(rnd() * 5), c = pick(['#8a5a36', '#7f5231', '#946140', '#85563a']);
+    r(c, a, 0, w, floor); r('#4a2d1b', a, 0, 1, floor); r('#a87148', a + 1, 0, 1, floor);
+    for (let i = 0; i < floor / 16; i++) r('#6f4529', a + 2 + rnd() * (w - 4), rnd() * floor, 1, 4 + rnd() * 16);
+    if (rnd() < .6) { const k = rnd() * floor; r('#5f3a22', a + 3, k, 3, 2); r('#4a2d1b', a + 4, k, 1, 1); }
+    a += w;
+  }
+  // floorboards, running away from you
+  r('#6b452b', 0, floor, W, H - floor); r('#3a2315', 0, floor - 3, W, 3); r('#8a5c3a', 0, floor - 4, W, 1);
+  for (let b = floor + 1, s = 3; b < H; b += s, s += 1) {
+    r('#4a2e1c', 0, b, W, 1);
+    for (let a = rnd() * 20; a < W; a += 24 + rnd() * 22) r('#4a2e1c', a, b, 1, s);
+  }
+  // posts and the great beam, with joist ends under it
+  const beam = (a, b, w, h) => { r('#4f301c', a, b, w, h); r('#75492c', a, b, w, 1); r('#2a180d', a, b + h - 1, w, 1); };
+  const post = a => { r('#4f301c', a, 0, 8, floor); r('#75492c', a + 1, 0, 1, floor); r('#2a180d', a + 7, 0, 1, floor);
+    r('#2a180d', a - 1, floor - 5, 10, 5); };
+  post(-2); post(W - 6);
+  const bh = wide ? 12 : 9;
+  beam(0, 0, W, bh);
+  for (let a = 14; a < W - 10; a += 26) { r('#3b2314', a, bh, 7, 4); r('#5d3a22', a, bh, 7, 1); }
+  for (let i = 0; i < 14; i++) { r('#4f301c', 6 + i, bh + 13 - i, 3, 3); r('#4f301c', W - 9 - i, bh + 13 - i, 3, 3); }
+
+  const lantern = (a, b) => {
+    r('#1d1712', a + 3, bh, 1, b - bh); r('#2a221a', a + 1, b, 5, 2); r('#2a221a', a, b + 2, 7, 1);
+    r('#2a221a', a, b + 3, 1, 7); r('#2a221a', a + 6, b + 3, 1, 7); r('#2a221a', a, b + 10, 7, 2);
+    glow.push(['#ffb43c', a + 1, b + 3, 5, 7], ['#ffe08a', a + 2, b + 4, 3, 5], ['#fff6d0', a + 3, b + 5, 1, 3], ['#2a221a', a + 3, b + 3, 1, 1]);
+    lights.push([a + 3, b + 7, wide ? Math.min(96, H * .5) : 62, H < 150 ? .6 : 1, 0]);
+  };
+  const barrel = (a, b, w, h) => {
+    r('#7c4d2b', a, b - h, w, h); r('#96633a', a + 2, b - h, 2, h); r('#54321b', a + w - 3, b - h, 3, h);
+    for (let i = 4; i < w - 3; i += 4) r('#5f3a20', a + i, b - h, 1, h);
+    for (const k of [2, h - 5]) { r('#4a423c', a - 1, b - h + k, w + 2, 2); r('#8a7a66', a - 1, b - h + k, w + 2, 1); }
+    r('#9c693f', a, b - h, w, 1);
+  };
+  const mug = (a, b) => { r('#a87442', a, b - 6, 5, 6); r('#6b4424', a + 4, b - 6, 1, 6); r('#c9c4b4', a, b - 4, 5, 1);
+    r('#8a5d34', a + 5, b - 5, 2, 1); r('#8a5d34', a + 6, b - 4, 1, 2); r('#8a5d34', a + 5, b - 2, 2, 1);
+    r('#fff3d6', a, b - 8, 5, 2); r('#fff3d6', a + 1, b - 9, 2, 1); };
+  const bottle = (a, b, c) => { r(c, a, b - 7, 4, 7); r(c, a + 1, b - 10, 2, 3); r('rgba(255,255,255,.35)', a, b - 6, 1, 4); r('#b58a5a', a + 1, b - 11, 2, 1); };
+  const candle = (a, b) => { r('#efe0bd', a, b - 6, 3, 6); r('#c9b489', a + 2, b - 6, 1, 6); r('#5c5a60', a - 1, b - 1, 5, 1);
+    glow.push(['#ffb43c', a, b - 10, 3, 3], ['#fff0b0', a + 1, b - 11, 1, 4]); lights.push([a + 1, b - 9, 30, .55, 0]); };
+  const shelf = (a, b, w) => { r('#3b2314', a, b, w, 3); r('#9c693f', a, b, w, 1); r('#3b2314', a + 3, b + 3, 2, 4); r('#3b2314', a + w - 5, b + 3, 2, 4);
+    const kit = [() => mug(k, b), () => bottle(k, b, '#3f6b4a'), () => bottle(k, b, '#7a2f2a'), () => bottle(k, b, '#3d5a78'), () => mug(k, b)];
+    let k = a + 3, i = 0; while (k < a + w - 8) { kit[i++ % kit.length](); k += 9 + Math.floor(rnd() * 3); } };
+  const pane = (a, b, w, h) => {
+    r('#2a180d', a - 3, b - 3, w + 6, h + 6); r('#75492c', a - 3, b - 3, w + 6, 1); r('#8a5c3a', a - 5, b + h + 3, w + 10, 3);
+    glow.push(['#141a33', a, b, w, h], ['#1d2747', a, b + h * .6, w, h * .4], ...[[2, 0, 2, 1], [3, 1, 2, 1], [4, 2, 2, 2], [3, 4, 2, 1], [0, 4, 1, 1], [1, 5, 3, 1]].map(([u, v, e, t]) => ['#f0ead2', a + Math.round(w * .6) + u, b + 3 + v, e, t]));
+    for (let i = 0; i < 7; i++) glow.push(['#cfd6ff', a + 2 + Math.floor(rnd() * (w - 4)), b + 2 + Math.floor(rnd() * (h - 8)), 1, 1]);
+    glow.push(['#3b2314', a + w / 2 - 1, b, 2, h], ['#3b2314', a, b + h / 2 - 1, w, 2]);
+  };
+
+  // the hearth
+  const side = panel.l;                          // bare wall left and right of the menu
+  const hw = wide ? Math.min(86, side - 20) : Math.min(78, W - 46);
+  const hh = wide ? Math.min(Math.round(hw * .98), floor - 46) : Math.max(40, Math.min(64, floor - panel.b - 7));
+  const hx = wide ? Math.round(panel.r + (W - panel.r - hw) / 2 - 2) : Math.round((W - hw) / 2), hy = floor - hh;
+  if (wide) { r('#5d5766', hx + 8, bh, hw - 16, hy - bh); }
+  const stones = (a, b, w, h) => { r('#3f3a47', a, b, w, h);
+    for (let yy = b, row = 0; yy < b + h; yy += 7, row++) for (let q = a - (row % 2) * 6; q < a + w; q += 12) {
+      const l = Math.max(a, q), e = Math.min(a + w, q + 11); if (e - l < 2) continue;
+      const t = Math.min(6, b + h - yy);
+      r(pick(['#77707f', '#6b6473', '#837b8a', '#706876']), l, yy, e - l, t); r('#968e9c', l, yy, e - l, 1); } };
+  if (wide) stones(hx + 8, bh, hw - 16, hy - bh);
+  stones(hx, hy, hw, hh);
+  r('#3b2314', hx - 4, hy, hw + 8, 5); r('#9c693f', hx - 4, hy, hw + 8, 1); r('#22140a', hx - 4, hy + 5, hw + 8, 1);
+  const mw = Math.round(hw * .6), mh = Math.round((hh - 6) * .72), mx = Math.round(hx + (hw - mw) / 2), my = floor - mh;
+  r('#4c4653', mx - 3, my - 3, mw + 6, mh + 3); r('#17100e', mx, my, mw, mh);
+  r('#4c4653', mx, my, 2, 2); r('#4c4653', mx + mw - 2, my, 2, 2);
+  r('#5d5766', hx - 3, floor, hw + 6, 3); r('#3f3a47', hx - 3, floor + 3, hw + 6, 1);
+  if (wide || hy - 12 > panel.b) { mug(hx + 5, hy); candle(hx + hw - 12, hy); bottle(hx + 15, hy, '#3f6b4a'); }
+
+  if (wide) {
+    lantern(Math.round(side * .2), bh + 12); lantern(Math.round(W - side * .2) - 7, bh + 12);
+    if (side > 70) { lantern(Math.round(side - 16), bh + 20); lantern(Math.round(panel.r + 9), bh + 20); }
+    const c = side / 2;
+    if (H > 150) {
+      shelf(Math.round(c - Math.min(74, side - 24) / 2), Math.round(floor * .84) - 14, Math.min(74, side - 24));
+      pane(Math.round(c - 13), bh + 14, 26, 26);
+    }
+    barrel(10, floor + 5, 20, 24); if (side > 64) { barrel(33, floor + 8, 18, 20); mug(39, floor - 12); } candle(18, floor - 19);
+  } else {
+    lantern(Math.round(W * .12) - 3, bh + 9); lantern(Math.round(W * .88) - 4, bh + 9);
+    barrel(5, floor + 6, 17, 22); mug(10, floor - 16); barrel(W - 23, floor + 6, 17, 22); candle(W - 16, floor - 16);
+  }
+  lights.push([mx + mw / 2, my + mh * .55, wide ? Math.min(150, H * .75) : 110, H < 150 ? 1 : 1.4, 1]);
+
+  // the fire itself: heat rising off a row of embers
+  const fw = mw - 6, fh = mh - 3, heat = new Float32Array(fw * (fh + 1)), shots = [];
+  const step = () => { for (let i = 0; i < fw; i++) { const e = 1 - Math.pow(Math.abs(i - fw / 2) / (fw / 2), 3);
+      heat[fh * fw + i] = e * (.35 + 1.1 * rnd()); }
+    for (let b = 0; b < fh; b++) for (let i = 0; i < fw; i++) {
+      const u = (b + 1) * fw, at = k => heat[u + Math.max(0, Math.min(fw - 1, k))], d = rnd() < .3 ? (rnd() < .5 ? -1 : 1) : 0;
+      heat[b * fw + i] = Math.max(0, (at(i + d - 1) + at(i + d) * 2 + at(i + d + 1)) / 4 - rnd() * 1.9 / fh); } };
+  for (let i = 0; i < 90; i++) step();
+  for (let f = 0; f < 8; f++) { for (let i = 0; i < 3; i++) step(); shots.push(heat.slice()); }
+
+  const base = x.getImageData(0, 0, W, H).data, BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const still = new Float32Array(W * H), fire = new Float32Array(W * H);
+  for (const [lx, ly, rad, pow, hot] of lights) for (let b = 0; b < H; b++) for (let a = 0; a < W; a++) {
+    const d = Math.hypot(a - lx, (b - ly) * 1.05) / rad; if (d >= 1) continue;
+    (hot ? fire : still)[b * W + a] += pow * (1 - d) * (1 - d);
+  }
+  return shots.map((shot, f) => {
+    const px = x.createImageData(W, H), o = px.data, k = .9 + .2 * Math.abs(Math.sin(f * 2.1));
+    for (let i = 0, n = W * H; i < n; i++) {
+      const a = i % W, b = (i / W) | 0, warm = still[i] + fire[i] * k;
+      const lv = Math.min(1.45, (wide ? .46 : .36) + warm), q = Math.floor(lv * 11 + BAY[(b & 3) * 4 + (a & 3)] / 16) / 11;
+      const t = Math.min(1, warm), j = i * 4;
+      o[j] = base[j] * q * (.86 + .3 * t); o[j + 1] = base[j + 1] * q * (.8 + .12 * t);
+      o[j + 2] = base[j + 2] * q * (.98 - .3 * t); o[j + 3] = 255;
+    }
+    x.putImageData(px, 0, 0);
+    for (const g of glow) r(...g);
+    for (let b = 0; b < fh; b++) for (let i = 0; i < fw; i++) { const h = shot[b * fw + i];
+      const c = h > .78 ? '#fff3b0' : h > .6 ? '#ffd04a' : h > .42 ? '#f98a1e' : h > .26 ? '#d2481a' : h > .15 ? '#7c2413' : '';
+      if (c) r(c, mx + 3 + i, my + b, 1, 1); }
+    r('#3a2010', mx + 5, floor - 5, mw - 10, 3); r('#6b3a1c', mx + 5, floor - 5, mw - 10, 1);
+    r('#e8641e', mx + 9, floor - 3, mw - 20, 1); r('#22140a', mx + 3, floor - 2, mw - 6, 2);
+    return x.getImageData(0, 0, W, H);
+  });
+}
+function tavFit() {
+  const view = ['hub', 'quests'].map(n => el('view-' + n)).find(v => !v.hidden);
+  if (!view) { clearInterval(TAV.timer); TAV.timer = 0; return; }
+  if (!TAV.cv) { TAV.cv = document.createElement('canvas'); TAV.cv.className = 'tavern-cv'; TAV.cv.setAttribute('aria-hidden', 'true'); }
+  if (TAV.cv.parentNode !== view) view.prepend(TAV.cv);
+  const vw = view.clientWidth, vh = view.clientHeight; if (!vw || !vh) return;
+  const cell = Math.max(3, Math.round(Math.max(vw, vh) / 400)), W = Math.round(vw / cell), H = Math.round(vh / cell);
+  const key = W + 'x' + H + 'x' + cell;
+  if (key !== TAV.key) {
+    // laid out round the menu as it stands on the first step, and kept there
+    // for the others: a room does not rearrange itself when you turn a page
+    const wide = vw / vh >= 1.2, pw = el('view-hub').hidden ? null : el('view-hub').querySelector('.view-in').getBoundingClientRect();
+    const mw = pw ? pw.width : Math.min(vw - 40, wide ? 620 : 560), mh = pw ? pw.height : 375;
+    const panel = { l: (vw - mw) / 2 / cell, r: (vw + mw) / 2 / cell, b: (vh + mh) / 2 / cell };
+    TAV.key = key; TAV.cv.width = W; TAV.cv.height = H;
+    TAV.frames = tavPaint(W, H, wide, panel);
+  }
+  const show = () => TAV.cv.getContext('2d').putImageData(TAV.frames[TAV.at = (TAV.at + 1) % TAV.frames.length], 0, 0);
+  show();
+  clearInterval(TAV.timer);
+  TAV.timer = REDUCED ? 0 : setInterval(show, 125);
+}
+addEventListener('resize', () => tavFit());
+
+/* The three quests, pinned to the board where you can read how far along
+   you are without opening it. */
+function drawBoard() {
+  const host = el('qb-notes');
+  const name = { machine: 'Machine', ranked: 'Ranked', rankwon: 'Wins' };
+  const rows = (me && questState && questState.quests) ||
+    [['machine', 3], ['ranked', 10], ['rankwon', 5]].map(([id, need]) => ({ id, need, n: 0 }));
+  host.textContent = '';
+  for (const q of rows) {
+    const s = document.createElement('span'); s.className = 'qb-note' + (q.done ? ' done' : '');
+    const b = document.createElement('b'); b.textContent = name[q.id] || q.id;
+    const i = document.createElement('i'); i.textContent = q.done ? 'done' : Math.min(q.n, q.need) + '/' + q.need;
+    s.append(b, i); host.append(s);
+  }
 }
 
 function hubStep(step) {
@@ -9401,9 +9546,10 @@ async function takePrize(id, btn) {
   loadQuests();
 }
 
-// A pip on the scroll when there is something to collect, so the corner
+// A seal on the board when there is something to collect, so the wall
 // says so without being opened.
 function questPip() {
+  drawBoard();
   const dot = el('quest-dot');
   if (!dot) return;
   dot.hidden = !(me && questState && questState.all && !questState.chose);
@@ -10192,7 +10338,7 @@ window.__rules = R;
 window.__slot = (side, lane) => slotOf(side, lane);
 window.__sprites = { UNIT_SRC, UNIT_IMG, SW, SH };
 // the pieces the test harness cannot reach from outside the script scope
-window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, orderTactic,
+window.__inner = { TAV, tavFit, drawBoard, boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, orderTactic,
   attachVisual, placeVisual, dropVisual, plainly, renderCatalog, renderRanks, tally,
   TIERS, tierOf, FX, stepWarp,
   WARP_TEX, markColumn,
