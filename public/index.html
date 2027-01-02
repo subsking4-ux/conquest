@@ -838,83 +838,6 @@
       linear-gradient(180deg,#080611 0%,#0f0c17 32%,#1b1526 68%,#241a28 100%);
   }
 
-  #view-home .sp-stars{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
-  #view-home .sp-stars i{position:absolute;top:0;left:0;width:2px;height:2px;background:#fff;
-    opacity:.55;
-    box-shadow:12vw 9vh 0 #fff,31vw 5vh 0 #cfd6ff,47vw 13vh 0 #fff,58vw 4vh 0 #fff,
-      73vw 11vh 0 #ffe9b8,88vw 7vh 0 #fff,21vw 18vh 0 #fff,65vw 20vh 0 #cfd6ff,
-      6vw 24vh 0 #fff,40vw 23vh 0 #fff,81vw 22vh 0 #fff,94vw 16vh 0 #ffe9b8,
-      27vw 31vh 0 #fff,53vw 29vh 0 #fff,69vw 34vh 0 #cfd6ff,15vw 37vh 0 #fff,
-      36vw 41vh 0 #fff,86vw 38vh 0 #fff,3vw 44vh 0 #fff,60vw 43vh 0 #ffe9b8;
-    animation:sp-twinkle 5.5s steps(2) infinite}
-  #view-home .sp-stars i:nth-child(2){opacity:.3;animation-duration:8s;animation-delay:-2s;
-    transform:translate(4vw,6vh)}
-  @keyframes sp-twinkle{0%,100%{opacity:.55}50%{opacity:.22}}
-
-  #view-home .sp-moon{position:absolute;top:7vh;right:11vw;z-index:0;width:52px;height:52px;
-    background:#e9e4cf;box-shadow:0 0 0 var(--sp-px) #cfc8ad,0 0 48px 10px rgba(233,228,207,.13);
-    clip-path:polygon(25% 0,75% 0,100% 25%,100% 75%,75% 100%,25% 100%,0 75%,0 25%)}
-  #view-home .sp-moon::after{content:'';position:absolute;inset:0;
-    background:radial-gradient(circle 6px at 34% 38%,#cfc8ad 98%,transparent 100%),
-               radial-gradient(circle 4px at 62% 64%,#cfc8ad 98%,transparent 100%)}
-
-  #view-home .sp-ridge{position:absolute;left:0;right:0;z-index:0;pointer-events:none}
-  #view-home .sp-far{bottom:22vh;height:22vh;background:#1b1b2c;opacity:.85;
-    clip-path:polygon(0 100%,0 62%,7% 40%,13% 56%,22% 26%,30% 50%,38% 34%,47% 58%,55% 30%,
-      63% 52%,71% 36%,80% 60%,88% 42%,95% 58%,100% 44%,100% 100%)}
-  #view-home .sp-near{bottom:15vh;height:19vh;background:#15131f;
-    clip-path:polygon(0 100%,0 70%,9% 46%,17% 64%,26% 38%,35% 60%,44% 44%,53% 66%,62% 40%,
-      70% 62%,79% 48%,89% 68%,100% 50%,100% 100%)}
-
-  /* Centred with margin, not with a transform: its arrival animates
-     transform, and that animation's last frame is transform:none, which
-     threw the centring away and hung the keep off the right-hand edge. */
-  #view-home .sp-keep{position:absolute;left:0;right:0;margin:0 auto;bottom:13vh;z-index:0;
-    width:min(900px,98vw);height:21vh;min-height:120px;
-    background:linear-gradient(180deg,#12101b,#0c0a13)}
-  #view-home .sp-keep::before{content:'';position:absolute;left:0;right:0;top:-14px;height:14px;
-    background:repeating-linear-gradient(90deg,#12101b 0 20px,transparent 20px 34px)}
-  #view-home .sp-keep::after{content:'';position:absolute;inset:0;
-    background:radial-gradient(circle 3px at 22% 42%,var(--sp-flame) 98%,transparent 100%),
-      radial-gradient(circle 3px at 35% 64%,#c98a1c 98%,transparent 100%),
-      radial-gradient(circle 3px at 64% 40%,var(--sp-flame) 98%,transparent 100%),
-      radial-gradient(circle 3px at 78% 60%,#c98a1c 98%,transparent 100%);
-    animation:sp-windows 7s steps(3) infinite}
-  @keyframes sp-windows{0%,100%{opacity:.95}40%{opacity:.6}70%{opacity:1}}
-
-  #view-home .sp-wall{position:absolute;left:0;right:0;bottom:0;height:13vh;min-height:74px;
-    z-index:1;
-    background:repeating-linear-gradient(0deg,transparent 0 26px,rgba(0,0,0,.45) 26px 30px),
-      repeating-linear-gradient(90deg,transparent 0 54px,rgba(0,0,0,.4) 54px 58px),
-      linear-gradient(180deg,var(--sp-stone) 0%,var(--sp-stone-dk) 100%);
-    box-shadow:inset 0 var(--sp-px) 0 rgba(255,255,255,.07),0 -8px 24px rgba(0,0,0,.6)}
-
-  /* steps(), not ease: a smooth fade reads as a lamp on a dimmer, and a
-     stepped one reads as fire. The two torches run out of step on purpose. */
-  #view-home .sp-torch{position:absolute;bottom:10vh;z-index:2;width:14px}
-  #view-home .sp-torch.sp-l{left:clamp(16px,9vw,150px)}
-  #view-home .sp-torch.sp-r{right:clamp(16px,9vw,150px)}
-  #view-home .sp-post{width:10px;height:34px;margin:0 auto;background:var(--sp-oak-dk);
-    box-shadow:inset -2px 0 0 rgba(0,0,0,.5),inset 2px 0 0 rgba(255,255,255,.07)}
-  #view-home .sp-flame{position:relative;width:14px;height:20px;margin:0 auto -2px;
-    background:linear-gradient(180deg,var(--sp-flame-lt),var(--sp-flame) 55%,var(--sp-crimson-lt));
-    clip-path:polygon(50% 0,78% 30%,100% 62%,78% 100%,22% 100%,0 62%,22% 30%);
-    animation:sp-flicker 420ms steps(2) infinite}
-  #view-home .sp-glows{position:absolute;inset:0;z-index:2;pointer-events:none;
-    animation:sp-breathe 2.6s steps(3) infinite}
-  #view-home .sp-glows.sp-a{
-    background:radial-gradient(circle 150px at calc(clamp(16px,9vw,150px) + 7px)
-      calc(100% - 13vh - 24px),rgba(240,180,41,.26) 0%,rgba(240,180,41,.09) 38%,
-      transparent 68%)}
-  #view-home .sp-glows.sp-b{animation-duration:3.1s;animation-delay:-900ms;
-    background:radial-gradient(circle 150px at calc(100% - clamp(16px,9vw,150px) - 7px)
-      calc(100% - 13vh - 24px),rgba(240,180,41,.26) 0%,rgba(240,180,41,.09) 38%,
-      transparent 68%)}
-  #view-home .sp-r .sp-flame{animation-duration:380ms;animation-delay:-140ms}
-  @keyframes sp-flicker{0%,100%{transform:scaleY(1) scaleX(1)}
-    50%{transform:scaleY(.86) scaleX(1.08)}}
-  @keyframes sp-breathe{0%,100%{opacity:1}50%{opacity:.72}}
-
   #view-home .sp-gate{position:relative;z-index:3;width:min(460px,100%);text-align:center}
   #view-home .sp-banner{position:relative;z-index:2;width:min(340px,88%);margin:0 auto -30px;
     padding:13px 12px 30px;
@@ -998,17 +921,7 @@
      the torch light came to sit still: the arrival's fade overwrote the
      breathing it already had, and nobody noticed because it is a slow
      change in a dim glow. */
-  #view-home:not(.seen) .sp-stars,#view-home:not(.seen) .sp-moon{
-    animation:sp-fade .9s ease-out both}
-  #view-home:not(.seen) .sp-far{animation:sp-fade 1s ease-out .15s both}
-  #view-home:not(.seen) .sp-near{animation:sp-fade 1s ease-out .25s both}
-  #view-home:not(.seen) .sp-keep{animation:sp-rise .8s ease-out .3s both}
-  #view-home:not(.seen) .sp-wall{animation:sp-rise .7s ease-out .1s both}
-  #view-home:not(.seen) .sp-torch{animation:sp-fade .6s ease-out .6s both}
-  #view-home:not(.seen) .sp-glows{
-    animation:sp-fade .6s ease-out .6s both, sp-breathe 2.6s steps(3) 1.2s infinite}
-  #view-home:not(.seen) .sp-glows.sp-b{
-    animation:sp-fade .6s ease-out .6s both, sp-breathe 3.1s steps(3) .9s infinite}
+  #view-home:not(.seen) .tavern-cv{animation:sp-fade .9s ease-out both}
   #view-home:not(.seen) .sp-banner{
     animation:sp-drop .6s ease-out .5s both, sp-sway 6s ease-in-out .9s infinite}
   #view-home:not(.seen) .sp-board{animation:sp-rise .6s ease-out .68s both}
@@ -1027,18 +940,26 @@
 
   @media (max-width:420px){
     #view-home .sp-board{padding:46px 15px 20px}
-    #view-home .sp-moon{width:38px;height:38px;top:5vh;right:8vw}
-    #view-home .sp-torch.sp-l{left:10px} #view-home .sp-torch.sp-r{right:10px}
     #view-home .sp-banner{margin-bottom:-26px;padding-bottom:26px}
     #view-home .sp-rule{margin:14px auto 16px}
   }
   /* A short landscape phone: the scenery would crush the board, so it goes
      and the board keeps the room. */
   @media (max-height:560px){
-    #view-home .sp-ridge,#view-home .sp-keep,#view-home .sp-moon{display:none}
-    #view-home .sp-wall{height:60px;min-height:60px}
-    #view-home .sp-torch{bottom:48px}
     #view-home .sp-board{padding-top:44px}
+  }
+  /* On its side a phone has width and no height: the six doors go two
+     abreast, or the last of them are under the edge of the screen. */
+  @media (max-height:500px) and (orientation:landscape){
+    #view-home .sp-gate{width:min(560px,100%)}
+    #view-home .sp-board{padding:36px 18px 14px}
+    #view-home .sp-tag,#view-home .sp-rule,#view-home .sp-foot:empty{display:none}
+    #view-home .sp-title{font-size:20px;margin:0 0 12px}
+    #view-home .sp-menu{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    #view-home .sp-menu .sp-row{display:contents}
+    #view-home .sp-menu .sp-btn{margin:0;padding-top:12px;padding-bottom:12px}
+  }
+  @media (max-height:560px){
     #view-home .sp-rule{margin:12px auto 14px}
   }
   @media (prefers-reduced-motion:reduce){
@@ -2098,17 +2019,6 @@
      wakes to a zero-sized box and there is nothing to re-measure on the way
      back in. -->
 <div class="view" id="view-home" hidden>
-  <div class="sp-stars" aria-hidden="true"><i></i><i></i></div>
-  <div class="sp-moon" aria-hidden="true"></div>
-  <div class="sp-ridge sp-far" aria-hidden="true"></div>
-  <div class="sp-ridge sp-near" aria-hidden="true"></div>
-  <div class="sp-keep" aria-hidden="true"></div>
-  <div class="sp-wall" aria-hidden="true"></div>
-  <div class="sp-glows sp-a" aria-hidden="true"></div>
-  <div class="sp-glows sp-b" aria-hidden="true"></div>
-  <div class="sp-torch sp-l" aria-hidden="true"><div class="sp-flame"></div><div class="sp-post"></div></div>
-  <div class="sp-torch sp-r" aria-hidden="true"><div class="sp-flame"></div><div class="sp-post"></div></div>
-
   <div class="sp-gate">
     <div class="sp-banner"><div class="sp-crest">THE THREE LANES</div></div>
     <div class="sp-board">
@@ -8988,7 +8898,7 @@ for (const id of ['home-play', 'home-standings', 'home-info', 'home-decks',
    it falls off in bands of pixels rather than as a smooth web gradient. The
    fire's few frames are baked when it is painted; after that a frame is one
    putImageData, eight times a second, and only while the room is open. */
-const TAV = { cv: null, frames: [], key: '', at: 0, timer: 0 };
+const TAV = { kept: {}, cv: null, frames: [], key: '', at: 0, timer: 0 };
 function tavPaint(W, H, wide, panel) {
   let seed = 7;                                  // its own dice, never rng()
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -9281,8 +9191,9 @@ function armPaint(W, H, wide, panel) {
    of a blade. Drawn over the baked frame, on a clock far longer than its own. */
 function roomGlint(x, glints, tick) {
   for (const g of glints || []) {
-    if (g.mote) { const b = (((g.y - tick * g.v) % g.H) + g.H) % g.H, a = g.x + Math.sin(tick * .05 + g.s) * 4;
-      if (Math.sin(tick * .09 + g.s * 3) > -.3) { x.fillStyle = 'rgba(255,226,160,.55)'; x.fillRect(Math.round(a), Math.round(b), 1, 1); } continue; }
+    if (g.mote) { const b = (g.top || 0) + (((g.y - tick * g.v) % g.H) + g.H) % g.H, a = g.x + Math.sin(tick * .05 + g.s) * 4;
+      if (Math.sin(tick * .09 + g.s * 3) > -.3) { x.fillStyle = g.c || 'rgba(255,226,160,.55)'; x.fillRect(Math.round(a), Math.round(b), 1, 1); } continue; }
+    if (g.shoot) { const q = (tick + g.off) % g.every; if (q < 7) for (let i = 0; i < 7; i++) { x.fillStyle = 'rgba(235,240,255,' + (1 - i / 7) + ')'; x.fillRect(Math.round(g.x + q * 5 - i), Math.round(g.y + q * 2 - i * .4), 1, 1); } continue; }
     const q = (tick + g.off) % g.every;
     if (g.lids) { if (q < 2) { x.fillStyle = g.lids; x.fillRect(g.x, g.y, 2, 3); x.fillRect(g.x + 4, g.y, 2, 3); } continue; }
     if (g.star) { const s = [0, 1, 2, 2, 1, 0][q]; if (s === undefined) continue; const n = Math.min(s, g.star) + (s === 2 ? 1 : 0), a = Math.round(g.x), b = Math.round(g.y);
@@ -9408,23 +9319,132 @@ function libPaint(W, H, wide, panel) {
     d('#c8501a', a - 1, b - 3, 3, 3); d('#ffb43c', a - 1 + (s > 0 ? 1 : 0), b - 4, 2, 3); d('#fff2b8', a, b - 3, 1, 2); d('#ffb43c', a + s, b - 5 - (f % 2), 1, 2); } });
   frames.glints = glints; return frames;
 }
+/* ---- the keep by night -------------------------------------------------
+   Behind the gate menu, and the outside of every other room: moon and stars,
+   the ridges, the castle with its fires lit, the wall and its two torches.
+   The board hangs on the castle's own front, so what shows round it is the
+   towers above and the gate beneath, with three roads running out of it. */
+function homePaint(W, H, wide, panel) {
+  let seed = 31;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d'), r = (c, a, b, w = 1, h = 1) => { x.fillStyle = c; x.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h)); };
+  const lights = [], glow = [], flames = [], flags = [], glints = [], cx = Math.round(W / 2), low = H < 150;
+  const ground = H - Math.round(low ? 10 : Math.max(17, H * (wide ? .1 : .07)));
+  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+  // --- the sky: bands of night, dithered into each other, warmer low down
+  const SKY = ['#0d0b20', '#131029', '#1a1533', '#241b3f', '#33224a', '#472a50', '#5f3450'], horizon = wide ? H * .62 : H * .5;
+  for (let b = 0; b < ground; b++) for (let a = 0; a < W; a++) { const v = Math.min(SKY.length - 1.01, b / horizon * (SKY.length - 1));
+    r(SKY[Math.floor(v + BAY[(b & 3) * 4 + (a & 3)] / 16)], a, b); }
+  for (let i = 0; i < W * H / 420; i++) { const a = rnd() * W, b = Math.pow(rnd(), 1.5) * horizon * .9, c = pick(['#ffffff', '#cfd6ff', '#ffe9b8', '#aab4e8']); r(c, a, b); if (rnd() < .12) { r('#7f88c0', a - 1, b); r('#7f88c0', a + 1, b); r('#7f88c0', a, b - 1); r('#7f88c0', a, b + 1); } }
+  for (let i = 0; i < (wide ? 22 : 12); i++) glints.push({ x: 2 + rnd() * (W - 4), y: 2 + rnd() * horizon * (wide ? .55 : .36), star: 1, sky: 1 });
+  // the moon, in its halo
+  const mR = low ? 8 : wide ? 15 : 10, mx = Math.round(wide ? W - Math.min(50, panel.l * .42) : W * .66), my = Math.round(low ? 18 : wide ? 34 : 31);
+  for (let b = -mR * 3; b <= mR * 3; b++) for (let a = -mR * 3; a <= mR * 3; a++) { const d = Math.hypot(a, b) / mR; if (d > 3 || d < .9) continue;
+    if ((3 - d) * 6.5 > BAY[((b + 400) & 3) * 4 + ((a + 400) & 3)]) { x.globalAlpha = .1 + .1 * (3 - d); r('#8f92d8', mx + a, my + b); x.globalAlpha = 1; } }
+  for (let b = -mR; b <= mR; b++) for (let a = -mR; a <= mR; a++) { if (Math.hypot(a, b) > mR + .2) continue; let c = '#e6dfc4'; if (Math.hypot(a + mR * .2, b + mR * .22) < mR * .74) c = '#fbf5de'; if (Math.hypot(a + mR * .35, b + mR * .2) > mR * 1.12) c = '#c9c0a2';
+    for (const [u, v, s] of [[-.34, -.22, .22], [.3, .28, .17], [-.1, .46, .13], [.34, -.34, .11]]) { const d = Math.hypot(a - u * mR, b - v * mR); if (d < s * mR) c = '#cfc6a6'; else if (d < s * mR + 1 && a > u * mR) c = '#fffdf0'; } glow.push([c, mx + a, my + b, 1, 1]); }
+  // long thin cloud, lit from behind
+  const cloud = (a, b, w) => { for (let i = 0; i < 4; i++) { const q = w * (1 - i * .22), o = (i % 2 ? 5 : -3); r(i ? '#2c2548' : '#5a5586', a + (w - q) / 2 + o, b + i, q, 1); } };
+  cloud(mx - mR * 2.6, my + mR * .55, mR * 3.6); cloud(W * .06, my + 14, wide ? 46 : 26); if (wide) cloud(W * .3, 22, 40);
+
+  // --- ridges, each nearer one darker, with the moon along their right sides
+  const ridge = (base, amp, step, c, lit, sn) => { let pts = [], a = -step; while (a < W + step) { pts.push([a, base - amp * (.35 + rnd() * .65)]); a += step * (.45 + rnd() * .3); pts.push([a, base - amp * rnd() * .3]); a += step * (.45 + rnd() * .3); }
+    for (let i = 0; i + 1 < pts.length; i++) { const [a0, b0] = pts[i], [a1, b1] = pts[i + 1]; for (let q = Math.floor(a0); q < a1; q++) { const b = b0 + (b1 - b0) * (q - a0) / (a1 - a0), down = b1 > b0; r(c, q, b, 1, ground - b);
+        if (down) r(lit, q, b, 1, Math.max(0, base + 6 - b - ((q * 5) % 4)));
+        const peak = down ? b0 : b1, snow = amp * .3 - (b - peak) - ((q * 7) % 3); if (sn && snow > 0 && base - peak > amp * .6) r(down ? '#aeb2dc' : '#6d6c9c', q, b, 1, snow); } } };
+  const line = wide ? Math.round(H * (low ? .5 : .56)) - (low ? 12 : 36) : Math.round(H * .5);
+  ridge(line - 8, wide ? 58 : 46, wide ? 54 : 38, '#29233f', '#38315a', 1); ridge(line + 6, wide ? 32 : 30, wide ? 38 : 30, '#1d1930', '#272142', 0);
+  // hills with the village asleep on them
+  for (let a = 0; a < W; a++) { const b = line + 10 + Math.sin(a * .06) * 5 + Math.sin(a * .017 + 2) * 6; r('#1b2130', a, b, 1, ground - b); r('#2b3546', a, b, 1, 1); }
+  const house = (a, b, s) => { const w = 7 + s, h = 5 + s; r('#4a4052', a, b - h, w, h); r('#5f5468', a + w - 2, b - h, 2, h); for (let i = 0; i <= w / 2 + 1; i++) r(i === w / 2 + 1 ? '#3a1a22' : '#6b2c34', a - 1 + i, b - h - i, w + 2 - i * 2, 1); r('#2a2030', a + 1, b - h - 5, 1, 3);
+    glow.push(['#ffc861', a + 2, b - h + 2, 2, 2]); if (w > 8) glow.push(['#e89a36', a + w - 4, b - h + 2, 2, 2]); };
+  if (wide && !low) { const sw = panel.l - 34, keep = Math.min(46, panel.l * .46) - 10;
+    for (let i = 0, n = 0; i < 60 && n < 10; i++) { const a = 3 + rnd() * (sw - 16); if (Math.abs(a + 5 - keep) < 24 || Math.abs(a - panel.l * .3 - 10) < 14) continue; house(Math.round(n % 2 ? W - a - 11 : a), Math.round(line + 17 + rnd() * 11), n % 3); n++; } }
+
+  // --- stone
+  const WALL = ['#645b73', '#5b5269', '#6c637b', '#60576e'], stone = (a, b, w, h, bw = 9, bh = 5) => { r('#3b3448', a, b, w, h);
+    for (let y = b, row = 0; y < b + h; y += bh, row++) for (let q = a - (row % 2) * (bw >> 1); q < a + w; q += bw) { const l = Math.max(a, q), e = Math.min(a + w, q + bw - 1), t = Math.min(bh - 1, b + h - y); if (e - l < 1 || t < 1) continue; r(pick(WALL), l, y, e - l, t); r('#7f7590', l, y, e - l, 1); } };
+  const merlons = (a, b, w, s = 5) => { for (let q = a; q < a + w - 1; q += s + 3) { const n = Math.min(s, a + w - q); r('#3b3448', q - 0, b - 5, n, 6); r('#665d76', q, b - 5, n, 5); r('#8b819c', q, b - 5, n, 1); } r('#4a4259', a, b, w, 2); r('#857b96', a, b, w, 1); };
+  const slit = (a, b, lit) => { r('#1b1520', a - 1, b - 1, 5, 9); r('#1b1520', a, b - 2, 3, 1); if (lit) { glow.push(['#f09a2c', a, b, 3, 7], ['#ffd26a', a, b + 1, 2, 5], ['#1b1520', a + 1, b, 1, 7]); lights.push([a + 1, b + 3, 13, .5, 0]); } };
+  const tower = (a, top, w, base, o = {}) => { stone(a, top, w, base - top);
+    for (let b = top; b < base; b++) { x.globalAlpha = .34; r('#15101f', a, b, 3, 1); x.globalAlpha = .18; r('#15101f', a + 3, b, 3, 1); x.globalAlpha = .2; r('#b9b6ea', a + w - 2, b, 2, 1); x.globalAlpha = 1; }
+    r('#4a4259', a - 3, top - 4, w + 6, 5); r('#857b96', a - 3, top - 4, w + 6, 1); for (let q = a - 2; q < a + w + 2; q += 5) r('#3b3448', q, top + 1, 2, 2); merlons(a - 3, top - 4, w + 6, 4);
+    const rw = w - 2, rh = o.roof || 0, ra = a + 1; for (let i = 0; i < rh; i++) { const q = rw / 2 * (i + 1) / rh, b = top - 9 - rh + i; r('#7e2a2c', a + w / 2 - q, b, q * 2, 1); r('#5c1c22', a + w / 2 - q, b, q * .8, 1); r('#a8413c', a + w / 2 + q * .45, b, Math.max(1, q * .4), 1); if (i % 4 === 3) { x.globalAlpha = .35; r('#2a0d12', a + w / 2 - q, b, q * 2, 1); x.globalAlpha = 1; } }
+    if (rh) { r('#3b3448', ra, top - 9, rw, 1); r('#c9a24a', a + w / 2 - .5, top - 11 - rh, 1, 3); }
+    if (o.flag) flags.push([Math.round(a + w / 2), top - 18 - rh, o.flag]), r('#8d8070', a + w / 2, top - 20 - rh, 1, 10 + (rh ? 0 : 8)); };
+  const hang = (a, b, w, h) => { r('#8d8070', a - 1, b, w + 2, 1); for (let i = 0; i < w; i++) { const n = h - Math.round(Math.abs(i - (w - 1) / 2) * .9) + (w >> 1) * .9; r(i < 2 ? '#7a1b1d' : i > w - 3 ? '#8f2323' : '#b02f2b', a + i, b + 1, 1, n - 4); } r('#e0b04a', a + 1, b + 3, w - 2, 1);
+    const m = Math.round(a + w / 2) - 3; for (const [u, v, n] of [[0, 7, 1], [5, 7, 1], [2, 6, 2], [0, 8, 2], [4, 8, 2], [2, 8, 2], [0, 9, 6], [0, 11, 6]]) r('#e0b04a', m + u, b + v, n, 1); };
+  const torch = (a, b) => { r('#2a221a', a - 2, b + 7, 5, 2); r('#5a4a38', a - 2, b + 7, 5, 1); r('#4f2f1b', a - 1, b + 1, 3, 11); r('#7e4e2d', a - 1, b + 1, 1, 11); r('#37302a', a - 2, b, 5, 2); flames.push([a, b]); lights.push([a, b - 3, low ? 42 : wide ? 62 : 50, 1.2, 1]);
+    for (let i = 0; i < 5; i++) glints.push({ mote: 1, x: a - 3 + rnd() * 7, y: rnd() * 46, top: b - 48, H: 46, v: .35 + rnd() * .4, s: rnd() * 6, c: 'rgba(255,160,60,.9)' }); };
+  const MAN = ['....r....', '...rr....', '..sSSs...', '..SKKS..w', '..sSSs..w', '.CSSSSC.b', 'CCSSSSChb', 'CsSSSSs.b', '.sSSSS..b', '..S..S..b', '..S..S..b', '..k..k..b'], MP = { r: '#b02f2b', s: '#767f92', S: '#aab3c4', K: '#16110f', C: '#7d2024', h: '#e5aa7a', w: '#f2f6fc', b: '#7e4e2d', k: '#2a2024' };
+  const guard = (a, b, turn) => MAN.forEach((s, j) => [...s].forEach((c, i) => { if (MP[c]) r(MP[c], a + (turn ? 8 - i : i), b - 12 + j); }));
+
+  // --- the castle, drawn from the back forward
+  const gw = low ? 24 : 30, gt = ground - (low ? 24 : 32);                       // the gate's own opening
+  if (wide) { const side = panel.l, wt = Math.round(low ? H * .5 : H * .56), tw = low ? 16 : Math.min(34, side * .4), tx = [panel.l - tw * .62, panel.r - tw * .38];
+    if (!low) { tower(cx - 15, 26, 30, H * .6, { roof: 15, flag: 1 }); tower(cx - 52, 38, 22, H * .6, { roof: 14 }); tower(cx + 30, 38, 22, H * .6, { roof: 14 }); slit(cx - 42, 46, 1); slit(cx + 40, 46, 1); }
+    for (const s of [0, 1]) { const a = s ? panel.r : 0; stone(a, wt, side + 1, ground - wt); merlons(a, wt, side + 1);
+      if (!low && side > 60) { tower(s ? W - Math.min(46, side * .46) : Math.min(46, side * .46) - 20, wt - 20, 20, ground, { roof: 17, flag: s ? 0 : 1 }); slit(s ? W - Math.min(46, side * .46) + 9 : Math.min(46, side * .46) - 11, wt - 8, 1); } }
+    stone(panel.l - 2, H * .3, panel.r - panel.l + 4, ground - H * .3);
+    tx.forEach((a, i) => { a = Math.round(a); const top = low ? 32 : 62; tower(a, top, Math.round(tw), ground, { roof: low ? 14 : 26, flag: 1 }); const m = i ? a + tw - 9 : a + 5; if (!low) { slit(m, top + 10, 1); slit(m, top + 44, i); hang(i ? a + tw - 12 : a + 3, top + 62, 10, 26); } });
+    const ty = ground - (low ? 22 : 34); for (const a of [panel.l - tw - 6, panel.r + tw + 6]) torch(Math.round(a), ty); if (!low) { torch(cx - gw / 2 - 9, ground - 24); torch(cx + gw / 2 + 9, ground - 24); }
+    if (!low && side > 60) { guard(Math.round(side * .3) + 8, wt - 1); guard(Math.round(W - side * .3) - 16, wt - 1, 1); }
+  } else { const tw = Math.round(Math.min(44, W * .29)), top = Math.round(Math.max(30, Math.min(46, panel.t * .72)));
+    tower(cx - 13, top + 4, 24, H * .6, { roof: 15, flag: 1 }); slit(cx - 3, top + 11, 1);
+    stone(0, top + 30, W, ground - top - 30); merlons(0, top + 30, W);
+    tower(-4, top, tw, ground, { roof: 21, flag: 1 }); tower(W - tw + 4, top + 6, tw, ground, { roof: 18 });
+    slit(Math.round(tw / 2) - 5, top + 9, 1); slit(Math.round(W - tw / 2 + 3), top + 15, 1);
+    const ty = ground - 31; hang(Math.round(W * .2) - 1, ty + 1, 10, 24); hang(Math.round(W * .8) - 9, ty + 1, 10, 24);
+    torch(8, ty + 4); torch(W - 9, ty + 4); if (W > 180) { torch(Math.round(W * .3), ty + 4); torch(Math.round(W * .7), ty + 4); } }
+
+  // the gate: an arch, the fire inside it, and the portcullis half up
+  r('#3b3448', cx - gw / 2 - 5, gt + 8, gw + 10, ground - gt - 8);
+  for (let b = gt - 5; b < ground; b++) { const d = b - gt - gw / 2, q = d < 0 ? Math.sqrt(Math.max(0, Math.pow(gw / 2 + 5, 2) - d * d)) : gw / 2 + 5, n = d < 0 ? Math.sqrt(Math.max(0, Math.pow(gw / 2, 2) - d * d)) : gw / 2;
+    if (q > 0) { r((b >> 2) % 2 ? '#8a809b' : '#776d88', cx - q, b, q * 2, 1); } if (n > 0 && b >= gt) for (let a = -Math.floor(n); a < n; a++) { const v = 1.12 - Math.hypot(a / gw * 1.5, (ground + 1 - b) / (ground - gt)), C = ['#2a130e', '#4a2012', '#7a3a18', '#b0601f', '#e0912f', '#ffc55c', '#ffe7a6'];
+      glow.push([C[Math.max(0, Math.min(6, Math.floor(v * 6.4 + BAY[(b & 3) * 4 + (a & 3)] / 16)))], cx + a, b, 1, 1]); } }
+  for (let a = -gw / 2 + 2; a < gw / 2; a += 5) { const d = Math.sqrt(Math.max(0, gw * gw / 4 - a * a)), b = gt + gw / 2 - d; glow.push(['#1a1412', cx + a, b, 2, Math.max(2, gt + gw * .58 - b)], ['#4d4440', cx + a, b, 1, Math.max(2, gt + gw * .58 - b)], ['#1a1412', cx + a, gt + gw * .58, 1, 2]); }
+  for (const v of [.3, .5]) { const d = gw * (.5 - v), q = Math.sqrt(Math.max(0, gw * gw / 4 - d * d)); glow.push(['#1a1412', cx - q, gt + gw * v, q * 2, 2], ['#4d4440', cx - q, gt + gw * v, q * 2, 1]); }
+  lights.push([cx, ground - 4, low ? 40 : 60, 1.1, 1]);
+
+  // --- the ground, and three roads out of the one gate
+  r('#26332a', 0, ground, W, H - ground); for (let i = 0; i < W * (H - ground) / 7; i++) r(pick(['#314234', '#1f2a23', '#3a4c3a']), rnd() * W, ground + rnd() * (H - ground), 2, 1); r('#3d4f3e', 0, ground, W, 1);
+  const deep = H - ground; for (let b = 0; b < deep; b++) { const v = b / deep; for (const s of [-1, 1, 0]) { const m = cx + s * (gw * .18 + Math.pow(v, .8) * (wide ? W * .24 : W * .36)), w = (s ? 5 : gw * .55) + v * (wide ? 26 : 15); r('#4c3d33', m - w / 2 - 1, ground + b, w + 2, 1); for (let a = m - w / 2; a < m + w / 2; a += 4) r(pick(['#8a745c', '#7b6650', '#98826a', '#6f5b48']), a + (b % 4 > 1 ? 2 : 0), ground + b, b % 2 ? 3 : 4, 1); } }
+  const gx = gw / 2 + (low ? 6 : 15); if (!low) { guard(Math.round(cx - gx - 9), ground + 5); guard(Math.round(cx + gx), ground + 5, 1); }
+  // pines at the corners, for something to stand in front of it all
+  if (wide && !low) for (const [a, h] of [[4, 44], [19, 32], [W - 6, 48], [W - 22, 34], [31, 22], [W - 35, 24]]) { const b = ground + 7; r('#22160f', a - 1, b - 4, 3, 5); for (let i = 0; i < h; i++) { const q = 1 + (i % 9) * .55 + i * .2; r('#101a1b', a - q, b - h - 3 + i, q * 2 + 1, 1); r('#22383a', a + q * .2, b - h - 3 + i, q * .8, 1); } }
+
+  glints.forEach((g, i) => { g.off = (i * 37) % 61; g.every = 40 + (i * 13) % 47; });
+  const shoot = { shoot: 1, x: wide ? W * .1 : W * .12, y: wide ? 10 : 20, off: 90, every: 210 }; glints.push(shoot);
+  const frames = roomLit(x, W, H, lights, glow, .74, 8, (f, d) => {
+    for (const [a, b] of flames) { const s = Math.round(Math.sin(f * 2.3 + a) * 1.2);
+      d('#b93a14', a - 2, b - 5, 5, 6); d('#f07c1e', a - 2, b - 4, 5, 4); d('#b93a14', a - 1 + s, b - 9 - (f % 2), 2, 5); d('#f07c1e', a - 1 + (s > 0 ? 1 : 0), b - 7, 2, 4); d('#ffd65a', a - 1, b - 4, 3, 4); d('#fff6cf', a, b - 3, 1, 2); }
+    for (const [a, b] of flags) for (let i = 0; i < 12; i++) { const u = Math.round(Math.sin(f / 8 * 6.283 - i * .75) * (i * .16)), n = 7 - Math.floor(i / 3); d(i % 5 > 2 ? '#8f2323' : '#c23a33', a + 1 + i, b + u + Math.floor(i / 6), 1, n); if (i > 1 && i < 8) d('#e0b04a', a + 1 + i, b + u + 3, 1, 1); } });
+  frames.glints = glints; return frames;
+}
 function tavFit() {
-  const view = ['hub', 'quests', 'standings', 'info', 'ranks', 'gallery'].map(n => el('view-' + n)).find(v => !v.hidden);
+  const view = ['home', 'hub', 'quests', 'standings', 'info', 'ranks', 'gallery'].map(n => el('view-' + n)).find(v => !v.hidden);
   if (!view) { clearInterval(TAV.timer); TAV.timer = 0; return; }
   if (!TAV.cv) { TAV.cv = document.createElement('canvas'); TAV.cv.className = 'tavern-cv'; TAV.cv.setAttribute('aria-hidden', 'true'); }
   if (TAV.cv.parentNode !== view) view.prepend(TAV.cv);
   const vw = view.clientWidth, vh = view.clientHeight; if (!vw || !vh) return;
   const cell = Math.max(3, Math.round(Math.max(vw, vh) / 400)), W = Math.round(vw / cell), H = Math.round(vh / cell);
-  const arms = view.id === 'view-standings', lib = /info|ranks|gallery/.test(view.id);
-  const key = [W, H, cell, arms ? 'arms' : lib ? 'books' : 'ale'].join('x');
+  const arms = view.id === 'view-standings', lib = /info|ranks|gallery/.test(view.id), out = view.id === 'view-home';
+  const key = [W, H, cell, out ? 'keep' : arms ? 'arms' : lib ? 'books' : 'ale'].join('x');
+  // the last few rooms are kept, so walking back into one costs nothing
+  if (key !== TAV.key && TAV.kept[key]) { TAV.key = key; TAV.cv.width = W; TAV.cv.height = H; TAV.frames = TAV.kept[key]; }
   if (key !== TAV.key) {
     // laid out round the menu as it stands on the first step, and kept there
     // for the others: a room does not rearrange itself when you turn a page
     const wide = vw / vh >= 1.2, pw = el('view-hub').hidden ? null : el('view-hub').querySelector('.view-in').getBoundingClientRect();
-    const mw = lib ? el('view-gallery').hidden ? Math.min(vw - 40, wide ? vw > 1000 ? 760 : 620 : 560) : view.querySelector('.view-in').clientWidth : pw ? pw.width : Math.min(vw - 40, wide ? 620 : 560), mh = pw ? pw.height : arms ? 480 : 375;
+    const gate = out && view.querySelector('.sp-board').getBoundingClientRect();
+    const mw = out ? gate.width : lib ? el('view-gallery').hidden ? Math.min(vw - 40, wide ? vw > 1000 ? 760 : 620 : 560) : view.querySelector('.view-in').clientWidth : pw ? pw.width : Math.min(vw - 40, wide ? 620 : 560), mh = out ? gate.height : pw ? pw.height : arms ? 480 : 375;
     const panel = { l: (vw - mw) / 2 / cell, r: (vw + mw) / 2 / cell, t: (vh - mh) / 2 / cell, b: (vh + mh) / 2 / cell };
     TAV.key = key; TAV.cv.width = W; TAV.cv.height = H;
-    TAV.frames = (arms ? armPaint : lib ? libPaint : tavPaint)(W, H, wide, panel);
+    TAV.frames = (out ? homePaint : arms ? armPaint : lib ? libPaint : tavPaint)(W, H, wide, panel);
+    if (Object.keys(TAV.kept).length > 3) TAV.kept = {};
+    TAV.kept[key] = TAV.frames;
   }
   const show = () => { const x = TAV.cv.getContext('2d'); TAV.at++;
     x.putImageData(TAV.frames[TAV.at % TAV.frames.length], 0, 0);
