@@ -642,7 +642,7 @@ export class Vault {
       const rows = asked && asked !== now
         ? this.sql.exec(
             `SELECT name, elo, rw, rl FROM rankseasons
-              WHERE season = ? ORDER BY elo DESC, rw DESC, name ASC LIMIT 50`,
+              WHERE season = ? ORDER BY elo DESC, rw DESC, name ASC LIMIT 100`,
             asked).toArray()
         : this.sql.exec(
             // This season's competitors, not everyone who ever played one.
@@ -652,7 +652,7 @@ export class Vault {
             `SELECT p.name AS name, r.elo AS elo, r.rw AS rw, r.rl AS rl
                FROM rated r JOIN people p ON p.lower = r.lower
               WHERE r.rw + r.rl > 0
-              ORDER BY r.elo DESC, r.rw DESC, p.name ASC LIMIT 50`).toArray();
+              ORDER BY r.elo DESC, r.rw DESC, p.name ASC LIMIT 100`).toArray();
       return reply({
         season: asked && asked !== now ? asked : now,
         running: !asked || asked === now,
