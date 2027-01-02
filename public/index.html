@@ -2172,6 +2172,22 @@
         <p class="lob-note" id="grant-note"></p>
       </section>
       <section class="kpanel">
+        <h3 class="kh">Finish someone's quests</h3>
+        <p class="blurb small">All three are marked done and they choose their own
+          prize, Samurai or Elven, from the quest board. Their real counts are
+          kept, so undoing it puts them back where they were. A prize already
+          taken stays theirs.</p>
+        <form class="fields" id="fin-form" autocomplete="off">
+          <input id="fin-who" autocomplete="off" spellcheck="false"
+                 autocapitalize="none" placeholder="their name">
+          <div class="menu">
+            <button class="big" type="submit">Finish quests</button>
+            <button class="big" type="button" id="fin-undo">Undo</button>
+          </div>
+        </form>
+        <p class="lob-note" id="fin-note"></p>
+      </section>
+      <section class="kpanel">
         <h3 class="kh">End the season</h3>
         <p class="blurb small">Everyone's record is written down under the season
           that is closing, then the slate is wiped and the number goes up. Nothing
@@ -9662,7 +9678,7 @@ function drawQuests(out) {
     bar.className = 'q-bar';
     const fill = document.createElement('span');
     // the count keeps going past what was asked; the bar does not
-    fill.style.width = Math.min(100, Math.round(q.n / q.need * 100)) + '%';
+    fill.style.width = (q.done ? 100 : Math.min(100, Math.round(q.n / q.need * 100))) + '%';
     bar.append(fill);
     row.append(say, tally, bar);
     list.append(row);
@@ -9812,6 +9828,22 @@ el('wr-home').addEventListener('click', () => go('account'));
 
 el('grant-form').addEventListener('submit', e => { e.preventDefault(); handSkin(false); });
 el('grant-take').addEventListener('click', () => handSkin(true));
+
+async function finishQuests(undo) {
+  const note = el('fin-note'), who = el('fin-who').value.trim();
+  if (!who) return say(note, 'a name, please', true);
+  const out = await asKeeper('/admin/quests', 'POST', { name: who, undo: !!undo });
+  if (out.bad) return say(note, out.bad, true);
+  const took = out.chose ? (SKIN[out.chose] ? SKIN[out.chose].name : out.chose) : '';
+  say(note, undo
+    ? out.name + (out.all ? ' had finished them anyway' : ' is back to their own counts')
+      + (took ? ' \u2014 they keep ' + took : '')
+    : took ? out.name + ' has already taken ' + took
+    : out.name + ' is done \u2014 they can choose a prize now', false);
+  el('fin-who').value = '';
+}
+el('fin-form').addEventListener('submit', e => { e.preventDefault(); finishQuests(false); });
+el('fin-undo').addEventListener('click', () => finishQuests(true));
 
 el('admin-form').addEventListener('submit', async e => {
   e.preventDefault();

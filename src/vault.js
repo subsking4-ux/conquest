@@ -161,6 +161,12 @@ export class Vault {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS questprize (
       lower TEXT PRIMARY KEY, chose TEXT NOT NULL, at INTEGER NOT NULL
     )`);
+    // Quests the keeper has called finished. Kept beside the counts and not
+    // written over them, so the true tally survives and it can be undone.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS questpass (
+      lower TEXT PRIMARY KEY,
+      at    INTEGER NOT NULL
+    )`);
   }
 
   /* The three that are posted, and what each counts. The list lives here
@@ -188,6 +194,7 @@ export class Vault {
     const got = {};
     for (const r of this.sql.exec('SELECT quest, n FROM questlog WHERE lower = ?',
                                   lower).toArray()) got[r.quest] = r.n;
+    const passed = !!this.sql.exec('SELECT 1 FROM questpass WHERE lower = ?', lower).toArray()[0];
     const list = Vault.QUESTS.map(q => ({
       id: q.id, say: q.say, need: q.need,
       // the true count, not one clipped to what was asked: clipping it
@@ -195,7 +202,7 @@ export class Vault {
       // a test meant to prove a bout is not counted twice passed while
       // counting nothing at all
       n: got[q.id] || 0,
-      done: (got[q.id] || 0) >= q.need,
+      done: passed || (got[q.id] || 0) >= q.need,
     }));
     const prize = this.sql.exec('SELECT chose FROM questprize WHERE lower = ?',
                                 lower).toArray()[0];
@@ -449,7 +456,15 @@ export class Vault {
     // Granting one. Behind the keeper's key, because owning a skin is the
     // whole of what makes it worth anything.
     if (path === '/admin/grant' && request.method === 'POST') {
-      if (!await this.keyFits(request)) return reply({ bad: 'no' }, 401);
+      // The same lock as the other keeper's doors. Without it this was the
+      // one place the key could be guessed at for as long as anybody liked.
+      const shut = this.barred('admin');
+      if (shut) return shut;
+      if (!await this.keyFits(request)) {
+        if (this.storedKey() || this.env.ADMIN_KEY) this.wrongly('admin');
+        return reply({ bad: 'no' }, 401);
+      }
+      this.rightly('admin');
       const who = String(body.name || '').toLowerCase();
       const skin = String(body.skin || '');
       if (!who || !skin) return reply({ bad: 'name and skin, please' }, 400);
@@ -701,6 +716,28 @@ export class Vault {
           };
         })
       });
+    }
+
+    // Call somebody's quests finished, or take that back. It opens the same
+    // choice they would have earned and no more: they still pick one of the
+    // two themselves, once. Taking it back leaves a prize already taken alone.
+    if (path === '/admin/quests' && request.method === 'POST') {
+      const shut = this.barred('admin');
+      if (shut) return shut;
+      if (!(await this.keyFits(request))) {
+        if (!this.storedKey() && !this.env.ADMIN_KEY) {
+          return reply({ bad: 'no admin key has been claimed yet' }, 404);
+        }
+        this.wrongly('admin');
+        return reply({ bad: 'no' }, 403);
+      }
+      this.rightly('admin');
+      const who = this.row(lower);
+      if (!who) return reply({ bad: 'nobody by that name' }, 404);
+      if (body.undo) this.sql.exec('DELETE FROM questpass WHERE lower = ?', lower);
+      else this.sql.exec('INSERT OR IGNORE INTO questpass (lower, at) VALUES (?, ?)', lower, Date.now());
+      const now = this.questsOf(lower);
+      return reply({ name: who.name, all: now.all, chose: now.chose });
     }
 
     // Wipe one person's record. Their account, decks and password are
