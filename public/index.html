@@ -4556,8 +4556,14 @@ const MAGE_SIDE = 0.38;
 // The bowman shares the warder's seat but not his build or his stance, so he
 // needs his own two numbers rather than borrowing the staff's. Set in the
 // tuner: open the game with ?tune=archer and drag him where he belongs.
+// Chosen by looking at nine of them side by side with three knights in the
+// square and a warder in the next lane: the same distance back as the staff,
+// but squared up behind the middle of his square instead of offset to one
+// side, which is what a man posted to cover it would do. The warder keeps
+// his own offset -- the two never share a square, so they are never seen
+// side by side in one.
 let ARCH_BACK = 2.15;
-let ARCH_SIDE = 0.38;
+let ARCH_SIDE = 0.00;
 // Far enough to cover the fight at the square he stands behind. Note that the
 // fight is not ON the square line: a raider halts CONTACT short of whoever is
 // standing there, so with a body in the square the melee happens at 4.00 and
@@ -9652,6 +9658,17 @@ function archerTuner() {
     placeVisual(bow, bow.x, bow.z);
     show();
   };
+  // A way in for a script, so a sheet of candidate seats can be rendered
+  // and looked at side by side rather than nudged one click at a time.
+  // Only ever defined inside the tuner, which only runs when the mode is
+  // asked for by name in the address.
+  window.__archSeat = (side, back) => {
+    if (typeof side === 'number') ARCH_SIDE = +side.toFixed(2);
+    if (typeof back === 'number') ARCH_BACK = +back.toFixed(2);
+    seat();
+    return [ARCH_SIDE, ARCH_BACK];
+  };
+
   const panel = document.createElement('div');
   panel.id = 'tunepanel';
   panel.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;padding:10px 12px;'
@@ -9739,6 +9756,7 @@ window.__inner = { boarStrike, addBoar, launchKnight, rankOf, swingSecOf, R, ord
   SKIN, faceFor, skinOn, renderWardrobe, wearFromAccount, skinCard, get me() { return me; },
   get WEAR() { return WEAR; }, set WEAR(v) { WEAR = v; },
   get ARCH_SIDE() { return ARCH_SIDE; }, get ARCH_BACK() { return ARCH_BACK; },
+  MAGE_SIDE, MAGE_BACK,
   mageIn, magePos, addCreature, startQueue, stopQueue, herald, runStart, runStop,
   TEX, TEX_KEY, UNIT_SRC, fitFrame, SW, SH,
   larder, nextMeal, nextWheat, wheatLine, eachMouth, production, fallsIn, foresee,

@@ -83,15 +83,25 @@ def main():
         print('\nhis seat')
         # He shares the warder's corner of the square but not his numbers, so
         # that one can be moved without dragging the other along with it.
+        # The two pairs used to hold the same values, so this asked whether
+        # the seats came out identical. They do not any more: the bowman was
+        # squared up behind his square and the warder kept his offset. Ask
+        # the question that still means something -- that each man is seated
+        # by his own pair and neither is reading the other's.
         seat = page.evaluate("""() => { const I = window.__inner;
             const m = I.magePos({side:'you', lane:1}, false);
             const a = I.magePos({side:'you', lane:1}, true);
-            return {sameWhenEqual: Math.abs(m.x-a.x) < 1e-9 && Math.abs(m.z-a.z) < 1e-9,
-                    side: I.ARCH_SIDE, back: I.ARCH_BACK}; }""")
+            const lane = I.LANE_X[1];
+            return { archFromOwn: Math.abs((a.x - lane) - I.ARCH_SIDE) < 1e-9,
+                     mageFromOwn: Math.abs((m.x - lane) - I.MAGE_SIDE) < 1e-9,
+                     apart: Math.abs(m.x - a.x) > 1e-9,
+                     side: I.ARCH_SIDE, back: I.ARCH_BACK }; }""")
         check('the bowman has two numbers of his own',
               isinstance(seat['side'], (int, float)) and isinstance(seat['back'], (int, float)),
               True)
-        check('and they are what seats him', seat['sameWhenEqual'], True)
+        check('and his seat comes off them', seat['archFromOwn'], True)
+        check('the warder reads his own, not the bowman\'s', seat['mageFromOwn'], True)
+        check('so moving one does not drag the other', seat['apart'], True)
 
         print('\nwhere the shaft points')
         # Zero is up the screen, and the texture is drawn with its head at the
