@@ -1987,6 +1987,32 @@
     #view-hub .corner-scroll img{width:56px;height:56px}
   }
 
+
+  /* A slip pinned up beside the scroll, for as long as it takes to read.
+     Laid out from the same corner as the scroll so the two move together
+     at every width, and kept narrow enough not to cross the parchment. */
+  #view-hub .quest-soon{
+    position:absolute;right:18px;bottom:104px;z-index:4;margin:0;
+    max-width:min(228px,62vw);padding:9px 11px;text-align:left;
+    font-family:'EB Garamond',Georgia,serif;font-size:14px;line-height:1.5;
+    color:#3a2b1c;background:var(--sp-parch-lt);
+    box-shadow:0 0 0 var(--sp-px) var(--sp-edge),
+      inset 0 0 0 var(--sp-px) var(--sp-parch-dk),
+      inset 0 0 0 calc(var(--sp-px) * 2) var(--sp-oak),
+      0 6px 0 rgba(0,0,0,.4),0 14px 26px rgba(0,0,0,.45);
+    opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s}
+  #view-hub .quest-soon.on{opacity:1;transform:none}
+  #view-hub .quest-soon[hidden]{display:none}
+  @media (max-width:430px){
+    #view-hub .quest-soon{right:14px;bottom:92px;font-size:13px}
+  }
+  @media (max-width:360px){
+    #view-hub .quest-soon{right:10px;bottom:78px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    #view-hub .quest-soon{transition:none}
+  }
+
 </style>
   <div class="tray">
     <div class="deckpile">
@@ -2327,6 +2353,8 @@
     <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAYAAAA7MK6iAAABFklEQVR42mNgGO7g/82K/8h8RnQFnOx8/2lh8fefnxiR7WDBpujbpSyqWsqlNw3ua0b1DsZvl7IYGLH59PlaaapaLBn8FMVTjOodjEzICubn89AsjmFmM6p3MDIwMDBgDeodhz7SPLEx0jpR4UpgjNgUcLLz/X/z9ARVLBORtkCxEAZY8Gn6/OYhRZbyisjjlGMhpLkktZBkC3tm9xNUw0INQ8gBNPExMQ4eHj4mxZGjcTz0fEyqAwevjwmBO5eP45QzdCSzyMRX1hJj+KCsFlnQWwmJE79QvSUCMzNxIsN/mOVYg9rDjp+6Xp34BXtQowczLRt7cB/DmpzIlvOr+lM5dqdhtEJY0Jud0HYwzRMa1u7FsAYAWLFxyaMd5nIAAAAASUVORK5CYII=" alt="">
     <span class="cs-dot" id="quest-dot" hidden></span>
   </button>
+  <p class="quest-soon" id="quest-soon" role="status" aria-live="polite" hidden>
+    The board is bare. Quests come later.</p>
   <div class="view-in">
   <div id="hub-foe">
     <h1 class="midtitle">Who are you fighting?</h1>
@@ -9011,6 +9039,21 @@ el('home-play').addEventListener('click', () => { go('hub'); hubStep('foe'); });
 el('home-decks').addEventListener('click', showDecks);
 el('home-guide').addEventListener('click', () => go('guide'));
 el('home-info').addEventListener('click', () => go('info'));
+
+// The scroll is hung before there is anything on it, so that the corner it
+// lives in is settled while the rest is built. Saying so is better than a
+// button that does nothing when pressed.
+let soonTimer = null;
+el('hub-quests').addEventListener('click', () => {
+  const p = el('quest-soon');
+  p.hidden = false;
+  requestAnimationFrame(() => p.classList.add('on'));
+  clearTimeout(soonTimer);
+  soonTimer = setTimeout(() => {
+    p.classList.remove('on');
+    setTimeout(() => { if (!p.classList.contains('on')) p.hidden = true; }, 260);
+  }, 3600);
+});
 el('info-back').addEventListener('click', () => go('home'));
 el('info-gallery').addEventListener('click', () => { renderCatalog(); go('gallery'); });
 el('gallery-back').addEventListener('click', () => go('info'));
