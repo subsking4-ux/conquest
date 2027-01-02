@@ -117,6 +117,21 @@ with sync_playwright() as pw:
       return dup; }""")
     check('every one of the twenty-four is its own picture', same, [])
 
+
+    print('\nas broad as the men they stand beside')
+    thin = page.evaluate("""() => { const I = window.__inner;
+      // the legs: a skinned soldier once tapered to half a miner's base
+      const legs = key => { const im = I.TEX[key][0].image, c = document.createElement('canvas');
+        c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+        const y = Math.round(im.height * 31 / 37), d = x.getImageData(0, y, im.width, 1).data;
+        let best = 0, run = 0; for (let i = 0; i < im.width; i++) { run = d[i * 4 + 3] > 40 ? run + 1 : 0; best = Math.max(best, run); }
+        return best; };
+      const miner = legs('miner_b'), out = [];
+      for (const s of ['samurai', 'elven']) for (const b of ['', '_gen', '_ig'])
+        if (legs(s + b + '_b') < miner * .75) out.push(s + b + ' ' + legs(s + b + '_b') + '/' + miner);
+      return out; }""")
+    check('none is thin at the legs', thin, [])
+
     print('\nwearing one changes all three')
     for name in SETS:
         arts = page.evaluate("""(n) => {
