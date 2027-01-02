@@ -236,9 +236,18 @@ def main():
             print('  SKIP  the screen would not open: ' + repr(why))
         else:
             check('the key opens the screen', shut, False)
-            check('the skins are listed to choose from', k.evaluate(
-                "() => [...document.querySelectorAll('#grant-skin option')]"
-                ".map(o => o.value)"), ['darkknight'])
+            # every skin the build knows, not a fixed list: this named
+            # only the Dark Knight and broke the day two sets were added,
+            # which is the test being wrong rather than the screen
+            opts = k.evaluate("() => [...document.querySelectorAll('#grant-skin option')]"
+                              ".map(o => o.value)")
+            known = k.evaluate("() => Object.keys(window.__inner.SKIN)")
+            check('every skin the build knows is there to choose from',
+                  sorted(opts), sorted(known))
+            check('including the one this suite hands out',
+                  'darkknight' in opts, True)
+            # and it is the one handed out, whatever the list is ordered by
+            k.select_option('#grant-skin', 'darkknight')
             k.fill('#grant-who', WHO)
             k.click('#grant-form button[type=submit]')
             k.wait_for_timeout(1500)
