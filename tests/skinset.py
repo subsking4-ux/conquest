@@ -131,6 +131,16 @@ with sync_playwright() as pw:
         if (legs(s + b + '_b') < miner * .75) out.push(s + b + ' ' + legs(s + b + '_b') + '/' + miner);
       return out; }""")
     check('none is thin at the legs', thin, [])
+    slabs = page.evaluate("""() => { const I = window.__inner;
+      // from behind, clear ground between the boots: as much as the knight's own
+      const gap = key => { const im = I.TEX[key][0].image, c = document.createElement('canvas');
+        c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+        const d = x.getImageData(0, im.height - 2, im.width, 1).data, runs = [];
+        for (let i = 0, on = 0, from = 0; i <= im.width; i++) { const q = i < im.width && d[i * 4 + 3] > 40;
+          if (q && !on) from = i; if (!q && on) runs.push([from, i]); on = q; }
+        return runs[1][0] - runs[0][1]; };
+      return ['elven', 'elven_gen', 'elven_ig'].filter(k => gap(k + '_b') < gap('knight_b')); }""")
+    check('the elves do not stand on slabs', slabs, [])
 
     print('\nwearing one changes all three')
     for name in SETS:
