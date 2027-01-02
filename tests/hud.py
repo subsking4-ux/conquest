@@ -65,32 +65,32 @@ def main():
             along = float(over['tick'].rstrip('%'))
             check('with the sliver three quarters along', 75 <= along <= 79, True)
 
-            # --- the tubes beside the keep ---
-            # These sat empty for a whole match on a real iPhone while the
-            # same figures animated in Chrome: the width is rewritten every
-            # frame, and a 100ms transition restarted that often never leaves
-            # its start value on WebKit. Nothing to smooth, so no transition.
-            check('the tube has no transition to restart',
-                  page.evaluate("() => getComputedStyle("
-                                "document.getElementById('tick-gold')).transitionDuration"),
-                  '0s')
-            tube = page.evaluate("""() => {
-                __inner.G.you.gold = 3.6; __inner.G.you.gems = 2.4;
-                return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => {
-                    const f = document.getElementById('tick-gold');
-                    const t = f.parentElement.getBoundingClientRect();
-                    const ti = document.querySelector('.ticks').getBoundingClientRect();
-                    const cb = document.getElementById('cbar-you').getBoundingClientRect();
-                    r({ fill: Math.round(100 * f.getBoundingClientRect().width / t.width),
-                        onScreen: ti.right <= innerWidth && ti.left >= 0,
-                        below: Math.round(ti.top) >= Math.round(cb.bottom) - 1 });
-                })));
+            # --- the tubes in the row up top ---
+            # The pair beside the keep is gone; these carry the wait alone.
+            # The width is rewritten every frame, and a transition restarted
+            # that often never leaves its start value on WebKit, which once
+            # left the tubes empty on a real iPhone for a whole match.
+            check('nothing hangs beside the keep any more',
+                  page.evaluate("() => document.querySelectorAll('.ticks').length"), 0)
+            tubes = page.evaluate("""() => {
+                const G = __inner.G;
+                G.ai.gold = 0; G.ai.gems = 0; G.ai.hand.length = 0; G.ai.deck.length = 0;
+                const mine = G.slots.filter(s => s.side === 'you');
+                __inner.addCreature('you', mine[0], 'farmer').prog = .6;
+                __inner.addCreature('you', mine[2], 'miner').prog = .6;
+                G.you.gold = 3.6; G.you.gems = 2.1;
+                return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() =>
+                    r(['gold', 'gem', 'wheat'].map(k => {
+                        const f = document.getElementById('r-' + k + 'tick');
+                        const t = f.parentElement.getBoundingClientRect();
+                        return { fill: Math.round(100 * f.getBoundingClientRect().width / t.width),
+                                 tall: t.height, seen: t.left >= 0 && t.right <= innerWidth,
+                                 still: getComputedStyle(f).transitionDuration }; })))));
             }""")
-            check('the gold tube fills to the part earned', 58 <= tube['fill'] <= 68, True)
-            check('and both tubes are on the screen', tube['onScreen'], True)
-            # on a phone they go under the bar; beside it they landed on the
-            # village and ran at the screen edge
-            check('placed for the shape of the screen', tube['below'], tag == 'phone')
+            for name, t in zip(('gold', 'gem', 'wheat'), tubes):
+                check('the ' + name + ' tube fills to the part earned', 58 <= t['fill'] <= 68, True)
+                check('is big enough to read and on the screen', t['tall'] >= 10 and t['seen'], True)
+                check('and has no transition to restart', t['still'], '0s')
 
             check('the row does not spill off the side', page.evaluate(
                 "() => { const r = document.querySelector('.res');"

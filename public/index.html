@@ -170,10 +170,15 @@
      line of its own, so when the wheat line grew a starvation warning the
      whole bar gained a row and shoved the board down the screen. */
   .res > span{position:relative;padding-bottom:6px}
-  .res .tick{position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:2px;
-    background:rgba(255,255,255,.09);overflow:hidden}
+  /* This carries the wait for the next wheat and the next gem now, so it is
+     read rather than glanced at: a hairline at half opacity was not enough. */
+  .res .tick{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:2px;
+    background:rgba(255,255,255,.12);overflow:hidden}
   .res .tick span{display:block;height:100%;width:0;background:currentColor;
-    opacity:.5;border-radius:2px}
+    opacity:.85;border-radius:2px}
+  /* the beat a whole one lands, so the reset reads as a delivery not a glitch */
+  .res .tick span.paid{animation:paid .42s ease-out}
+  @keyframes paid{0%{filter:brightness(2)} 100%{filter:none}}
   .res .w.short{color:var(--ember)} .res .w.short i{opacity:.9}
   .clock{color:var(--slate);text-align:right;line-height:1.7;white-space:nowrap}
   .starve{color:var(--ember)}
@@ -236,32 +241,6 @@
   .castlewrap{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);
     display:flex;align-items:center}
   .cbar.you{position:static;transform:none}
-  /* How long until the keep pays out its next coin and its next gem. These hang
-     off the right rather than sitting in the row: in the row they counted toward
-     the centring, which pushed the bar left of the keep by half their width plus
-     the gap — the keep was centred and its own bar was not. */
-  .ticks{position:absolute;left:100%;margin-left:12px;top:50%;transform:translateY(-50%);
-    display:flex;flex-direction:column;gap:5px}
-  .tick{display:flex;align-items:center;gap:5px}
-  .tick em{font-style:normal;font-size:8px;width:9px;text-align:center;letter-spacing:0;
-    text-shadow:0 1px 4px #000,0 0 6px #000}
-  /* .tick em sets a width of its own: without a height to match it, the
-     coin came out an oval beside the keep. The marks stand alone here, with
-     no figure to sit against, so they drop the gap. Both rules live in this
-     block: split across two, they had equal specificity and source order
-     quietly decided, which left the gem at the coin's width. */
-  .tick em.purse{width:11px;height:11px;margin-left:0;transform:none}
-  .tick em.gemmark{width:12.1px;height:12.1px}
-  .tick .tube{width:54px;height:7px;border-radius:4px;background:rgba(12,9,18,.8);
-    box-shadow:0 0 0 1px rgba(255,255,255,.18) inset;overflow:hidden}
-  /* No transition. The width is rewritten every frame, so there is nothing
-     to smooth -- and on iOS a transition restarted every frame never leaves
-     its start value, which left both tubes sitting empty on a phone for the
-     whole match while the same figures animated fine in Chrome. */
-  .tick .tfill{height:100%;width:0}
-  .tick.gold em{color:var(--gold)} .tick.gem em{color:var(--gem)}
-  .tick.gold .tfill{background:linear-gradient(90deg,#f3c45c,#ffdc85)}
-  .tick.gem  .tfill{background:linear-gradient(90deg,#79b8e8,#a6d8ff)}
   .cbar .lab{font-size:9px;letter-spacing:.14em;padding-left:.14em;opacity:.85;margin-bottom:3px;text-shadow:0 1px 3px #000}
   .cbar .track{height:9px;border-radius:5px;background:rgba(12,10,18,.75);
     box-shadow:0 0 0 1px rgba(255,255,255,.18) inset;overflow:hidden}
@@ -364,10 +343,6 @@
             <div class="lab">your castle</div>
             <div class="track"><div class="fill" id="fill-you"></div></div>
             <div class="num" id="num-you">50 / 50</div>
-          </div>
-          <div class="ticks">
-            <div class="tick gold"><em class="purse coin"></em><div class="tube"><div class="tfill" id="tick-gold"></div></div></div>
-            <div class="tick gem"><em class="purse gemmark"></em><div class="tube"><div class="tfill" id="tick-gem"></div></div></div>
           </div>
         </div>
         <div class="toast" id="toast"></div>
@@ -678,12 +653,6 @@
   @media (max-width: 900px), (max-height: 600px) {
     .wrap{gap:7px}
     .topbar{gap:6px 10px;font-size:10.5px}
-    /* Beside the keep there is no room on a phone: at left:100% they landed
-       on the houses and ran at the screen edge. Under the bar instead. */
-    .castlewrap{flex-direction:column}
-    .ticks{position:static;transform:none;margin:5px 0 0;
-      flex-direction:row;justify-content:center;gap:14px}
-    .tick .tube{width:44px}
     .res{gap:12px;width:100%;justify-content:space-between;flex-wrap:nowrap}
     .res > span{white-space:nowrap}
     .clock{order:-1;width:100%;text-align:left}
@@ -1385,8 +1354,25 @@
   .topbar .res i{font-family:'Silkscreen',monospace;font-size:8px;opacity:1;color:#b9b0cf}
   .topbar .res .g b{color:var(--gold)} .topbar .res .m b{color:var(--gem)}
   .topbar .res .w b{color:var(--wheat)}
-  .topbar .res .tick{left:9px;right:9px;bottom:3px;border-radius:0;background:rgba(0,0,0,.6)}
-  .topbar .res .tick span{border-radius:0}
+  /* These are the only clocks on the next coin, gem and sheaf -- the pair that
+     hung beside the keep said the same thing twice and are gone -- so they are
+     tubes to be read across a room. The rim is painted, not a border: a border
+     would eat the tube and the fill would stop short of its share. */
+  .topbar .res > span{padding-bottom:calc(var(--tube) + 10px)}
+  .topbar .res{--tube:12px}
+  .topbar .res .tick{left:7px;right:7px;bottom:5px;height:var(--tube);border-radius:0;
+    background:#05040a;box-shadow:0 0 0 1px #3a3350}
+  .topbar .res .tick span{border-radius:0;opacity:1;
+    box-shadow:inset 0 3px 0 rgba(255,255,255,.34),inset 0 -3px 0 rgba(0,0,0,.26)}
+  @media (min-width:1000px){ .topbar .res > span{min-width:150px;box-sizing:border-box} }
+  @media (max-width:900px){ .topbar .res{--tube:10px} }
+  @media (max-height:600px){ .topbar .res{--tube:8px} }
+  /* The pill sets a grey text colour for its label, so currentColor made all
+     three bars the same lavender -- which did not matter while they were
+     decoration and does now that they carry the wait for the next one. */
+  .topbar .res .g .tick span{background:var(--gold)}
+  .topbar .res .m .tick span{background:var(--gem)}
+  .topbar .res .w .tick span{background:var(--wheat)}
 
   /* the clock is the one thing you look up at, so it gets the display face */
   /* 10px of #9a91b4 on the stone measured 4.48, a hair under */
@@ -1437,15 +1423,6 @@
     box-shadow:inset 0 2px 0 rgba(0,0,0,.7),0 2px 0 rgba(0,0,0,.4)}
   .stage .cbar .fill{border-radius:0;
     box-shadow:inset 0 2px 0 rgba(255,255,255,.26),inset 0 -2px 0 rgba(0,0,0,.3)}
-  /* the two little tubes that count a purse down */
-  /* An inset ring, not a border. A 2px border grew the tube while the fill
-     inside it did not, so the fill no longer reached the share of the tube
-     it was meant to and tests/hud caught it. Painting the rim costs the
-     box nothing. */
-  .stage .ticks .tube{border-radius:0;background:#0d0b14;
-    box-shadow:inset 0 0 0 2px var(--sp-edge)}
-  .stage .ticks .tfill{border-radius:0}
-
   /* the enemy's pile, pinned up like a tally board */
   .stage .back.mini{border-radius:0;border:2px solid var(--sp-edge);
     box-shadow:inset 0 0 0 2px var(--sp-parch-dk),0 3px 0 rgba(0,0,0,.45)}
@@ -1493,10 +1470,17 @@
 
   @media (max-width:430px){
     .topbar{padding:6px 8px}
-    .topbar .res > span{padding:3px 6px 7px;font-size:8px}
+    .topbar .res{gap:6px}
+    .topbar .res > span{padding:3px 5px calc(var(--tube) + 9px);font-size:8px;letter-spacing:0}
+    .topbar .res .tick{left:5px;right:5px}
     .topbar .res b{font-size:11px}
     .tray .card .nm,.tray .card .name{font-size:8px}
     .tray .refresh{font-size:9px;letter-spacing:.03em}
+  }
+  @media (max-width:375px){
+    .topbar .res{gap:4px}
+    .topbar .res > span{padding-left:3px;padding-right:3px;font-size:7px}
+    .topbar .res b{font-size:10px} .topbar .res i{font-size:7px}
   }
 
   /* Which book you are carrying in, said on the match-select screen in the
@@ -3672,7 +3656,7 @@ function dealOpening(side, counts) {
 
 function newGame(seed, decks) {
   if (typeof G !== 'undefined' && G)
-    for (const list of [G.pops, G.rocks, G.dice, G.deaths, G.flyers, G.arrows, G.bolts])
+    for (const list of [G.pops, G.rocks, G.dice, G.deaths, G.flyers, G.arrows, G.bolts, G.reaps || []])
       for (const p of (list || []))
         for (const s of [p.s, p.halo])            // a fireball carries its halo too
           if (s) { scene.remove(s); if (s.material) s.material.dispose(); }
@@ -3688,7 +3672,7 @@ function newGame(seed, decks) {
         mirror: false, lerpT: 0, lerpDur: .1, lastApply: 0, away: false,
         hold: false, cd: 0, told: false,
         phase: 'build', t: 0, you: makeSide(), ai: makeSide(),
-        slots: [], knights: [], pops: [], halos: [], emits: [], wards: [], rocks: [], dice: [], deaths: [],
+        slots: [], knights: [], pops: [], reaps: [], halos: [], emits: [], wards: [], rocks: [], dice: [], deaths: [],
         flyers: [], arrows: [], bolts: [], shafts: [], timers: [], boars: [],
         winner: null, aiClock: 0, colSeq: {},
         starved: { you: 0, foe: 0 }, refreshUsed: false,
@@ -4084,8 +4068,11 @@ function placeVisual(u, x, z) {
   u.sprite.scale.set(UNIT_W * sc * (1 + act * .1), UNIT_H * sc * (1 - act * .13), 1);
   u.sprite.position.set(x, 0, z + lean);
 
-  // a swing bar only means something while he is swinging
-  const showBar = u.type !== 'knight' || u.state === 'fight';
+  // A swing bar only means something while he is swinging. A worker carries
+  // none at all now: his progress is read off the resource row up top, which
+  // is where the player is already looking for the number it feeds, and three
+  // bars hanging over a worked square cluttered the field they sat on.
+  const showBar = u.type === 'knight' && u.state === 'fight';
   u.barBg.visible = u.barFg.visible = showBar;
   const topY = UNIT_H * sc + .42;     // his bars sit above his own head
   const bx = x + (ART_DX[u.art] || 0);       // over the body, not the frame
@@ -4094,10 +4081,8 @@ function placeVisual(u, x, z) {
   // His own clock, as the sim uses. Reading R.swingSec straight meant a tank's
   // bar filled in three seconds and then sat full for a fourth, and Igris never
   // got his past halfway before he struck.
-  const frac = u.type === 'knight'
-    ? Math.min(1, u.swingT / swingSecOf(u))
-    : Math.min(1, u.prog || 0);
-  u.barFg.scale.x = Math.max(.01, frac * 1.08);
+  if (showBar) u.barFg.scale.x =
+    Math.max(.01, Math.min(1, u.swingT / swingSecOf(u)) * 1.08);
 
   const hurt = u.hp < u.maxHp;
   u.hpBg.visible = u.hpFg.visible = hurt;
@@ -4343,6 +4328,7 @@ function mirrorSnap(s) {
       else if (c[0] === 'betr') c[1] = otherSide(c[1]);
       else if (c[0] === 'ward') c[1] = otherSide(c[1]);
       else if (c[0] === 'slash') c[3] = flipZ(c[3]);
+      else if (c[0] === 'reap') c[1] = otherSide(c[1]);
       else if (c[0] === 'bolt') { c[2] = flipZ(c[2]); c[4] = flipZ(c[4]); }
       // both ends again: a shaft carries where it left and where it lands
       else if (c[0] === 'shaft') { c[2] = flipZ(c[2]); c[4] = flipZ(c[4]); }
@@ -5654,18 +5640,97 @@ function orderTactic(men, destSlot) {
 }
 
 // a small burst over a worker when a unit of wheat or a gem actually lands
-const puffTex = {};
-function workPuff(u, colour) {
-  if (!u.sprite) return;
-  if (!puffTex[colour]) puffTex[colour] = softTex(32, 32, (x, w, h) => {
-    const g = x.createRadialGradient(w/2, h/2, 0, w/2, h/2, w/2);
-    g.addColorStop(0, colour); g.addColorStop(.45, colour + '99'); g.addColorStop(1, colour + '00');
-    x.fillStyle = g; x.fillRect(0, 0, w, h);
-  });
-  const s = billboard(puffTex[colour], 1.1, 1.1, false,
-    { depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-  s.position.copy(u.sprite.position); s.position.y = UNIT_H + .75;
-  scene.add(s); G.pops.push({ s, life: 520, max: 520, rise: .0016, base: 1.1, grow: .8 });
+/* What a worker hands up when his bar comes round. This was a soft coloured
+   blob on additive blending, which is the one thing in the game that is not
+   pixel art: it read as a glow rather than as a thing produced. These are
+   drawn on a grid, so the sheaf and the stone keep hard edges, like everything else on the field. */
+const REAP_PAL = {
+  K: '#5e3310', G: '#f0a93c', H: '#fbd98b',       // outline, wheat gold, highlight
+  // Deeper than the HUD's gem blue, with a nearly black rim: at the HUD's own
+  // blue the stone was invisible against the pale blue of a worked mine.
+  D: '#0a1c2c', B: '#2f8fd8', L: '#8fd0f2', W: '#ffffff',
+  '.': null,
+};
+const REAP_ART = {
+  wheat: ['..K...K...K..',
+          '.KHK.KHK.KHK.',
+          '.KGK.KGK.KGK.',
+          '.KGK.KGK.KGK.',
+          '.KGKKKGKKKGK.',
+          '..KKGKGKGKK..',
+          '...KGKGKGK...',
+          '...KGKGKGK...',
+          '..KKKKKKKKK..',
+          '..KHHHHHHHK..',
+          '..KKKKKKKKK..',
+          '...KGKGKGK...',
+          '...KGKGKGK...',
+          '...KGKGKGK...',
+          '...KKKKKKK...'],
+  gem:   ['..DDDDDDD..',
+          '.DWLLBBBBD.',
+          'DWLLBBBBBBD',
+          'DLBBBBBBBBD',
+          '.DBBBBBBBD.',
+          '.DBBBBBBBD.',
+          '..DBBBBBD..',
+          '..DBBBBBD..',
+          '...DBBBD...',
+          '....DBD....',
+          '.....D.....'],
+};
+const REAP_SIZE = { wheat: .74, gem: .78 };
+// Eight texels to a drawn pixel. At one each, a size that was not a whole
+// multiple dropped rows at random and bent the stone out of shape.
+const reapTex = {};
+function pixTex(rows) {
+  const w = rows[0].length, h = rows.length, N = 8;
+  const c = document.createElement('canvas'); c.width = w * N; c.height = h * N;
+  const x = c.getContext('2d');
+  for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) {
+    const col = REAP_PAL[rows[y][i]];
+    if (col) { x.fillStyle = col; x.fillRect(i * N, y * N, N, N); }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter;
+  t.generateMipmaps = false;
+  return t;
+}
+// It belongs to the square rather than to the man: it comes up in the middle
+// of the field he works, over whatever is standing there. Two paid out together
+// would land on one spot and look like one, so they stand in a row instead.
+function harvestAt(slot, kind) {
+  if (!slot) return;
+  const rows = REAP_ART[kind] || REAP_ART.wheat;
+  if (!reapTex[kind]) reapTex[kind] = pixTex(rows);
+  const w = REAP_SIZE[kind] || REAP_SIZE.wheat, h = w * rows.length / rows[0].length;
+  const s = billboard(reapTex[kind], w, h, false,
+    { depthWrite: false, depthTest: false, fog: false });
+  s.renderOrder = 20;
+  // the men stand on the middle line, so it comes up a step nearer the eye:
+  // the middle of the square as it is seen, and clear of whoever is on it
+  const x = LANE_X[slot.lane], z = (slot.side === 'you' ? YOU_Z : FOE_Z) + REAP_FWD;
+  s.position.set(x, REAP_Y, z); s.scale.set(.001, .001, 1);
+  scene.add(s);
+  G.reaps.push({ s, slot, life: 900, max: 900, x0: x, w, h });
+  const row = G.reaps.filter(r => r.slot === slot && r.life > r.max * .6);
+  row.forEach((r, i) => { r.off = (i - (row.length - 1) / 2) * w * 1.3; });
+}
+const REAP_Y = .25, REAP_RISE = .7, REAP_FWD = 1.5;
+function stepReaps(dt) {
+  for (let i = G.reaps.length - 1; i >= 0; i--) {
+    const r = G.reaps[i];
+    r.life -= dt * 1000;
+    const t = Math.min(1, 1 - r.life / r.max);
+    // pops past full size, settles, then lifts a little as it goes
+    const k = t < .16 ? 1.25 * (t / .16)
+                      : 1.25 - .25 * Math.min(1, (t - .16) / .18);
+    r.s.scale.set(r.w * k, r.h * k, 1);
+    r.s.position.x = r.x0 + r.off;
+    r.s.position.y = REAP_Y + REAP_RISE * (1 - (1 - t) * (1 - t));
+    r.s.material.opacity = t < .6 ? 1 : Math.max(0, 1 - (t - .6) / .4);
+    if (r.life <= 0) { scene.remove(r.s); r.s.material.dispose(); G.reaps.splice(i, 1); }
+  }
 }
 // a pale arc where a blade lands
 const slashTex = softTex(48, 48, (x, w, h) => {
@@ -6500,7 +6565,7 @@ function economyTick(dt, side) {
           u.prog -= 1;
           if (u.type === 'farmer') p.wheat += 1; else p.gems += 1;
           u.actT = 0.42;                            // play the work swing
-          workPuff(u, u.type === 'farmer' ? '#f3c45c' : '#79b8e8');
+          FX.reap(slot, u.type === 'farmer' ? 'wheat' : 'gem');
         }
       }
     }
@@ -7374,6 +7439,9 @@ const FX = {
                                  betrayalSeen(side, idx.join(','), codes.join(',')); },
   say:    msg               => { note('say',  [msg]);                     toast(msg); },
   slash:  (x, y, z)         => { note('slash', [x, y, z]);                slashAt(x, y, z); },
+  // A worker's delivery is drawn from the economy tick, which only the host
+  // runs, so without an event the guest watched silent fields all match.
+  reap:   (slot, kind)      => { note('reap', [slot.side, slot.lane, kind]); harvestAt(slot, kind); },
   bolt:   (x0, z0, x1, z1)  => { note('bolt', [x0, z0, x1, z1]);          boltAt(x0, z0, x1, z1); },
   shaft:  (x0, z0, x1, z1)  => { note('shaft', [x0, z0, x1, z1]);         shaftAt(x0, z0, x1, z1); },
   rocks:  slot              => { note('rock', [slot.side, slot.lane]);    rockSlide(slot); },
@@ -7395,6 +7463,7 @@ function playEvents(ev) {
     else if (k === 'say')  toast(e[1]);
     else if (k === 'rock') rockSlide(slotOf(e[1], e[2]));
     else if (k === 'slash') slashAt(e[1], e[2], e[3]);
+    else if (k === 'reap')  harvestAt(slotOf(e[1], e[2]), e[3]);
     else if (k === 'bolt')  boltAt(e[1], e[2], e[3], e[4]);
     else if (k === 'shaft') shaftAt(e[1], e[2], e[3], e[4]);
     else if (k === 'mend')  mendAt(slotOf(e[1], e[2]));
@@ -7870,6 +7939,42 @@ function eachMouth(side, fn) {
     if (b.side === side && !b.gone && b.hungry) fn(b, null);
 }
 
+/* How near the next whole wheat and the next whole gem are, 0 to 1.
+   The pile's own fraction cannot answer this: a worker delivers in whole
+   units, so wheat never has a fraction and the bar beneath it sat flat at
+   nothing for a whole match. What the player wants is the wait, which is
+   whichever worker is furthest along. Gems take the better of that and the
+   pile's fraction, because the keep drips gems on its own and with no miner
+   down the drip is the only thing coming. */
+function nextUp(side) {
+  let wheat = 0, gem = 0;
+  for (const slot of G.slots) {
+    if (slot.side !== side) continue;
+    for (const u of slot.units) {
+      if (u.type !== 'farmer' && u.type !== 'miner') continue;
+      if ((u.engagedUntil || 0) > G.t) continue;   // fighting for his life, not working
+      if (production(slot, u) <= 0) continue;
+      const p = Math.min(1, Math.max(0, u.prog || 0));
+      if (u.type === 'farmer') wheat = Math.max(wheat, p);
+      else gem = Math.max(gem, p);
+    }
+  }
+  const gems = purse(side).gems;
+  return { wheat, gem: Math.max(gem, gems - Math.floor(gems)) };
+}
+
+/* A bar that refills from nothing has just paid out. The wrap is the only
+   signal to hand, because the delivery happens down in the sim and the HUD
+   only ever sees the number it left behind. */
+const paidLast = {};
+function flashPaid(id, v) {
+  const was = paidLast[id];
+  paidLast[id] = v;
+  if (was === undefined || !(was > .5 && v < was - .3)) return;
+  const s = el(id);
+  s.classList.remove('paid'); void s.offsetWidth; s.classList.add('paid');
+}
+
 function larder(side) {
   let level = purse(side).wheat;
   eachMouth(side, (u, slot) => {
@@ -8281,7 +8386,7 @@ function frame(now) {
     g.s.material.opacity = Math.max(0, t) ** 5 * .55;
     g.s.scale.setScalar(.7 + Math.max(0, t) * .7);
   }
-  stepRocks(dt); stepFlyers(dt); stepArrows(dt); stepDeaths(dt); stepDice(dt); stepWarp(dt); stepHalos(dt); stepEmits(dt); stepWards(dt); stepBolts(dt); stepShafts(dt);
+  stepRocks(dt); stepFlyers(dt); stepArrows(dt); stepDeaths(dt); stepDice(dt); stepWarp(dt); stepHalos(dt); stepEmits(dt); stepWards(dt); stepBolts(dt); stepShafts(dt); stepReaps(dt);
 
   // HUD
   el('r-gold').textContent = Math.floor(G.you.gold);
@@ -8295,9 +8400,14 @@ function frame(now) {
   const warn = wheatWarn('you');
   el('r-starve').textContent = warn ? '  \u00b7  ' + warn : '';
   const part = v => (100 * (v - Math.floor(v))).toFixed(1) + '%';
+  const pct = f => (100 * Math.max(0, Math.min(1, f))).toFixed(1) + '%';
+  const soon = nextUp('you');
+  // gold really does trickle, so its own fraction is the honest reading
   el('r-goldtick').style.width  = part(G.you.gold);
-  el('r-gemtick').style.width   = part(G.you.gems);
-  el('r-wheattick').style.width = part(Math.max(0, G.you.wheat));
+  el('r-gemtick').style.width   = pct(soon.gem);
+  el('r-wheattick').style.width = pct(soon.wheat);
+  flashPaid('r-wheattick', soon.wheat);
+  flashPaid('r-gemtick', soon.gem);
   // The separator belongs to the label, because the war phase wants a colon
   // where the others want a dot: "ceasefire in: 2:59" rather than
   // "ceasefire in · 2:59". What the clock counts has not changed -- it was
@@ -8327,10 +8437,6 @@ function frame(now) {
     el('e-starved').textContent = G.starved.foe || 0;
     el('y-starved').textContent = G.starved.you || 0;
   }
-  // the fractional part of each pile is exactly its progress toward the next
-  // whole unit: miners hand over whole gems, so they never disturb it
-  el('tick-gold').style.width = ((G.you.gold % 1) * 100).toFixed(1) + '%';
-  el('tick-gem').style.width = ((G.you.gems % 1) * 100).toFixed(1) + '%';
   el('deckcount').textContent = G.you.deck.length;
   el('foedeckcount').textContent = G.ai.deck.length;
   refreshBtn.disabled = G.refreshUsed || G.phase === 'over';
