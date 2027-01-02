@@ -1951,6 +1951,42 @@
   #view-standings .season-is:empty{display:none}
   #view-standings .season-is.ended{color:#7b3030}
 
+
+  /* ---- the quest scroll, in the corner of the battle screen --------
+     Outside the parchment, on the night, where it can be seen without
+     taking a place in the menu. Pixel-doubled with nearest neighbour so
+     it stays a drawing rather than a smudge, and lifted on a press the
+     way the oak buttons are. */
+  #view-hub .corner-scroll{
+    position:absolute;right:18px;bottom:18px;z-index:4;
+    padding:0;border:0;background:none;cursor:pointer;line-height:0;
+    filter:drop-shadow(0 3px 0 rgba(0,0,0,.55));
+    transition:transform .12s ease-out}
+  #view-hub .corner-scroll img{
+    display:block;width:76px;height:76px;
+    image-rendering:pixelated;image-rendering:crisp-edges}
+  #view-hub .corner-scroll:hover{transform:translateY(-3px)}
+  #view-hub .corner-scroll:active{transform:translateY(1px)}
+  #view-hub .corner-scroll:focus-visible{
+    outline:var(--sp-px) solid var(--sp-flame-lt);outline-offset:3px}
+  /* a spark on the corner when something is finished and waiting */
+  #view-hub .cs-dot{
+    position:absolute;right:-2px;top:-2px;width:14px;height:14px;
+    background:var(--sp-crimson-lt);
+    box-shadow:0 0 0 var(--sp-px) var(--sp-edge)}
+  #view-hub .cs-dot[hidden]{display:none}
+  /* A thumb wants something to aim at, and the corner of a phone is
+     where the hand already is, so it grows rather than shrinks there --
+     64 is the size the rest of the game's hit targets are built to. */
+  @media (max-width:430px){
+    #view-hub .corner-scroll{right:14px;bottom:14px}
+    #view-hub .corner-scroll img{width:64px;height:64px}
+  }
+  @media (max-width:360px){
+    #view-hub .corner-scroll{right:10px;bottom:10px}
+    #view-hub .corner-scroll img{width:56px;height:56px}
+  }
+
 </style>
   <div class="tray">
     <div class="deckpile">
@@ -2281,7 +2317,17 @@
   <button class="restart quiet" id="ranks-back">Back</button>
 </div></div>
 
-<div class="view room night lit" id="view-hub" hidden><div class="view-in">
+<div class="view room night lit" id="view-hub" hidden>
+  <!-- Pinned in the corner of the battle screen rather than put in the
+       menu: quests are something to glance at on the way past, not a
+       fourth thing to choose between when you came here to fight. The
+       scroll is drawn for this game out of the theme's own palette. -->
+  <button class="corner-scroll" id="hub-quests" type="button"
+          aria-label="Quests" title="Quests">
+    <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAYAAAA7MK6iAAABFklEQVR42mNgGO7g/82K/8h8RnQFnOx8/2lh8fefnxiR7WDBpujbpSyqWsqlNw3ua0b1DsZvl7IYGLH59PlaaapaLBn8FMVTjOodjEzICubn89AsjmFmM6p3MDIwMDBgDeodhz7SPLEx0jpR4UpgjNgUcLLz/X/z9ARVLBORtkCxEAZY8Gn6/OYhRZbyisjjlGMhpLkktZBkC3tm9xNUw0INQ8gBNPExMQ4eHj4mxZGjcTz0fEyqAwevjwmBO5eP45QzdCSzyMRX1hJj+KCsFlnQWwmJE79QvSUCMzNxIsN/mOVYg9rDjp+6Xp34BXtQowczLRt7cB/DmpzIlvOr+lM5dqdhtEJY0Jud0HYwzRMa1u7FsAYAWLFxyaMd5nIAAAAASUVORK5CYII=" alt="">
+    <span class="cs-dot" id="quest-dot" hidden></span>
+  </button>
+  <div class="view-in">
   <div id="hub-foe">
     <h1 class="midtitle">Who are you fighting?</h1>
     <div class="menu">
